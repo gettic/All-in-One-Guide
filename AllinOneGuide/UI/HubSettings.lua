@@ -40,15 +40,17 @@ local function Row(parent, width, y, d)
     local tip = ns.SettingsUI.Tooltip(d)
     local c = { kind = d.kind, d = d }
     local labelText = L()[d.label] or d.key
-    local helpX = 0
+    -- (ui look check, target moon: drop-down / slider rows line up their label and help with the checkbox rows'
+    -- text, and keep HS.HELP_GAP between the control and the help)
+    local helpX, gap = Th.Size("box") + 8, 0
     if d.kind == "bool" then
         c.ctl = K.Choice(parent, labelText, function(self) HS.Set(d, not self.on) end, false, "hub")
         c.ctl:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
         c.ctl:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-        helpX = Th.Size("box") + 8
     else
+        gap = HS.HELP_GAP
         c.label = K.Text(parent, "step", "text")
-        c.label:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(y + 4))
+        c.label:SetPoint("TOPLEFT", parent, "TOPLEFT", helpX, -(y + 4))
         c.label:SetText(labelText)
         if d.kind == "number" then
             c.ctl = K.Slider(parent, d, function(v) HS.Set(d, v) end, "hub")
@@ -65,12 +67,13 @@ local function Row(parent, width, y, d)
     c.ctl:HookScript("OnLeave", K.HideTooltip)
     local rowH = math.max(c.ctl:GetHeight() or 0, Th.LineHeight("step") + 4)
     c.help = HelpLine(parent, width - helpX, L()[d.tip] or "")
-    c.help:SetPoint("TOPLEFT", parent, "TOPLEFT", helpX, -(y + rowH))
+    c.help:SetPoint("TOPLEFT", parent, "TOPLEFT", helpX, -(y + rowH + gap))
     local helpH = math.max(Th.LineHeight("goal"), c.help:GetStringHeight() or 0)
     HS.controls[d.key] = c
     HS.Show(d)
-    return rowH + helpH + 10
+    return rowH + gap + helpH + 10
 end
+HS.HELP_GAP = 4
 
 local function ResetRow(parent, y, label, fn)
     local t = K.Text(parent, "step", "text")

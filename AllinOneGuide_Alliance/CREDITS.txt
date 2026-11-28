@@ -57,6 +57,11 @@ from this database. Game facts in it come from World of Warcraft,
 and are used here only as reference facts in a free, non-commercial
 addon. Not affiliated with or endorsed by CMaNGOS or Blizzard.
 
+wago.tools (https://wago.tools): the game object model file ids of the
+3D view (Data\ObjectModels.lua) were read from its export of the WoW
+Forever client table GameObjectDisplayInfo. Ids only; the models come
+from the game client. (c) Blizzard Entertainment.
+
 Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
 GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
 walking grid (the floors, heights and steps of the Deathknell start crypt)

@@ -476,7 +476,7 @@ return {
               text = "Kill the mobs near the skull stone first: it frees Ulag at once",
               da = "Dræb fjenderne ved kraniestenen først: den slipper Ulag løs med det samme",
               src = "own" },
-            { id = "obj-1819", type = "objective", quest = 1819, qname = "Ulag the Cleaver",
+            { id = "obj-1819", type = "objective", quest = 1819, map = 1420, x = 59.5, y = 48.3, r = 40, qname = "Ulag the Cleaver",
               text = "Use the skull stone at the mausoleum north of town, then kill Ulag",
               da = "Brug kraniestenen ved mausoleet nord for byen, og dræb så Ulag",
               src = "wiki", seen = "2026-11", confirmed = false },
@@ -964,7 +964,7 @@ return {
                   qname = "A Putrid Task",
                   text = "Loot 7 putrid claws from the corpses west of Brill near the old bridge for {quest}", da = "Saml 7 rådne kløer fra ligene vest for Brill ved den gamle bro til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "br-obj-427", type = "objective", quest = 427,
+                { id = "br-obj-427", type = "objective", quest = 427, map = 1420, x = 32.5, y = 48.0, r = 40,
                   text = "Kill 10 Scarlet warriors at the tower west past Solliden Farmstead for {quest}", da = "Dræb 10 Scarlet warriors ved tårnet vest for Solliden Farmstead til {quest}",
                   qname = "At War With The Scarlet Crusade",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1160,7 +1160,7 @@ return {
                   qname = "Rear Guard Patrol",
                   text = "Accept {quest} from Linnea too", da = "Tag også imod {quest} fra Linnea",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "br-obj-356", type = "objective", quest = 356,
+                { id = "br-obj-356", type = "objective", quest = 356, map = 1420, x = 76.2, y = 60.5, r = 40,
                   qname = "Rear Guard Patrol",
                   text = "Kill 8 bleeding horrors and 8 wandering spirits at Balnir Farmstead east for {quest}", da = "Dræb 8 bleeding horrors og 8 wandering spirits ved Balnir Farmstead mod øst til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1340,7 +1340,7 @@ return {
                   qname = "Arugal's Folly",
                   text = "Pick up the remedy from the dusty books upstairs at the Valgan's Field farm for {quest}", da = "Saml midlet op fra de støvede bøger ovenpå på gården ved Valgan's Field til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "spf-obj-437", type = "objective", quest = 437,
+                { id = "spf-obj-437", type = "objective", quest = 437, map = 1421, x = 44.7, y = 20.7, r = 40,
                   qname = "The Dead Fields",
                   text = "Kill gnolls in the Dead Field until Nightlash comes, loot her essence for {quest}", da = "Dræb gnolls i the Dead Field, til Nightlash kommer, og saml hendes essens til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1518,11 +1518,11 @@ return {
             -- The Sepulcher > Grimson in the Deep Elem Mine > the Decrepit Ferry > swim to Fenris Isle (gnolls,
             -- Alaric's head if it drops) > back west to the Sepulcher.
             { title = "The Deep Elem Mine and Fenris Isle", da = "Deep Elem Mine og Fenris Isle", steps = {
-                { id = "spf-obj-424", type = "objective", quest = 424,
+                { id = "spf-obj-424", type = "objective", quest = 424, map = 1421, x = 58.6, y = 44.9, r = 40,
                   qname = "Arugal's Folly",
                   text = "Go into the Deep Elem Mine in the hills, kill Grimson and loot his head for {quest}", da = "Gå ind i Deep Elem Mine i bakkerne, dræb Grimson og saml hans hoved til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "spf-obj-443", type = "objective", quest = 443,
+                { id = "spf-obj-443", type = "objective", quest = 443, map = 1421, x = 66.4, y = 27.1, r = 40,
                   qname = "Rot Hide Ichor",
                   why = "A Talking Head drops here rarely (3 %): right-click it if you get one.",
                   text = "Go east from the ferry and swim to Fenris Isle, loot 8 ichor from its gnolls for {quest}", da = "Gå østpå fra færgen og svøm til Fenris Isle, saml 8 slim fra øens gnolls til {quest}",
@@ -1575,7 +1575,7 @@ return {
             -- ===== Silverpine run 3: south (map 1421) =====
             -- The Sepulcher > Pyrewood Village > Ambermill > hearth back.
             { title = "Pyrewood Village", da = "Pyrewood Village", steps = {
-                { id = "spf-obj-99", type = "objective", quest = 99,
+                { id = "spf-obj-99", type = "objective", quest = 99, map = 1421, x = 45.3, y = 73.3, r = 40,
                   qname = "Arugal's Folly",
                   text = "Go south to Pyrewood Village, loot 6 shackles from the villagers for {quest}", da = "Gå sydpå til Pyrewood Village, saml 6 lænker fra villagers til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1583,7 +1583,7 @@ return {
                   qname = "Pyrewood Ambush",
                   text = "Accept {quest} from Faerleia in the town hall (group quest)", da = "Tag imod {quest} fra Faerleia i rådhuset (gruppequest)",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "spf-obj-452", type = "objective", quest = 452, flags = { "group", "optional" },
+                { id = "spf-obj-452", type = "objective", quest = 452, map = 1421, x = 46.5, y = 74.0, r = 40, flags = { "group", "optional" },
                   qname = "Pyrewood Ambush",
                   text = "Kill the Pyrewood council with Faerleia in the town hall for {quest}", da = "Dræb Pyrewoods råd sammen med Faerleia i rådhuset til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1594,7 +1594,7 @@ return {
             } },
 
             { title = "Ambermill", da = "Ambermill", steps = {
-                { id = "spf-obj-479", type = "objective", quest = 479,
+                { id = "spf-obj-479", type = "objective", quest = 479, map = 1421, x = 60.5, y = 64.8, r = 40,
                   qname = "Ambermill Investigations",
                   text = "Go east to Ambermill, loot 8 pendants from the Dalaran mages there for {quest}", da = "Gå østpå til Ambermill, saml 8 vedhæng fra Dalaran mages der til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },

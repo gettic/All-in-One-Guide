@@ -64,10 +64,10 @@ return {
                   text = "Fly from Splintertree Post to Orgrimmar",
                   src = "questie", seen = "2026-11", confirmed = false },
                 { include = "cityTrain", id = "og1-trn", cond = "not class=DRUID" },
-                -- rogue: the salute (if the 1-20 trip came before 20) and Deep Cover, the start of the poisons chain
+                -- rogue: the salute (it needs 20, so the 1-20 route leaves it here) and Deep Cover, the start of the poisons chain
                 { id = "og1-rog-acc-2460", type = "accept", quest = 2460, cond = "class=ROGUE", npc = 3401, map = 1454, x = 43.1, y = 53.7,
                   qname = "The Shattered Salute",
-                  text = "Accept {quest} from Shenthul in the Cleft of Shadow if you still need it",
+                  text = "Accept {quest} from Shenthul in the Cleft of Shadow",
                   src = "questie", seen = "2026-11", confirmed = false },
                 { id = "og1-rog-obj-2460", type = "objective", quest = 2460, cond = "class=ROGUE", npc = 3401,
                   qname = "The Shattered Salute",
@@ -264,6 +264,12 @@ return {
                 { id = "bs-acc-897", type = "accept", quest = 897, from = "item", map = 1413, x = 42.0, y = 70.0,
                   qname = "The Harvester",
                   text = "Kill the Silithid Harvester west of the hive, use its head to accept {quest}",
+                  src = "questie", seen = "2026-11", confirmed = false },
+                -- Cozy Sleeping Bag hunt, part 1 (Forever, patch 1.60.1): it ends in Westfall in the 30-40 route; the bag's
+                -- Well-Rested buff (+3 % quest and kill XP) pays for the trips many times over by 60
+                { id = "bs-acc-79007", type = "accept", quest = 79007, from = "object", obj = { 415106 }, map = 1413, x = 46.4, y = 73.9,
+                  qname = "...and that note you found",
+                  text = "Accept {quest} at the burned-out remains at 46,74 (a sleeping bag hunt)",
                   src = "questie", seen = "2026-11", confirmed = false },
                 { id = "bs-obj-97250", type = "objective", quest = 97250, map = 1413, x = 48.2, y = 76.5, r = 30,
                   qname = "Wrongly Blamed, Justly Corrected",

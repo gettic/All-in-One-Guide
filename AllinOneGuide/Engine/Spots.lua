@@ -25,7 +25,7 @@ local SP = {
     MOVE = 3, STILL = 1, -- yards of real movement before another switch (standing still never switches)
     SWITCH_YD = 25, SWITCH_PCT = 0.3, SWITCH_POLLS = 2,
     MIN_RESP = 120, MAX_RESP = 900, MAX_SAVE = 200,
-    data = {}, cache = {}, cleared = {}, state = nil, inCombat = false,
+    data = {}, maps = {}, cache = {}, cleared = {}, state = nil, inCombat = false,
     stats = { polls = 0, picks = 0, switches = 0, cleared = 0 },
 }
 ns.Spots = SP
@@ -37,16 +37,23 @@ local function Num(v) return type(v) == "number" and v == v end
 function SP.Register(packId, targets)
     if type(packId) ~= "string" or type(targets) ~= "table" then return false end
     for k, v in pairs(targets) do
-        if type(k) == "string" and type(v) == "string" and k:match("^%d+@%d+$") then SP.data[k] = v end
+        if type(k) == "string" and type(v) == "string" and k:match("^%d+@%d+$") then
+            SP.data[k] = v
+            local id, m = k:match("^(%d+)@(%d+)$")
+            id, m = tonumber(id), tonumber(m)
+            SP.maps[id] = SP.maps[id] or {}
+            SP.maps[id][m] = true
+        end
     end
     SP.cache = {}
+    SP.stand = {}
     return true
 end
 
 -- The step's mobs, in order, no repeats: targetNpc, npc, else (v0.2.10) every mob of its quest from
 -- Data\QuestMobs.lua (a kill step that names no mob, like the Tirisfal zombies dk-obj-364), or nil.
-function SP.Ids(t)
-    if not t or t.type ~= "objective" or not Num(t.map) then return nil end
+local function Mobs(t)
+    if not t or t.type ~= "objective" then return nil end
     local ids, seen = {}, {}
     local function Add(id)
         if Num(id) and id > 0 and not seen[id] then seen[id] = true ids[#ids + 1] = id end
@@ -58,6 +65,10 @@ function SP.Ids(t)
         if type(mobs) == "table" then for _, id in ipairs(mobs) do Add(id) end end
     end
     return #ids > 0 and ids or nil
+end
+function SP.Ids(t)
+    if not t or not Num(t.map) then return nil end
+    return Mobs(t)
 end
 
 -- The step's spots (our own tables, cached per mob list + map), or nil.
@@ -85,6 +96,43 @@ function SP.For(t)
 end
 
 function SP.Has(t) return SP.For(t) ~= nil end
+
+-- A kill step with no place of its own ("as you go", like the Tirisfal skeletons dk-obj-3901) gets a stand-in
+-- target on the map its mobs' spots are on (the player's map first): the step's fields, plus map / x / y = the spot
+-- nearest the player (else the first one). One stand-in per step and map, so the arrow sees a steady target.
+-- Returns the step itself when it has a place, the stand-in, or nil (no spots anywhere).
+SP.stand = {}
+function SP.Stand(t)
+    if type(t) ~= "table" or (Num(t.map) and Num(t.x) and Num(t.y)) then return t end
+    local ids = Mobs(t)
+    if not ids then return nil end
+    local pm, px, py
+    if ns.Geo and ns.Geo.Player then pm, px, py = ns.Geo.Player() end
+    local maps = {}
+    for _, id in ipairs(ids) do for m in pairs(SP.maps[id] or {}) do maps[#maps + 1] = m end end
+    if #maps == 0 then return nil end
+    table.sort(maps)
+    local map = maps[1]
+    for _, m in ipairs(maps) do if m == pm then map = m end end
+    -- keyed by step id (the engine may hand over a fresh copy of the same step)
+    local sk = tostring(t.id or t)
+    local per = SP.stand[sk] or {}
+    SP.stand[sk] = per
+    if per[map] then return per[map] end
+    local p = setmetatable({ map = map }, { __index = t })
+    local spots = SP.For(p)
+    if not spots then return nil end
+    local best, bd = spots[1], nil
+    if map == pm and Num(px) and Num(py) then
+        for _, s in ipairs(spots) do
+            local d = (s.x - px) ^ 2 + (s.y - py) ^ 2
+            if not bd or d < bd then best, bd = s, d end
+        end
+    end
+    p.x, p.y, p.r, p.standIn = best.x, best.y, SP.CLEAR_R, true
+    per[map] = p
+    return p
+end
 
 -- ------------------------------------------------------------------ geometry (world positions cached on our points)
 local function World(p)

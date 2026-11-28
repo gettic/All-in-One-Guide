@@ -457,6 +457,9 @@ function R.Note(row, text, h, reserve, item)
     return h + Th.Size("noteGap")   -- (the same gap under it as above it, before the goals)
 end
 
+-- A sub line ("for <quest>", the tagged warning) wraps to at most this many lines.
+R.SUB_MAX = 3
+
 -- Lays out one row; returns its height.
 function R.Set(row, d)
     local LH, LG = Th.LineHeight("step"), Th.LineHeight("goal")
@@ -539,7 +542,6 @@ function R.Set(row, d)
             local s = Sub(row, ns_)
             s.top = h
             s.text:SetText(sd.text or "")
-            s.text:SetHeight(LG)
             s.right:SetText(sd.right or "")
             s.right:ClearAllPoints()
             s.right:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(Pad() + reserve), -h)
@@ -547,8 +549,19 @@ function R.Set(row, d)
             s.text:Show()
             s.right:Show()
             PlaceSubText(row, s)
+            -- (target moon fix: sub lines wrap instead of losing words; measured with room for R.SUB_MAX lines, then
+            -- the text gets exactly its lines and the row grows by them)
+            s.text:SetWordWrap(true)
+            if s.text.SetMaxLines then s.text:SetMaxLines(R.SUB_MAX) end
+            s.text:SetHeight(LG * R.SUB_MAX)
+            local sh = s.text:GetStringHeight() or 0
+            local fsz = Th.FontSize("goal")
+            local nl = 1
+            for k = 2, R.SUB_MAX do if sh > fsz * (k - 0.4) then nl = k end end
+            s.lines = nl
+            s.text:SetHeight(LG * nl)
             if sd.place then row.coordLine = s end
-            h = h + LG
+            h = h + LG * nl
         end
     end
     for i = ns_ + 1, #row.subs do

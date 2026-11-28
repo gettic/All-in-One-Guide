@@ -89,8 +89,38 @@ local function Fit(pairs_)
     return (sv - b * su) / n, b
 end
 
+-- Seeded fit (only when the plain fit fails, see CM.Calibrate): the slopes come from the map's size in yards
+-- (x% = a - 100 / width * worldY, y% = c - 100 / height * worldX), the offsets from the median of all pairs, so a
+-- few far-off pairs (moved NPCs, wrong zone in one source) can't pull the first guess away. Then the 1 % filter and
+-- a least-squares refit as usual. Returns a, b, c, d, kept pairs, or nil.
+local function Seeded(list, size)
+    if not size or #list < 5 then return nil end
+    local b, d = -100 / size[1], -100 / size[2]
+    local as, cs = {}, {}
+    for _, p in ipairs(list) do as[#as + 1] = p.px - b * p.wy cs[#cs + 1] = p.py - d * p.wx end
+    table.sort(as)
+    table.sort(cs)
+    local a, c = as[math.floor((#as + 1) / 2)], cs[math.floor((#cs + 1) / 2)]
+    for it = 1, 3 do
+        local keep = {}
+        for _, p in ipairs(list) do
+            if math.abs(a + b * p.wy - p.px) <= 1 and math.abs(c + d * p.wx - p.py) <= 1 then keep[#keep + 1] = p end
+        end
+        if #keep < 5 then return nil end
+        local xs, ys = {}, {}
+        for _, p in ipairs(keep) do xs[#xs + 1] = { p.wy, p.px } ys[#ys + 1] = { p.wx, p.py } end
+        local a2, b2 = Fit(xs)
+        local c2, d2 = Fit(ys)
+        if not a2 or not c2 then return nil end
+        a, b, c, d = a2, b2, c2, d2
+        if it == 3 then return a, b, c, d, keep end
+    end
+end
+
 -- questie = { [npc] = { { uiMap, x%, y% }, ... } } (all NPCs). Returns fits = { [uiMap] = { a, b, c, d, n, rms } }.
-function CM.Calibrate(questie, creatures)
+-- sizes (optional, tools\data\mapsizes.lua): a map whose plain fit fails gets a second, seeded try (Seeded above;
+-- fit.seeded = true). Callers without sizes get the plain fits only, unchanged.
+function CM.Calibrate(questie, creatures, sizes)
     local byMap = {}
     for id, qp in pairs(questie) do
         local cp = creatures[id]
@@ -127,6 +157,15 @@ function CM.Calibrate(questie, creatures)
             local rms = math.sqrt(s / #use)
             -- a fit worse than 1 % (about 35-70 yd) can't confirm anything: leave the map out
             if rms <= 1 then fits[m] = { a, b, c, d, n = #use, rms = rms } end
+        end
+        if not fits[m] and sizes then
+            local sa, sb, sc, sd, kept = Seeded(list, sizes[m])
+            if sa and sb < 0 and sd < 0 then
+                local s = 0
+                for _, p in ipairs(kept) do s = s + (sa + sb * p.wy - p.px) ^ 2 + (sc + sd * p.wx - p.py) ^ 2 end
+                local rms = math.sqrt(s / #kept)
+                if rms <= 1 then fits[m] = { sa, sb, sc, sd, n = #kept, rms = rms, seeded = true } end
+            end
         end
     end
     return fits

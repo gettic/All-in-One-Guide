@@ -768,7 +768,7 @@ return {
             } },
 
             { title = "Troll camps and the cave", da = "Troldelejrene og hulen", steps = {
-                { id = "cv-obj-182", type = "objective", quest = 182,
+                { id = "cv-obj-182", type = "objective", quest = 182, map = 1426, x = 21.9, y = 78.3, r = 40,
                   qname = "The Troll Cave",
                   text = "Kill 14 troll whelps in the camps along the southern hills for {quest}", da = "Dræb 14 troll whelps i lejrene langs de sydlige bakker til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1023,7 +1023,7 @@ return {
                   qname = "A Favor for Evershine",
                   text = "Kill 8 elder crag boars, 6 ice claw bears and 8 snow leopards around the lake for {quest}", da = "Dræb 8 elder crag boars, 6 ice claw bears og 8 snow leopards omkring søen til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "dm-obj-315", type = "objective", quest = 315,
+                { id = "dm-obj-315", type = "objective", quest = 315, map = 1426, x = 41.4, y = 44.5, r = 40,
                   qname = "The Perfect Stout",
                   text = "Loot 7 shimmerweed from the trolls and baskets on Shimmer Ridge for {quest}", da = "Saml 7 shimmerweed fra troldene og kurvene på Shimmer Ridge til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1207,7 +1207,7 @@ return {
                   qname = "A Pilot's Revenge",
                   text = "Accept {quest} from the body", da = "Tag imod {quest} fra liget",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "dm-obj-417", type = "objective", quest = 417,
+                { id = "dm-obj-417", type = "objective", quest = 417, map = 1426, x = 78.3, y = 37.7, r = 40,
                   qname = "A Pilot's Revenge",
                   text = "Kill the bear Mangeclaw in the hills near the body, loot its claw for {quest}", da = "Dræb bjørnen Mangeclaw i bakkerne ved liget, saml dens klo til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },

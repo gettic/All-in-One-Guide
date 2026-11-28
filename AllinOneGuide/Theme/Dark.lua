@@ -97,6 +97,9 @@ ns.Theme.Register("Dark", {
     ["color.spotCleared"] = { "#8A8A8A", 0.5 }, -- cleared: grey until its mobs respawn
     ["color.spotTarget"] = "=arrowHunt",      -- the spot the arrow points at
     ["color.wait"] = "=notice.hearth",        -- the step button's hourglass
+    -- the target button's "tagged by another" lines under the step (UI\TargetButton.lua TB.TapLines)
+    ["color.tagWarn"] = "=wait",              -- line 1: amber
+    ["color.tagHint"] = "=counter",           -- line 2: grey
     ["color.minimap"] = "=white",             -- the minimap button while the guide is shown
     ["color.minimapDim"] = { "#999999", 1 },  -- ... and while it is hidden
     ["color.thumb"] = "=accent",              -- Hub scroll thumb

@@ -60,6 +60,21 @@ S.schema = {
         combat = true },   -- moves the window the secure step button docks to
     -- the target button above the window (UI\TargetButton.lua, English clients only); secure: waits for combat end
     { key = "targetButton", scope = "char", kind = "bool", default = true, export = true, page = "window", combat = true },
+    -- its raid marker (plans\target-moon\plan.md): the press also puts this marker on the target, never over another
+    -- marker (Blizzard's "/tm ~N"); moon by default (the user: not the skull, another addon uses it); solo and in
+    -- groups by default (the user: "bouth solo and grupe on by default"). Macro text: waits for combat end.
+    { key = "targetMarker", scope = "char", kind = "choice", default = "moon",
+        choices = { "moon", "star", "circle", "diamond", "triangle", "square", "cross", "skull", "off" },
+        export = true, page = "window", combat = true, choiceLabels = { moon = "CHOICE_MARK_MOON", star = "CHOICE_MARK_STAR",
+        circle = "CHOICE_MARK_CIRCLE", diamond = "CHOICE_MARK_DIAMOND", triangle = "CHOICE_MARK_TRIANGLE",
+        square = "CHOICE_MARK_SQUARE", cross = "CHOICE_MARK_CROSS", skull = "CHOICE_MARK_SKULL", off = "CHOICE_MARK_OFF" },
+        -- the game's own marker icons in front of each choice (built-in textures by name; K.Dropdown)
+        choiceIcons = { star = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1",
+        circle = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_2", diamond = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3",
+        triangle = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_4", moon = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_5",
+        square = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6", cross = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7",
+        skull = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" } },
+    { key = "targetMarkGroup", scope = "char", kind = "bool", default = true, export = true, page = "window", combat = true },
     -- the item button above the window (UI\StepButton.lua: step items, hearthstone, quest-starting items); secure
     { key = "itemButton", scope = "char", kind = "bool", default = true, export = true, page = "window", combat = true },
     { key = "followUIScale", scope = "account", kind = "bool", default = true, export = true, page = "window", combat = true },

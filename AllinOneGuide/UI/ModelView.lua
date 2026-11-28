@@ -58,9 +58,17 @@ local function PosInt(v) return type(v) == "number" and v > 0 and v == math.floo
 -- step's own item (II.Ids: item, useItem, cond item=) or else its kind tile (accept, turn in, go to ...).
 function MV.TargetFor(step)
     local h = MV.hunt
-    if h then return { npc = h, display = ns.ModelIds and ns.ModelIds[h], key = "n" .. h, source = "hunt" } end
+    local model = step and PosInt(step.model)
+    if h then
+        -- the hunt's mob is the step's own mob: the step's display override (`model`) still wins, as the step's own
+        -- target (same key: no reload when the hunt starts / stops). Since the spot data has the mob's spawns, a
+        -- hunt runs on such steps too (e.g. Elwynn wolves 299@1429).
+        if model and h == (PosInt(step.targetNpc) or PosInt(step.npc)) then
+            return { display = model, key = "d" .. model, source = "step" }
+        end
+        return { npc = h, display = ns.ModelIds and ns.ModelIds[h], key = "n" .. h, source = "hunt" }
+    end
     if not step then return nil end
-    local model = PosInt(step.model)
     if model then return { display = model, key = "d" .. model, source = "step" } end
     local npc = PosInt(step.targetNpc) or PosInt(step.npc)
     if npc then return { npc = npc, display = ns.ModelIds and ns.ModelIds[npc], key = "n" .. npc, source = "step" } end

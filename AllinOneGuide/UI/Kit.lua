@@ -634,10 +634,18 @@ end
 
 -- A drop-down for a choice setting d: a text button with a caret; the list is the one ns.Menu (ticked row =
 -- the value). onChange(value); b:Set(v) shows a value.
+K.ICON_SPACER = "Interface\\Common\\spacer"   -- the game's empty texture (by name)
 function K.Dropdown(parent, d, onChange, feature)
     local function Label(v)
         local key = d.choiceLabels and d.choiceLabels[v]
-        return key and ns.L[key] or tostring(v)
+        local text = key and ns.L[key] or tostring(v)
+        -- optional icon in front (d.choiceIcons[v] = a texture path, e.g. the game's raid marker icons)
+        -- (14 px; a choice without an icon, like "Off", gets the game's blank spacer so the labels line up)
+        if d.choiceIcons then
+            local icon = d.choiceIcons[v]
+            text = "|T" .. (type(icon) == "string" and icon or K.ICON_SPACER) .. ":14:14|t " .. text
+        end
+        return text
     end
     local b
     b = K.Button(parent, "", function(self)

@@ -1083,6 +1083,10 @@ function UI.SubLines(top, step)
             out[#out + 1] = { text = ns.U.Fill(L().FOR_QUEST, { quest = Th.Wrap("quest", name) }) }
         end
     end
+    -- the target button's "tagged by someone else" lines (plans\target-moon\plan.md)
+    local TB = ns.TargetButton
+    local tap = TB and TB.TapLines and TB.TapLines(step)
+    for _, line in ipairs(tap or {}) do out[#out + 1] = line end
     return out
 end
 

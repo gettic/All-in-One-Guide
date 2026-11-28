@@ -37,6 +37,8 @@ end
 -- A step table is used as it is (the arrow reads map / x / y / r); others are copied and checked.
 function WP.Set(source, t)
     if source == "step" then
+        -- a kill step with no place of its own: a stand-in at its mobs' spawn spots (Engine\Spots.lua)
+        if t and not (t.map and t.x and t.y) and ns.Spots and ns.Spots.Stand then t = ns.Spots.Stand(t) end
         WP.targets.step = (t and t.map and t.x and t.y) and t or nil
     elseif t == nil then
         WP.targets[source] = nil

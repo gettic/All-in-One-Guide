@@ -13,7 +13,8 @@
 --   3. per target (npc @ map) at most MAX spots, nearest to the step spot first; a target with fewer than MIN spots
 --      gets no entry (a lone quest NPC is no hunt)
 -- Run (from the repository folder; the dump path is an argument, never stored):
---   luajit tools/import/spots.lua --sql <ClassicDB.sql> [--out packs-src/spots] [--check] packs-src/elwynn.lua ...
+--   luajit tools/import/spots.lua --sql <ClassicDB.sql> [--out packs-src/spots] [--questiedb <dir>|none]
+--         [--report plans/kill-spots/missing.txt] [--check] packs-src/elwynn.lua ...
 --   --check: write nothing, fail when a spots file would change
 -- As a library: local SP = assert(loadfile("tools/import/spots.lua"))("--lib", "<tools folder>")
 local args = { ... }
@@ -24,6 +25,12 @@ local SP = { NEAR = 400, LINK = 20, SNAP = 5, MAX = 40, MIN = 2, MAX_FIT = 15, M
 --   4. huge spawn areas: only the area nearest the step spot is kept (spots chained within AREA yd of a kept spot,
 --      starting at the nearest one), so a step never sends you across the zone
 --   5. a step that names no mob uses its quest's mobs from Data\QuestMobs.lua (quest id -> creature ids, also cmangos)
+--   6. a step with no map / spot borrows them from the nearest placed step of its section (SP.Anchored)
+--   7. maps our own packs can't calibrate get their cmangos -> uiMap fit from a LOCAL QuestieDB copy
+--      (--questiedb <dir>, default ../.addons/QuestieDB, "none" = off; SP.QuestieFits). Only the fit is used.
+--   8. a mob cmangos has no spawns of on the step's map (maps with no fit, e.g. the Forever zone 2548, and
+--      Forever-only mobs anywhere) uses its QuestieDB spawn positions with the same rules 1-4 (respawn
+--      DEFAULT_RESP); such targets are listed in the file header
 
 local Lib = assert(loadfile(toolsDir .. "/packlib.lua"))()
 local CM = assert(loadfile(toolsDir .. "/import/cmangos.lua"))()
@@ -124,15 +131,38 @@ function SP.QuestMobs(path)
     return ok and ns.QuestMobs or {}
 end
 
--- The spots of one creature for one step: list of { x%, y%, respawn, d (yd from the step spot) } or nil, why.
-function SP.ForStep(step, id, db, fits, idx, exploits)
+-- Rule 8: a creature's spawns from QuestieDB on uiMap m ({ x%, y% }, no respawn: DEFAULT_RESP), only for maps
+-- cmangos can't place (no fit). qpts = { [npc] = { { map, x, y }, ... } } from SP.QuestieFits.
+local function QuestiePoints(qpts, id, m)
+    local out = {}
+    for _, p in ipairs(qpts and qpts[id] or {}) do
+        if p[1] == m then out[#out + 1] = { p[2], p[3] } end
+    end
+    return out
+end
+
+-- The spots of one creature for one step: list of { x%, y%, respawn, d (yd from the step spot) } or nil, why,
+-- src ("cmangos" / "questie").
+function SP.ForStep(step, id, db, fits, idx, exploits, qpts)
     local size = sizes[step.map]
     if not size then return nil, "map " .. tostring(step.map) .. " has no size" end
-    if not fits[step.map] then return nil, "no spawn fit for map " .. tostring(step.map) end
+    local raw, src
+    if fits[step.map] then
+        raw, src = CM.ZonePoints(db, fits, id, step.map), "cmangos"
+        -- a mob cmangos has no spawn of on this map (Forever-only mobs): its QuestieDB spawns (rule 8)
+        if #raw == 0 then
+            local q = QuestiePoints(qpts, id, step.map)
+            if #q > 0 then raw, src = q, "questie" end
+        end
+    else
+        raw, src = QuestiePoints(qpts, id, step.map), "questie"
+        if #raw == 0 then return nil, "no spawn fit for map " .. tostring(step.map) .. " and no QuestieDB spawns" end
+    end
     local home = ToYd(size, { step.x, step.y })
-    local homeRoom = idx and CC.RoomAt(idx, step.map, step.x, step.y)
+    -- a borrowed spot (rule 6) is often an NPC indoors; "as you go" kills are outside, so it counts as outdoors
+    local homeRoom = idx and not step.anchoredBy and CC.RoomAt(idx, step.map, step.x, step.y) or nil
     local pts = {}
-    for _, p in ipairs(CM.ZonePoints(db, fits, id, step.map)) do
+    for _, p in ipairs(raw) do
         local y = ToYd(size, p)
         if D(y, home) <= SP.NEAR and (not idx or CC.RoomAt(idx, step.map, p[1], p[2]) == homeRoom)
             and not InExploit(exploits, step.map, p, size) then
@@ -151,7 +181,7 @@ function SP.ForStep(step, id, db, fits, idx, exploits)
         end
     end
     out = SP.Area(out)
-    return out, ("%d spawns, %d spots"):format(#pts, #out)
+    return out, ("%d spawns, %d spots%s"):format(#pts, #out, src == "questie" and " (questie)" or ""), src
 end
 
 -- Merges a step's spots into a target's list (same rounded spot once; nearest to any step spot kept).
@@ -170,30 +200,56 @@ local function Merge(list, spots)
     end
 end
 
+-- Rule 6: an objective step with no map / spot ("as you go") borrows the map and spot of the nearest earlier step
+-- in the same section that has one, else the next later one (the spot anchors NEAR and the AREA cap). Returns the
+-- step (or a copy with map / x / y filled), or nil when it isn't an objective step or nothing has a place.
+local function Placed(s) return type(s.map) == "number" and type(s.x) == "number" and type(s.y) == "number" end
+function SP.Anchored(steps, i)
+    local s = steps[i]
+    if not s or s.type ~= "objective" then return nil end
+    if Placed(s) then return s end
+    local a
+    for j = i - 1, 1, -1 do if Placed(steps[j]) then a = steps[j] break end end
+    if not a then for j = i + 1, #steps do if Placed(steps[j]) then a = steps[j] break end end end
+    if not a then return nil end
+    local c = {}
+    for k, v in pairs(s) do c[k] = v end
+    c.map, c.x, c.y, c.anchoredBy = a.map, a.x, a.y, a.id
+    return c
+end
+
 -- All targets of a pack's routes: { ["npc@map"] = { spots } }, plus a log.
-function SP.Pack(pack, db, fits, idx, exploits, questMobs)
+function SP.Pack(pack, db, fits, idx, exploits, questMobs, qpts)
     local routes = Lib.Expand(pack)
-    local targets, log = {}, {}
+    local targets, log, steps, srcOf = {}, {}, {}, {}
     questMobs = questMobs or {}
     for _, r in ipairs(routes) do
-        for _, s in ipairs(r.steps) do
-            if s.type == "objective" and type(s.map) == "number" and type(s.x) == "number" and type(s.y) == "number"
-                and s.spots ~= false then
+        for si in ipairs(r.steps) do
+            local s = SP.Anchored(r.steps, si)
+            if s and s.spots ~= false then
+                local rec = { id = s.id, quest = s.quest, map = s.map, from = s.anchoredBy, keys = {}, why = {} }
+                steps[#steps + 1] = rec
                 local ids = {}
                 if type(s.npc) == "number" then ids[#ids + 1] = s.npc end
                 if type(s.targetNpc) == "number" and s.targetNpc ~= s.npc then ids[#ids + 1] = s.targetNpc end
                 if #ids == 0 and type(s.quest) == "number" then
                     for _, id in ipairs(questMobs[s.quest] or {}) do ids[#ids + 1] = id end
-                    if #ids == 0 then log[#log + 1] = ("%s %s q%d: NOMOB"):format(pack.id, s.id, s.quest) end
+                    if #ids == 0 then
+                        log[#log + 1] = ("%s %s q%d: NOMOB"):format(pack.id, s.id, s.quest)
+                        rec.why[#rec.why + 1] = ("q%d NOMOB"):format(s.quest)
+                    end
                 end
                 for _, id in ipairs(ids) do
-                    local spots, why = SP.ForStep(s, id, db, fits, idx, exploits)
+                    local spots, why, src = SP.ForStep(s, id, db, fits, idx, exploits, qpts)
                     local key = id .. "@" .. s.map
                     if spots and #spots > 0 then
+                        if src == "questie" then srcOf[key] = src end
                         targets[key] = targets[key] or {}
                         Merge(targets[key], spots)
                     end
                     log[#log + 1] = ("%s %s %s: %s"):format(pack.id, s.id, key, why)
+                    rec.keys[#rec.keys + 1] = key
+                    rec.why[#rec.why + 1] = key .. " " .. tostring(why)
                 end
             end
         end
@@ -208,24 +264,54 @@ function SP.Pack(pack, db, fits, idx, exploits, questMobs)
         while #list > SP.MAX do table.remove(list) end
         if #list >= SP.MIN then keep[key] = list else log[#log + 1] = key .. ": fewer than " .. SP.MIN .. " spots, left out" end
     end
-    return keep, log
+    local fromQuestie = {}
+    for key in pairs(keep) do if srcOf[key] == "questie" then fromQuestie[key] = true end end
+    return keep, log, steps, fromQuestie
+end
+
+-- The missing-spots report part of one pack (plans\kill-spots\missing.txt): a head line with the counts, then one
+-- line per objective step that got no spots. Returns text, steps, covered.
+function SP.Report(name, packId, targets, steps)
+    local miss = {}
+    for _, r in ipairs(steps) do
+        local hit = false
+        for _, k in ipairs(r.keys) do if targets[k] then hit = true end end
+        if not hit then
+            miss[#miss + 1] = ("  %s q%s map %s%s: %s"):format(r.id, tostring(r.quest), tostring(r.map),
+                r.from and (" (no own map, from " .. r.from .. ")") or "", table.concat(r.why, "; "))
+        end
+    end
+    local head = ("%s (%s): %d objective steps, %d with spots, %d missing"):format(name, packId, #steps,
+        #steps - #miss, #miss)
+    return head .. "\n" .. table.concat(miss, "\n") .. (#miss > 0 and "\n" or ""), #steps, #steps - #miss
 end
 
 -- The spots file text (deterministic: targets sorted by key, spots nearest first).
-function SP.Text(packId, targets)
-    local keys = {}
-    for k in pairs(targets) do keys[#keys + 1] = k end
+function SP.Text(packId, targets, fromQuestie)
+    local keys, qkeys = {}, {}
+    for k in pairs(targets) do
+        keys[#keys + 1] = k
+        if fromQuestie and fromQuestie[k] then qkeys[#qkeys + 1] = k end
+    end
     table.sort(keys)
+    table.sort(qkeys)
     local L = {
         "-- SPDX-License-Identifier: GPL-3.0-or-later",
         "-- Copyright (C) 2026 gettic",
         "-- Spawn spots of pack " .. packId .. " (packs-src\\FORMAT.md \"Spawn spots\"): { x %, y %, respawn s } per",
         "-- target (npc @ uiMapID), nearest to the step spot first. Generated from CMaNGOS classic-db spawn position and",
         "-- respawn time facts (GPL-3.0), camps grid-snapped by tools\\import\\spots.lua. Never edit by hand.",
-        "return {",
-        ("    pack = %q, formatVersion = 1, license = \"GPL-3.0-or-later\","):format(packId),
-        "    targets = {",
+        "-- Map fit: our packs' NPC spots; maps they can't calibrate use QuestieDB NPC positions (GPL-3.0, credited).",
+        "-- Converted and changed by gettic.",
     }
+    if #qkeys > 0 then
+        L[#L + 1] = "-- Source questie (mobs / maps cmangos lacks): these targets are camps made from QuestieDB spawn positions (GPL-3.0,"
+        L[#L + 1] = "-- credited), same grouping rules, respawn " .. SP.DEFAULT_RESP .. " s (QuestieDB has none): "
+            .. table.concat(qkeys, ", ")
+    end
+    L[#L + 1] = "return {"
+    L[#L + 1] = ("    pack = %q, formatVersion = 1, license = \"GPL-3.0-or-later\","):format(packId)
+    L[#L + 1] = "    targets = {"
     for _, k in ipairs(keys) do
         local parts = {}
         for i, s in ipairs(targets[k]) do parts[i] = ("{ %.1f, %.1f, %d }"):format(s[1], s[2], s[3]) end
@@ -287,12 +373,35 @@ function SP.Check(d, name)
     return errs
 end
 
+-- Rule 7: fits from a LOCAL QuestieDB copy (tools\import\questie-spawns.lua reader; numbers only): every NPC with
+-- exactly one Questie spawn and one cmangos spawn pairs up; seeded per map size (CM.Calibrate). nil when no copy.
+function SP.QuestieFits(dir, db)
+    if dir == "none" then return nil end
+    dir = dir or SP.QUESTIEDB
+    local QS = assert(loadfile(toolsDir .. "/import/questie-spawns.lua"))("--lib", toolsDir)
+    local areaMaps = QS.AreaMaps(dir .. "/support/Forever/Zones/areaIdToUiMapId.lua")
+    if not areaMaps then print("no QuestieDB at " .. dir .. ": only our own calibration") return nil end
+    local all = setmetatable({}, { __index = function() return true end })
+    QS.MAX_SPAWNS = math.huge   -- rule 8 needs every spawn of a mob (the 40 cap is for packcheck's NPC file)
+    local spawns = QS.ReadToc(dir .. "/QuestieDB_Forever.toc", all, areaMaps)
+    if not spawns then return nil end
+    local q = {}
+    for id, f in pairs(spawns) do
+        local l = {}
+        for k = 1, #f, 3 do l[#l + 1] = { f[k], f[k + 1], f[k + 2] } end
+        q[id] = l
+    end
+    -- second value: every NPC's Questie spawns (rule 8, maps with no fit)
+    return CM.Calibrate(q, db.creatures, sizes), q
+end
+SP.QUESTIEDB = "../.addons/QuestieDB"
+
 function SP.Main(argv)
     local opts = { out = "packs-src/spots", files = {} }
     local i = 1
     while i <= #argv do
         local a = argv[i]
-        if a == "--sql" or a == "--out" then
+        if a == "--sql" or a == "--out" or a == "--questiedb" or a == "--report" then
             opts[a:sub(3)] = argv[i + 1]
             i = i + 2
         elseif a == "--check" then
@@ -304,19 +413,36 @@ function SP.Main(argv)
         end
     end
     if not opts.sql or #opts.files == 0 then
-        print("usage: luajit tools/import/spots.lua --sql <ClassicDB.sql> [--out dir] [--check] pack ...")
+        print("usage: luajit tools/import/spots.lua --sql <ClassicDB.sql> [--out dir] [--questiedb dir|none]"
+            .. " [--report file] [--check] pack ...")
         return false
     end
     local calibrate = {}
     for _, f in ipairs(Lib.ListDir("packs-src", "lua")) do calibrate[#calibrate + 1] = "packs-src/" .. f end
     local db = assert(CM.Read(opts.sql))
-    local fits = CM.Calibrate(HP.Ours(calibrate), db.creatures)
-    for m, f in pairs(fits) do
-        local size = sizes[m]
-        local yd = size and f.rms / 100 * math.max(size[1], size[2]) or math.huge
-        if yd > SP.MAX_FIT then
-            print(("map %d: fit %.1f yd (over %d), skipped"):format(m, yd, SP.MAX_FIT))
-            fits[m] = nil
+    local function Trim(fits, src)
+        for m, f in pairs(fits) do
+            local size = sizes[m]
+            local yd = size and f.rms / 100 * math.max(size[1], size[2]) or math.huge
+            if yd > SP.MAX_FIT then
+                print(("map %d: %s fit %.1f yd (over %d), skipped"):format(m, src, yd, SP.MAX_FIT))
+                fits[m] = nil
+            end
+        end
+        return fits
+    end
+    local fits = Trim(CM.Calibrate(HP.Ours(calibrate), db.creatures), "own")
+    -- rule 7: a map our packs can't calibrate (fewer than 5 NPCs in both sources) is calibrated from QuestieDB's
+    -- single-spawn NPCs (GPL, credited; read locally, only the 4 fit numbers are used, no Questie point is copied)
+    local qfits, qpts = SP.QuestieFits(opts.questiedb, db)
+    if qfits then
+        for m, f in pairs(Trim(qfits, "questie")) do
+            if not fits[m] then
+                fits[m] = f
+                local size = sizes[m]
+                print(("map %d: calibrated from QuestieDB, %d NPCs, %.1f yd%s"):format(m, f.n,
+                    size and f.rms / 100 * math.max(size[1], size[2]) or -1, f.seeded and " (seeded)" or ""))
+            end
         end
     end
     local list = CC.LoadAll("packs-src/connectors")
@@ -324,13 +450,20 @@ function SP.Main(argv)
     local exploits = Lib.LoadData("packs-src/known-exploits.lua") or {}
     local questMobs = SP.QuestMobs()
     local ok = true
+    local report = { "Objective steps without spawn spots, per pack (" .. os.date("%Y-%m-%d")
+        .. ", tools\\import\\spots.lua + CMaNGOS classic-db; maps our packs can't calibrate use a QuestieDB fit).",
+        "NOMOB = step names no mob and Data\\QuestMobs.lua has no entry (mostly Forever-only quests, ids 9xxxx).",
+        "no spawn fit = no cmangos -> uiMap calibration within " .. SP.MAX_FIT .. " yd (e.g. Forever-only zones such as 2548).",
+        "" }
     for _, f in ipairs(opts.files) do
         local pack = assert(Lib.LoadData(f))
-        local targets, log = SP.Pack(pack, db, fits, idx, exploits, questMobs)
+        local targets, log, steps, fromQuestie = SP.Pack(pack, db, fits, idx, exploits, questMobs, qpts)
         for _, l in ipairs(log) do print(l) end
+        local name = f:match("([^/\\]+)%.lua$") or f
+        report[#report + 1] = SP.Report(name, pack.id, targets, steps)
         if next(targets) then
             local path = opts.out .. "/" .. pack.id .. ".lua"
-            local text = SP.Text(pack.id, targets)
+            local text = SP.Text(pack.id, targets, fromQuestie)
             local old = Lib.ReadFile(path)
             if old == text then
                 print("unchanged " .. path)
@@ -348,6 +481,12 @@ function SP.Main(argv)
                 print("wrote " .. path)
             end
         end
+    end
+    if opts.report then
+        local fh = assert(io.open(opts.report, "wb"))
+        fh:write(table.concat(report, "\n"))
+        fh:close()
+        print("report " .. opts.report)
     end
     return ok
 end

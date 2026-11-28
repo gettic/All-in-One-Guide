@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.2.10-beta.3.
+Made for WoW Forever (interface 16001). Version: 0.2.10-beta.4.
 
 ## What you get
 
@@ -62,7 +62,7 @@ From the top:
 
 - The title: the zone, then the current step's coordinates (for example "Elwynn Forest  50.0, 36.6"). A step in another zone shows that zone's name instead. The distance shows at the right of the title when the window is wide enough.
 - The current step: the 3D view on its left, the verb in colour, "for <quest>", the grey note, and its goals underneath. The goal to do now is marked red.
-- The next steps (3 by default; the bottom edge or "Next steps shown" changes it). Each is one line: a framed tag in the step's colour (TURN IN, ACCEPT, KILL, GO TO ...), what it is about, and the coords at the right. The tags are all the same width (it follows your Text font and Text size; a long phrase such as "SET YOUR HEARTHSTONE" keeps a wider tag). A long name is cut with "...", and a long distance text is cut first. The blue GO TO and red KILL tags are a little lighter, so they read as well as the gold ones. Hover a line for the NPC and the place. Each line is a bit fainter than the one above.
+- The next steps (3 by default; the bottom edge or "Next steps shown" changes it). Each is one line: a framed tag in the step's colour (TURN IN, ACCEPT, KILL, GO TO ...), what it is about, and the coords at the right. The tags are all the same width (it follows your Text font and Text size; a long phrase such as "SET YOUR HEARTHSTONE" keeps a wider tag). A long name is cut with "...", and a long distance text is cut first. Sub lines under a step ("for <quest>", the tagged warning) wrap onto more lines instead of being cut. The blue GO TO and red KILL tags are a little lighter, so they read as well as the gold ones. Hover a line for the NPC and the place. Each line is a bit fainter than the one above.
 - Kill steps show a sword icon, and go-to steps a map pin. A finished step shows only a green tick tile at its left.
 - Info chips: guide, level / XP and time left.
 - Back, a progress bar ("step 14 / 53 · 26 %") and next.
@@ -83,6 +83,8 @@ How it behaves:
 - English game only. Setting: Settings > Guide window > "Target button" (on by default), and its own key binding.
 - A button above the window, on the left (the item button is to its right). When you press it, it targets the mob the step names (`/targetexact`).
 - Its tooltip says "Click to target it (when it's in range)".
+- It also puts a raid marker on the mob it targets (the moon by default). It never covers another marker, and pressing again moves the marker to the next mob. Settings > Guide window: "Marker on the target" picks any of the 8 markers or off, and "Mark in groups" (on by default) allows it in a group.
+- If your target is already tagged by someone else (no XP or loot), the window says so under the step.
 - It never targets by itself and only changes outside fights.
 - Mob names come from CMaNGOS data (GPL).
 
@@ -173,8 +175,8 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 - Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spots where it has none), Nearest spot, or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
 - When every spot is cleared, the arrow says "All cleared: they respawn here in ~N min".
 - Loops so far: the Northshire kobolds (the camp and Echo Ridge), and the Valley of Trials boars and vile familiars.
-- Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 350 of the 950 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest. The rest are quests only WoW Forever has, lone named mobs, or zones without spawn data yet.
-- Spawn spots and respawn times come from CMaNGOS classic-db (GPL), so WoW Forever's spawns may differ a little.
+- Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 686 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest, and "as you go" kill steps with no place of their own get an arrow to the nearest spot of the mobs you need. The rest are lone named mobs or zones without spawn data yet.
+- Spawn spots and respawn times come from CMaNGOS classic-db (GPL), and from Questie (GPL) for NPC positions, quest objectives and item drops, so WoW Forever's spawns may differ a little.
 
 ### Quest items
 
