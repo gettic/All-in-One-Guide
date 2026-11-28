@@ -61,6 +61,7 @@ local function Field(s, i)
     if not j then return nil, #s + 1 end
     return s:sub(i, j - 1), j
 end
+MI.Field = Field   -- (tools/model_fit.lua reads more columns of the same rows)
 
 -- want = { [npc] = true }. Returns { [npc] = display } (first non-zero ModelId1..4), or nil, error.
 function MI.ReadModels(path, want)
@@ -152,6 +153,27 @@ local function ListLua(dir)
     table.sort(out)
     return out
 end
+MI.ListLua, MI.ReadFile = ListLua, ReadFile
+
+-- The other creatures the 3D view shows (plans\3d-models\plan.md): quest givers / enders (Data\QuestGivers.lua,
+-- positive ids), service NPCs (Data\ServiceNpcs.lua) and the flight mounts (UI\ModelView.lua MV.MOUNTS). Returns ids.
+MI.MOUNTS = { 541, 2224, 3837, 3574 }
+function MI.ExtraNpcs()
+    local ids = {}
+    for _, id in ipairs(MI.MOUNTS) do ids[#ids + 1] = id end
+    local ns = {}
+    for _, p in ipairs({ "AllinOneGuide/Data/QuestGivers.lua", "AllinOneGuide/Data/ServiceNpcs.lua" }) do
+        local chunk = loadfile(p)
+        if chunk then chunk("AllinOneGuide", ns) end
+    end
+    for _, g in pairs(ns.QuestGivers or {}) do
+        for _, v in ipairs(g) do if v > 0 then ids[#ids + 1] = v end end
+    end
+    for _, v in pairs(ns.ServiceNpcs or {}) do
+        if type(v) == "table" then for _, e in pairs(v) do ids[#ids + 1] = e end else ids[#ids + 1] = v end
+    end
+    return ids
+end
 
 function MI.Main(args)
     -- v0.2.8: the packs live in their own addon folders since v0.2.5; --routes may be given more than once
@@ -177,6 +199,10 @@ function MI.Main(args)
     local ids = MI.PackNpcs(texts)
     local want = {}
     for _, id in ipairs(ids) do want[id] = true end
+    for _, id in ipairs(MI.ExtraNpcs()) do
+        if not want[id] then want[id] = true ids[#ids + 1] = id end
+    end
+    table.sort(ids)
     local map, err = MI.ReadModels(sql, want)
     if not map then io.stderr:write(err .. "\n") return 1 end
     local text = MI.Text(map, ids)

@@ -165,11 +165,14 @@ local function FinishStep(p, s, top)
 end
 
 -- ------------------------------------------------------------------ the session parts (first step change)
+-- window size / scale / position keys are never recorded (they say something about the player's screen)
+local SKIP = { gatherData = true, width = true, lines = true, scale = true, modelScale = true, nowScale = true,
+    arrowScale = true, minimapAngle = true }
 local function Settings()
     local kv = {}
     for _, d in ipairs(ns.Settings.schema or {}) do
         local kind = d.kind
-        if d.key ~= "gatherData" and (kind == "bool" or kind == "number" or kind == "choice") then
+        if not SKIP[d.key] and (kind == "bool" or kind == "number" or kind == "choice") then
             local v = ns.Settings.Get(d.key)
             if v ~= nil and v ~= d.default then
                 if type(v) == "number" then v = math.floor(v * 100 + 0.5) / 100 end

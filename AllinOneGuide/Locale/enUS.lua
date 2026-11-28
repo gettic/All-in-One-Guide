@@ -719,9 +719,6 @@ ns.Locale.Add("enUS", {
 
     -- v0.3 game data recording (Data\Gather.lua, UI\HubData.lua; tos T3 / T14: every kind of data is named)
     FEAT_GATHER = "game data recording",
-    GATHER_NOTICE = "records game data on your PC only (see /aog data). Never your name, account, guild, chat, other players or gold total.",
-    GATHER_NOTICE_WHAT = "kept: quests, NPC and mob spots, drops, loot gold, fights, deaths, professions, reputation, dungeons, travel",
-    GATHER_NOTICE_ALSO = "also: guide use, addon errors, group size, your race, realm, class, spec, gear levels, stats and the day",
     HELP_DATA = "what the game data recording keeps on your PC (and the Don't record switch)",
     HUB_DATA = "Game data",
     DATA_TITLE = "Game data",

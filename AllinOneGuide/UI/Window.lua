@@ -959,7 +959,7 @@ function UI.Model()
         -- text / note gets no small tile for that same item (the name stays a hover link)
         local MV = ns.ModelView
         local pt = MV and MV.InsideSlot and MV.InsideSlot(cur) and MV.TargetFor(cur)
-        local big = pt and pt.picture and pt.item
+        local big = pt and (pt.picture or pt.itemModel) and pt.item
         if big then
             if textItem == big then textItem = nil end
             if noteItem == big then noteItem = nil end

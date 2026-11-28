@@ -64,9 +64,31 @@ function MV.TargetFor(step)
     if model then return { display = model, key = "d" .. model, source = "step" } end
     local npc = PosInt(step.targetNpc) or PosInt(step.npc)
     if npc then return { npc = npc, display = ns.ModelIds and ns.ModelIds[npc], key = "n" .. npc, source = "step" } end
+    -- 2026-11-28 3D models plan (plans\3d-models\plan.md; the user: "when ever we can dont use icons in teh 3d viwer
+    -- use ingame art or 3d models"): a step without an NPC of its own shows a real model from our data first,
+    -- then the game's own art (quest marker, item icon, taxi texture), our glyph only last.
+    local kind = MV.KindOf(step)
+    local q = PosInt(step.quest)
+    -- accept / turn-in: the quest's starter / ender (Data\QuestGivers.lua; the user, beta.2: "it says turn in mindless
+    -- ones ... I can see the NPC ... still in the 3D viewer, there's just a question mark")
+    local g = q and ns.QuestGivers and ns.QuestGivers[q]
+    local who = g and ((step.type == "accept" and g[1]) or (step.type == "turnin" and g[2])) or nil
+    if who and who > 0 then
+        return { npc = who, display = ns.ModelIds and ns.ModelIds[who], key = "n" .. who, source = "giver", fallback = kind }
+    end
+    local t = who and who < 0 and MV.ObjectTarget(-who, kind, "giver")
+    if t then return t end
+    -- service steps (get flight path, set hearth, train): the nearest flight master / innkeeper / your trainer
+    local svc = MV.ServiceNpc(step)
+    if svc then
+        return { npc = svc, display = ns.ModelIds and ns.ModelIds[svc], key = "n" .. svc, source = "service",
+            fallback = kind, thenUnit = true }
+    end
     local II = ns.ItemIcons
     local item = II and II.Ids and II.Ids(step)[1]
-    if item then return { picture = true, item = item, key = "i" .. item, source = "step" } end
+    if not item and step.type == "accept" and q and ns.QuestItemStart then item = PosInt(ns.QuestItemStart[q]) end
+    -- an item: its own 3D model (SetItem) when the client has one, else its game icon
+    if item then return { item = item, itemModel = true, key = "i" .. item, source = "step", kind = kind } end
     -- v0.2.8 (the user: "for step 4 there are no 3d models for the zombies i need to kill"): an objective step that
     -- names no mob shows the quest's own mobs (Data\QuestMobs.lua: the kill targets, then who drops its items),
     -- taking turns every MOB_TURN s when there are several (MV.mobI)
@@ -80,12 +102,65 @@ function MV.TargetFor(step)
         return { npc = id, display = ns.ModelIds and ns.ModelIds[id] or (info and info[1]) or nil, key = "n" .. id,
             source = "step", mobs = mobs, mobI = i }
     end
-    local kind = MV.KindOf(step)
+    -- an objective with no mob: the quest's game object (a crate, a plant, a ritual circle), else your character
+    local objs = step.type == "objective" and q and ns.QuestObjects and ns.QuestObjects[q]
+    t = objs and MV.ObjectTarget(objs[1], kind, "object")
+    if t then t.thenUnit = true return t end
     if kind == "goto" and S().Get("modelMurloc") then
         local chain = MV.MurlocChain()
         if chain[1] then return { murloc = true, chain = chain, i = 1, kind = kind, key = "w", source = "step" } end
     end
-    return { picture = true, kind = kind, key = "k" .. kind, source = "step" }
+    if kind == "goto" then return { picture = true, kind = kind, key = "k" .. kind, source = "step" } end
+    -- fly: the faction's flight mount, else the game's taxi texture
+    if step.type == "fly" then
+        local m = MV.MountFor(step)
+        return { npc = m, display = ns.ModelIds and ns.ModelIds[m], key = "m" .. m, source = "mount", mount = true,
+            kind = kind, texture = MV.TAXI_TEXTURE }
+    end
+    -- accept / turn-in with nothing known: the game's quest marker
+    if step.type == "accept" or step.type == "turnin" then
+        return { picture = true, kind = kind, key = "k" .. kind, source = "step" }
+    end
+    -- everything else (hearth, level, note, grind, train / set hearth without a service NPC, objectives with nothing
+    -- known): your own character; hearth falls back to the hearthstone's icon
+    return { unit = "player", key = "u" .. kind, source = "self", kind = kind,
+        item = (step.type == "hearth" or step.type == "sethearth") and MV.HEARTHSTONE or nil }
+end
+
+-- A game object's model target (Data\ObjectModels.lua: entry -> model file id), or nil when we have no file.
+function MV.ObjectTarget(entry, kind, source)
+    local file = entry and ns.ObjectModels and PosInt(ns.ObjectModels[entry])
+    if not file then return nil end
+    return { object = entry, file = file, key = "o" .. entry, source = source, fallback = kind }
+end
+
+-- Flight mounts (cmangos creature_template, plans\3d-models\plan.md): gryphon (Alliance, Eastern Kingdoms),
+-- hippogryph (Alliance, Kalimdor), wind rider (Horde), bat (Horde: Tirisfal / Silverpine / Undercity). By the step's
+-- map and your faction: an estimate (the client's taxi node data isn't in cmangos).
+MV.MOUNTS = { gryphon = 541, hippogryph = 3837, windrider = 2224, bat = 3574 }
+MV.KALIMDOR = {}
+for _, m in ipairs({ 1411, 1412, 1413, 1414, 1438, 1439, 1440, 1441, 1442, 1443, 1444, 1445, 1446, 1447, 1448, 1449,
+    1450, 1451, 1452, 1454, 1456, 1457 }) do MV.KALIMDOR[m] = true end
+MV.BAT_MAPS = { [1420] = true, [1421] = true, [1458] = true }
+-- the game's own taxi texture (named in Blizzard_UIPanels_Game\Shared\TaxiFrame.lua, Forever) and the hearthstone
+MV.TAXI_TEXTURE = "Interface\\TaxiFrame\\UI-Taxi-Icon-Green"
+MV.HEARTHSTONE = 6948
+function MV.MountFor(step, faction)
+    faction = faction or (Co.Player and Co.Player().faction)
+    local m = type(step) == "table" and step.map
+    if faction == "Horde" then return (m and MV.BAT_MAPS[m]) and MV.MOUNTS.bat or MV.MOUNTS.windrider end
+    return (m and MV.KALIMDOR[m]) and MV.MOUNTS.hippogryph or MV.MOUNTS.gryphon
+end
+
+-- The nearest service NPC for a get-flight-path / set-hearth / train step without one (Data\ServiceNpcs.lua): a
+-- creature id, per class for train steps (class = a class file name, default yours), or nil.
+function MV.ServiceNpc(step, class)
+    local v = ns.ServiceNpcs and type(step) == "table" and step.id and ns.ServiceNpcs[step.id]
+    if type(v) == "table" then
+        class = class or (Co.Player and Co.Player().class)
+        return class and PosInt(v[class]) or nil
+    end
+    return PosInt(v)
 end
 
 -- The quest's mobs for an objective step with no mob of its own (a list of creature ids), or nil.
@@ -606,9 +681,12 @@ function MV.DrawPicture()
     local w, h = f:GetWidth() or 0, f:GetHeight() or 0
     local size = math.max(16, math.floor(math.min(w, h) * MV.PIC_SHARE + 0.5))
     local pic = f.pic
-    if t.item then
+    -- (3D models plan: the game's taxi texture for a fly step whose mount didn't load; a texture that doesn't load
+    -- falls to the kind picture below)
+    local texOk = not t.item and t.texture and pic.icon:SetTexture(t.texture) ~= false
+    if t.item or texOk then
         local II = ns.ItemIcons
-        pic.icon:SetTexture(II and II.Icon(t.item) or Th.File("itemUnknown"))
+        if t.item then pic.icon:SetTexture(II and II.Icon(t.item) or Th.File("itemUnknown")) end
         pic.icon:SetTexCoord(MV.PIC_CROP, 1 - MV.PIC_CROP, MV.PIC_CROP, 1 - MV.PIC_CROP)
         pic.icon:SetSize(size, size)
         pic.icon:Show()
@@ -730,7 +808,9 @@ MV.FIT = {
 -- The fit kind for a target: "w" / "b" / "tall" / "murloc" (pictures, cards and display-only models: "tall").
 function MV.FitKind(t)
     if t and t.murloc then return "murloc" end
-    local id = t and not t.picture and t.npc
+    -- a game object: "w" when its box is wider than tall (Data\ObjectModels.lua ObjectFit)
+    if t and t.object and not t.picture then return (ns.ObjectFit and ns.ObjectFit[t.object] == "w") and "w" or "tall" end
+    local id = t and not t.picture and not t.unit and t.npc
     local k = id and ns.ModelFit and ns.ModelFit[id]
     return (k and MV.FIT[k]) and k or "tall"
 end
@@ -831,6 +911,20 @@ local function Try(stage)
         local e = t.chain[t.i]
         MV.Fresh(m, e.display and ("d" .. tostring(e.display)) or ("c" .. tostring(e.creature)))
         if e.display then m:SetDisplayInfo(e.display) else m:SetCreature(e.creature) end
+    elseif stage == "unit" or stage == "item" or stage == "object" then
+        -- 3D models plan: your character (CharacterModelBase SetUnit), an item's model (SetItem), a game object's
+        -- model file (Model SetModel(fileID); ids from Data\ObjectModels.lua): a client without the call steps down
+        local call = stage == "unit" and "SetUnit" or stage == "item" and "SetItem" or "SetModel"
+        if not m[call] then
+            local nxt = MV.StepDown(stage)
+            Try(nxt)
+            if nxt == "picture" then MV.result = "picture" end
+            return
+        end
+        ShowCard(false)
+        local arg = stage == "unit" and "player" or stage == "item" and t.item or t.file
+        MV.Fresh(m, stage:sub(1, 1) .. tostring(arg))
+        m[call](m, arg)
     else
         MV.inModel = nil
         if m.ClearModel then m:ClearModel() end
@@ -859,6 +953,25 @@ local function Next(stage)
         return "picture"
     end
     if stage == "npc" and t.display then return "display" end
+    return MV.StepDown(stage)
+end
+
+-- 3D models plan: where a model that didn't load goes next. A game object or service NPC: your character; anything
+-- with game art (an item's icon, the taxi texture, the quest marker of its kind): that picture, under the same key
+-- (no reload; MV.Check leaves a picture alone); the step's own NPC with nothing else: the "No 3D view" card.
+function MV.StepDown(stage)
+    local t = MV.target
+    if t.thenUnit and stage ~= "unit" then
+        t.thenUnit, t.unit = nil, "player"
+        return "unit"
+    end
+    if (stage == "unit" or stage == "item" or stage == "object" or t.fallback or t.texture)
+        and (t.item or t.texture or t.fallback or t.kind) then
+        t.picture = true
+        t.kind = t.kind or t.fallback
+        if not t.item and not t.texture and not t.kind then return "card" end
+        return "picture"
+    end
     return "card"
 end
 
@@ -960,6 +1073,12 @@ local function Load(t)
         MV.result = "none"
     elseif t.murloc then
         Try("murloc")
+    elseif t.unit then
+        Try("unit")
+    elseif t.object then
+        Try("object")
+    elseif t.itemModel then
+        Try("item")
     elseif t.npc then
         Try("npc")
     else
@@ -1208,7 +1327,18 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "model", fn = function(h)
     local t = MV.target
     local res = MV.result == "npc" and "npc ok" or MV.result == "display" and "display fallback"
         or MV.result == "none" and "none" or MV.result == "picture" and "picture"
-        or MV.result == "murloc" and "murloc walking" or "loading"
+        or MV.result == "murloc" and "murloc walking" or MV.result == "unit" and "your character"
+        or MV.result == "item" and "item model" or MV.result == "object" and "object model" or "loading"
+    -- 3D models plan: what the view shows comes from (real model / game art / our glyph); our glyph only when
+    -- nothing else exists
+    if f:IsShown() and t then
+        local src = (t.picture and (MV.picLook == "plate" or MV.picLook == "tile") and "our glyph (last fallback)")
+            or (t.picture and "game art (" .. tostring(MV.picLook) .. ")") or ("model (" .. tostring(MV.stage) .. ")")
+        h.Info(("model source: %s, from %s"):format(src, tostring(t.source)))
+        if t.picture and (MV.picLook == "plate" or MV.picLook == "tile") and (t.item or t.texture or MV.PIC_MARKER[t.kind or ""] and MV.picMarker) then
+            h.Problem("model: our glyph shows although game art exists for this step")
+        end
+    end
     -- beta.13: the model and the big picture never show together; a picture target shows the picture
     if f:IsShown() and f.pic then
         if f.pic:IsShown() and f.model:IsShown() then h.Problem("model: the model and the picture both show") end
@@ -1248,7 +1378,8 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "model", fn = function(h)
         h.Info("model quest marker: " .. (MV.picMarker or "none on this client (our own plate)"))
     end
     h.Info(("model: %s %s, %s (sd %s, side %s, facing %d deg%s)"):format(t and (t.murloc and not t.picture and "murloc "
-        .. ((t.chain[t.i] or {}).name or "?") or t.npc and "npc " .. t.npc or t.display and "display " .. t.display
+        .. ((t.chain[t.i] or {}).name or "?") or t.unit and not t.picture and "your character"
+        or t.object and not t.picture and "object " .. t.object or t.npc and "npc " .. t.npc or t.display and "display " .. t.display
         or t.item and "picture item " .. t.item or t.kind and "picture " .. t.kind or "card") or "-",
         t and t.source or "", res, tostring(MV.sd), tostring(MV.side), math.floor(math.deg(MV.facing or 0) + 0.5),
         MV.turned and ", turned by you" or ""))

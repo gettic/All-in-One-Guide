@@ -97,8 +97,8 @@ function QI.Pass(path, handlers)
                 local want, map = {}, {}
                 for _, name in ipairs(h.cols) do
                     local i = d.idx[name]
-                    if not i then fh:close() return nil, tbl .. ": no column " .. name end
-                    want[i], map[name] = true, i
+                    if i then want[i], map[name] = true, i
+                    elseif not (h.opt and h.opt[name]) then fh:close() return nil, tbl .. ": no column " .. name end
                 end
                 QI.Tuples(line, want, function(row)
                     local v = {}
@@ -155,7 +155,8 @@ function QI.FromCmangos(sql, packQuests, zones)
             end
         end },
         quest_template = { cols = { "entry", "ZoneOrSort", "QuestLevel", "SrcItemId", "ReqItemId1", "ReqItemId2",
-            "ReqItemId3", "ReqItemId4", "ReqSourceId1", "ReqSourceId2", "ReqSourceId3", "ReqSourceId4" },
+            "ReqItemId3", "ReqItemId4", "ReqSourceId1", "ReqSourceId2", "ReqSourceId3", "ReqSourceId4", "RequiredRaces", "RequiredClasses" },
+            opt = { RequiredRaces = true, RequiredClasses = true },
             fn = function(v) quest[v.entry] = v end },
     })
     if not ok then return nil, err end
@@ -185,9 +186,13 @@ function QI.FromCmangos(sql, packQuests, zones)
         end
         r.q[#r.q + 1], r.r[#r.r + 1] = q, role
     end
+    st.req = {}   -- [quest] = { raceMask, classMask } for quests only some races / classes can take
     for q in pairs(wanted) do
         st.quests = st.quests + 1
         local v = quest[q]
+        local rr, rc = v.RequiredRaces or 0, v.RequiredClasses or 0
+        if rr == 255 then rr = 0 end   -- all eight races = no race limit
+        if rr ~= 0 or rc ~= 0 then st.req[q] = { rr, rc } end
         for _, it in ipairs(starts[q] or {}) do Add(it, q, "start") end
         for i = 1, 4 do Add(v["ReqItemId" .. i], q, "obj") end
         if v.SrcItemId > 0 then Add(v.SrcItemId, q, "use") given[v.SrcItemId] = true end
@@ -398,6 +403,17 @@ function QI.Render(rows, date, counts, full)
         end
     end
     out[#out + 1] = "}"
+    if not full and counts.req then
+        -- quests that only some races / classes can take: { raceMask, classMask } (0 = any); only quests the items use
+        local used, ks = {}, {}
+        for _, r in pairs(rows) do for _, q in ipairs(r.q) do used[q] = true end end
+        for q in pairs(counts.req) do if used[q] then ks[#ks + 1] = q end end
+        table.sort(ks)
+        out[#out + 1] = "-- Quests only some races / classes can take: [quest] = { raceMask, classMask } (0 = any)."
+        out[#out + 1] = "ns.QuestItemsReq = {"
+        for _, q in ipairs(ks) do out[#out + 1] = ("[%d]={%d,%d},"):format(q, counts.req[q][1], counts.req[q][2]) end
+        out[#out + 1] = "}"
+    end
     return table.concat(out, "\n") .. "\n"
 end
 -- ------------------------------------------------------------------ QuestieDB cross-check (report only)
@@ -449,7 +465,7 @@ function QI.Main(argv)
     local rows, st = QI.FromCmangos(o.sql, packQuests, zones)
     if not rows then io.stderr:write(tostring(st) .. "\n") return 1 end
     local frows, dropped = QI.FromForever(o.forever)
-    local counts = { cmangos = 0, foreverdb = 0, total = 0 }
+    local counts = { cmangos = 0, foreverdb = 0, total = 0, req = st.req }
     local report = {}
     for item, r in pairs(rows) do
         if r.nosrc then

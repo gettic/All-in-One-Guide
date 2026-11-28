@@ -44,12 +44,40 @@ local function Field(m, k)
 end
 
 -- ------------------------------------------------------------------ data
+local RACE_BIT = { Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Tauren = 32, Gnome = 64, Troll = 128 }
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128,
+    WARLOCK = 256, DRUID = 1024 }
+
+-- Can this player take the quest? Uses ns.QuestItemsReq[quest] = { raceMask, classMask } (0 = any);
+-- unknown quest, race or class: yes.
+function BQ.Fits(q)
+    local req = type(ns.QuestItemsReq) == "table" and ns.QuestItemsReq[q]
+    if not req then return true end
+    local p = Co.Player()
+    local rb, cb = RACE_BIT[p.race or ""], CLASS_BIT[p.class or ""]
+    if req[1] ~= 0 and rb and math.floor(req[1] / rb) % 2 ~= 1 then return false end
+    if req[2] ~= 0 and cb and math.floor(req[2] / cb) % 2 ~= 1 then return false end
+    return true
+end
+
+-- The data row of an item, or nil when none of its quests fits this player (so it is no quest item for them).
 function BQ.Data(itemID)
     local t = ns.QuestItems
     if type(t) ~= "table" then return nil end
     local d = t[itemID]
     if d == nil and type(t.items) == "table" then d = t.items[itemID] end
-    return type(d) == "table" and d or nil
+    if type(d) ~= "table" then return nil end
+    local q = d.q or d.quest
+    if type(q) == "number" then
+        if not BQ.Fits(q) then return nil end
+    elseif type(q) == "table" then
+        local any = false
+        for _, id in ipairs(q) do
+            if type(id) ~= "number" or BQ.Fits(id) then any = true break end
+        end
+        if not any then return nil end
+    end
+    return d
 end
 
 -- Is the quest in the player's quest log? (GameState's C_QuestLog snapshot, else C_QuestLog.IsOnQuest)
@@ -66,12 +94,15 @@ function BQ.DataQuest(itemID)
     if type(q) == "number" then return q end
     if type(q) ~= "table" then return nil end
     for _, id in ipairs(q) do
-        if type(id) == "number" and BQ.InLog(id) then return id end
+        if type(id) == "number" and BQ.Fits(id) and BQ.InLog(id) then return id end
     end
     for _, id in ipairs(q) do
-        if type(id) == "number" and not GS.IsDone(id) then return id end
+        if type(id) == "number" and BQ.Fits(id) and not GS.IsDone(id) then return id end
     end
-    return type(q[1]) == "number" and q[1] or nil
+    for _, id in ipairs(q) do
+        if type(id) == "number" and BQ.Fits(id) then return id end
+    end
+    return nil
 end
 
 -- true / false / nil (unknown): can the item be got again?

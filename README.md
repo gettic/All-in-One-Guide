@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.2.10-beta.2.
+Made for WoW Forever (interface 16001). Version: 0.2.10-beta.3.
 
 ## What you get
 
@@ -157,7 +157,7 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 
 - The NPC or mob of your current step shows as a 3D model, by default inside the guide window: an upright frame (3:4, taller than wide) at the top left of the current step, with the step text beside it. It is one fixed size. The model is turned about 45 degrees toward the text.
 - The frame stays on every step, so the layout doesn't jump. A step without a model shows a big picture there instead: the item it is about, or else the step's own icon (accept, turn in, go to ...). The big item pictures have no light corners.
-- Accept steps show the game's own yellow "!" quest marker, and turn-in steps the "?" marker.
+- Accept and turn-in steps show the quest giver or ender as a 3D model, also when the step names nobody. Other steps show the nearest flight master, innkeeper or your class trainer, your flight mount on flying steps, the chest, poster or object a quest is about, the item itself (where the game has a model for it), and your own character on hearth, level and note steps. The game's own "!" and "?" quest marker, item icon or flight icon is only the stand-in when no model can be shown.
 - Kill and loot steps that don't name their mob show the quest's mobs (they take turns when there are several), and the target button works for them too.
 - On go-to steps it shows a small murloc pet walking on the spot, standing low in the view and walking slowly (Azurky, else Murky; if neither loads, the go-to picture). Turn it off with Settings > Guide window > "Walking murloc on go-to steps" (on by default).
 - Drag it to turn the model, use the mouse wheel to zoom, double-click to reset (back to 45 degrees), right-click for options. Each new model starts at 45 degrees. The model stays centred when you zoom in and turn it, and when the view switches between models. The camera fits each kind of creature, so wolves, spiders and other long or big mobs are pulled back to fit the frame. Models start closer, so a humanoid fills most of the view. Zooming in moves up to the chest and head; not zoomed, the whole model shows. A step without a model shows a sharp picture.
@@ -179,7 +179,7 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 ### Quest items
 
 - When you loot an item that starts a quest, the hint line says "This starts a quest: right-click it". When the guide knows the quest, it also says where to hand it in and the XP. This shows once per item and character.
-- After login and on a level-up, the guide gives one piece of advice for each quest item in your bags: **Do it now**, **Keep for later**, **Bank it** (it can't be got again), **Safe to delete** (quest done, or grey and it drops again) or **Keep it** (unknown). An item whose quest is in your log is never called safe to delete.
+- After login and on a level-up, the guide gives one piece of advice for each quest item in your bags: **Do it now**, **Keep for later**, **Bank it** (it can't be got again), **Safe to delete** (quest done, or grey and it drops again) or **Keep it** (unknown). An item whose quest is in your log is never called safe to delete. Items that only belong to quests your race or class can't take get no "keep it, it's for a quest" hint.
 - The full list is on the guide menu's "Quest items" page.
 - The guide never uses, moves or deletes items. You do that yourself.
 
@@ -204,7 +204,7 @@ Use the Addon Manager (v0.24.0 or newer). Install three things:
 
 Install the guide and the routes for your faction (or both). Only the routes a character needs are loaded. If a routes addon is missing or turned off, the Guides page and the guide window say so (your progress is kept). To try a beta, switch the Addon Manager to its beta channel for All-in-One Guide; to go back, switch it to stable.
 
-The addon sends nothing itself (see [Your data](#your-data)).
+The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
 ## Use it
 
@@ -319,7 +319,9 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 
 ## Your data
 
-The addon itself sends nothing. Only reports you press **Send** on are sent, by the Addon Manager. The addon saves its settings and your progress in `AllinOneGuideDB` (account) and `AllinOneGuideCharDB` (per character). Before saved data is updated to a new version, a backup is made; `/aog restore` puts it back, and it goes away by itself a few logins later. If a character gets a paid name change, the guide asks once whether to move the old name's progress to it ("Move" or "Start fresh"). If loading fails twice in a row, the addon starts once in safe mode (defaults, saved data untouched). Numbers and dates follow the language.
+**Game data is recorded by default.** There is no notice in the game. The addon keeps game facts on your PC: quest XP, NPC spots, item drops, gold looted, professions, reputation gains, dungeon run and flight times, mob levels, how you use the guide (skips, stuck steps, settings), quests the guide misses, deaths, fight times, gear item levels at level-ups, flight paths learned, addon errors and speed. Spots are rounded to whole map percent. Each page also notes your race, realm, game language, addon version and the day. It never records your character name, account, guild, chat or gold total. This data is collected for the developer's own use and kept private; it is never made public. The addon itself sends nothing: the Addon Manager sends it after the game is closed, unless you turn that off there. `/aog data` opens the Game data page: what is kept, the exact lines, **Don't record** (switches recording off) and **Delete recorded data**.
+
+Reports you press **Send** on are different: they become public issues (see [Report a mistake](#report-a-mistake)). The addon saves its settings and your progress in `AllinOneGuideDB` (account) and `AllinOneGuideCharDB` (per character). Before saved data is updated to a new version, a backup is made; `/aog restore` puts it back, and it goes away by itself a few logins later. If a character gets a paid name change, the guide asks once whether to move the old name's progress to it ("Move" or "Start fresh"). If loading fails twice in a row, the addon starts once in safe mode (defaults, saved data untouched). Numbers and dates follow the language.
 
 ## For people who change the code
 
@@ -350,6 +352,8 @@ Quest facts (ids, coordinates, levels) in the routes come in part from the [Warc
 [CMaNGOS classic-db](https://github.com/cmangos/classic-db), GPL-3.0: some NPC positions, quest giver and turn-in ids, creature spawn areas (grid-snapped), city gate object positions (smart arrow), quest item ids and loot / vendor sources, and model display ids were checked against or derived from this database. Game facts in it come from World of Warcraft, (c) Blizzard Entertainment; they are not covered by our GPL licence and are used only as reference facts in a free, non-commercial addon. Not affiliated with or endorsed by CMaNGOS or Blizzard.
 
 [ForeverDB](https://foreverdb.net/): some quest ids, levels, XP, prerequisites, NPC ids and quest item ids for quests only on WoW Forever, used as reference facts. ForeverDB states no licence for its data; no texts were copied. Not affiliated with ForeverDB or Blizzard.
+
+[wago.tools](https://wago.tools): the game object model file ids of the 3D view were read from its export of the game's data. Game data is (c) Blizzard Entertainment. Not affiliated with wago.tools or Blizzard.
 
 Fonts: [Open Sans](https://github.com/googlefonts/opensans) (Copyright 2020 The Open Sans Project Authors) and a renamed copy of [OpenDyslexic](https://github.com/antijingoist/opendyslexic) by Abbie Gonzalez (shown as "Easy-read"; the original name is reserved, so our copy has its own). Both are under the SIL Open Font License 1.1; the notices are in `AllinOneGuide\media\fonts\OFL.txt`.
 

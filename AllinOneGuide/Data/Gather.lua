@@ -19,7 +19,7 @@
 local _, ns = ...
 -- THE switch (until v0.3): false = nothing of this runs (no events, no Hub page, no notice, no save section, no
 -- command). The offline scenarios turn it on for their own runs (ns.GATHER = true, then ns.Gather.Enable()).
-ns.GATHER = false
+ns.GATHER = true
 local Co = ns.Compat
 local G = { on = false, LIVE = 120, PAGES = 30, PAGE = 3000, POS = 3, FINE = 2, CELL = 5, NPC_AGE = 30, TIE = 2,
     PAUSE = 600, REENTRY = 900, GPH_MIN = 15, GPH_MAX = 240, LIST = 30, CLEAR_WAIT = 10, SEAL_MIN = 20 }
@@ -906,12 +906,6 @@ function G.Enable()
     end
     local db = Store()
     if not db then return false end
-    if G.On() and not db.noticed then
-        db.noticed = true
-        ns.Print(ns.L.GATHER_NOTICE)
-        ns.Print(ns.L.GATHER_NOTICE_WHAT)
-        ns.Print(ns.L.GATHER_NOTICE_ALSO)
-    end
     if G.On() then Co.After(3, function() ns.Errors.Call("gather", G.Start) end) end
     return true
 end

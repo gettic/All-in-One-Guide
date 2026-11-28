@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window and a waypoint arrow.
 ## Author: gettic
-## Version: 0.2.10-beta.2
+## Version: 0.2.10-beta.3
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -40,6 +40,9 @@ Data\KnownPacks.lua
 Data\FirstAid.lua
 Data\ModelIds.lua
 Data\ModelFit.lua
+Data\QuestGivers.lua
+Data\ObjectModels.lua
+Data\ServiceNpcs.lua
 Data\MobNames.lua
 Data\QuestMobs.lua
 Data\ItemNames.lua
@@ -90,6 +93,8 @@ UI\Minimap.lua
 UI\PathLine.lua
 UI\SpotDots.lua
 Data\Report.lua
+Data\Gather.lua
+Data\GatherMore.lua
 UI\Hub.lua
 UI\HubGuides.lua
 UI\HubSettings.lua
