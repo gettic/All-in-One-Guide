@@ -7,7 +7,7 @@ return {
     logMax = { value = 20, src = "Classic Era quest log size (C_QuestLog.GetMaxNumQuestsCanAccept)", seen = "2026-11",
         note = "unchecked on Forever; the addon reads the real value in game" },
     maxLevel = { value = 60, src = "Classic Era level cap", seen = "2026-11", note = "unchecked on Forever" },
-    -- R4 (plans\v0.2\tos-plan.md): the instance lock is a limit, not a target. Routes never plan runs up
+    -- R4: the instance lock is a limit, not a target. Routes never plan runs up
     -- to it; packcheck warns when the same dungeon is visited more than 2 times in a row.
     instancesPerHour = { value = 5, src = "Classic Era instance limit", seen = "2026-11",
         note = "a limit, not a target; unchecked on Forever" },

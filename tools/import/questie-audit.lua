@@ -7,12 +7,11 @@
 --   (e) race / class limits fit the step's conditions                     (f) objective mobs / items exist and
 --       the mobs (or the items' droppers) spawn near the objective point
 -- and lists every NPC coordinate with its second-source state ("questie only" / "confirmed by 2 sources").
--- The output holds QuestieDB-derived facts, so it is written to plans\ (local only, gitignored) and never published
--- (licence ruling plans\bug-first-step\licence-questie.md). Names and texts are never read.
+-- The output holds QuestieDB-derived facts, so it is written to a local folder (gitignored) and never published. Names and texts are never read.
 --
 -- Run (from the repository folder):
 --   luajit tools/import/questie-audit.lua [--questiedb ../.addons/QuestieDB] [--flavor Forever]
---        [--out plans/bug-first-step/audit.md] [--csv plans/bug-first-step/audit-coords.csv] [packs-src/x.lua ...]
+--        [--out <file>] [--csv <file>] [packs-src/x.lua ...]
 local args = { ... }
 local toolsDir = (args[1] == "--lib" and args[2])
     or (arg and arg[0] and arg[0]:match("^(.*)[/\\]import[/\\][^/\\]+$")) or "tools"

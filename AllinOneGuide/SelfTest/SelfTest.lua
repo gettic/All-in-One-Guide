@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- /aog selftest [full]: the addon checks itself in the running game (from the wowforever-kit's
--- self-test starter, .claude\tools\selftest\GUIDE.md, filled in for this addon).
+-- self-test starter, filled in for this addon).
 -- What it checks: the guide window's parts (shown, placed, sized, on screen, not covered, art loads),
 -- the arrow / notice line / chip when they are up, the saved data through our own repair + migration
 -- (on a copy only), every API in Compat\ApiList.lua (exists / missing / not secure / secret), that every
@@ -27,7 +27,7 @@ local COVER_SHARE = 0.3     -- a part counts as covered when this much of it is 
 local SCREEN_SLACK = 2      -- px
 local COPY_MAX = 4000       -- report length
 local LINE_MAX = 200        -- the stored line
--- budgets (plans\v0.1\BUILD-PLAN.md section 8); the self-test fails at twice the budget, so a slow
+-- performance budgets; the self-test fails at twice the budget, so a slow
 -- PC or a busy login doesn't fail it, but a real leak or a runaway save does
 local BUDGET = { memKB = 1536, loginMs = 20, charKB = 10, accKB = 20 }
 local SLACK = 2

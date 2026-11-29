@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The guide window = the one window (2026-11-26, mock-up 4f, plans\guide-window-look\build-plan.md). From the top:
+-- The guide window = the one window (2026-11-26, mock-up 4f). From the top:
 -- title bar (logo, zone, menu / lock / small / close; rounded, soft shadow), the step block (3D view top-left, the
 -- step text with its coloured verb, "for <quest>" and the place line right of it, the goal lines under it at full
 -- width, the goal to do now tinted), the next steps (tile, coloured verb, coords; setting "lines"), the info chips
 -- (route, level / XP, time left) and the row with back / progress bar ("step i / n · p %") / next. A notice takes
 -- the last next-step line. The item / target buttons sit in a row above the window's top-left (UI\StepButton.lua,
 -- UI\TargetButton.lua). Every step stays shown in combat.
--- Anchored by its bottom-left: a tall current step grows the window UP (the bottom stays; the user's wish) and it
+-- Anchored by its bottom-left: a tall current step grows the window UP (the bottom stays) and it
 -- shrinks back on the next step; never past the screen top; in combat the height holds (the secure buttons above
 -- it move only out of combat) and a too tall step is cut to what fits until the fight ends.
 -- Small mode keeps the same width: title bar, the current step and one "Next:" line (a notice replaces it).
@@ -296,7 +296,7 @@ local function TitleBar(f)
         ns.Settings.Set("small", not UI.Small())
     end)
     tb.small:SetPoint("RIGHT", tb.lock, "LEFT", -3, 0)
-    -- beta.11 (the user): left-click opens the guide menu (the main window) directly, right-click the drop-down
+    -- beta.11: left-click opens the guide menu (the main window) directly, right-click the drop-down
     -- (the drop-down on both clicks when the guide menu can't be used: safe mode, feature off)
     tb.menu = K.GlyphButton(tb, "btn.menu", s, function()
         if ns.Hub and ns.Hub.Available() then return L().TIP_MENU, { L().TIP_MENU_LEFT, L().TIP_MENU_RIGHT } end
@@ -317,6 +317,7 @@ local function TitleBar(f)
     return tb
 end
 
+UI.NOTICE_GAP = 6
 local function NoticeLine(f)
     local n = CreateFrame("Button", nil, f)
     n:SetHeight(LH())
@@ -335,7 +336,7 @@ local function NoticeLine(f)
         local cur = UI.notice
         if cur and cur.button and cur.button.fn then ns.Errors.Call("ui", cur.button.fn) end
     end)
-    n.text:SetPoint("RIGHT", n.btn, "LEFT", -4, 0)
+    n.text:SetPoint("RIGHT", n.btn, "LEFT", -UI.NOTICE_GAP, 0)   -- (a fixed gap: long names never touch the button)
     n:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     n:SetScript("OnClick", function(self, button)
         if button == "RightButton" and UI.notice then ns.Menu.Open(self, ns.Notice.MenuItems(UI.notice)) end
@@ -603,8 +604,7 @@ function UI.Build()
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
-    -- Overlay.KeepOnScreen: anchored by the bottom-left. beta.13 (the user: "remove the small invisible thing around
-    -- the guide so i can move it all the way to the bottom of my screen"): no room kept on any side, the window's
+    -- Overlay.KeepOnScreen: anchored by the bottom-left. beta.13: no room kept on any side, the window's
     -- visible edge may touch every screen edge (the soft shadow just goes off screen; the item / target button row
     -- moves under the window when there is no room above it, StepButton.Spot). Only a window too tall for the row to
     -- fit under it keeps the row's room above its top.
@@ -686,7 +686,7 @@ function UI.Layout()
     UI.grip:SetShown(free)
     UI.gripH:SetShown(free and not small)
     UI.gripC:SetShown(free and not small)
-    UI.noticeLine:SetHeight(LH())
+    UI.noticeLine:SetHeight(LH() * (UI.noticeLines or 1))
     -- (small fonts: the notice icon never gets taller than its line)
     local bs = math.max(8, math.min(Th.Size("badge"), LH()))
     UI.noticeLine.icon:SetSize(bs, bs)
@@ -955,7 +955,7 @@ function UI.Model()
             noteItem = II.FirstIn(note)
         end
         for _, gl in ipairs(goals) do gl.item = II.GoalItem(cur, gl) end
-        -- beta.13 (the user: "Yes, drop the small one"): the 3D view's big picture already shows this item, so the
+        -- beta.13: the 3D view's big picture already shows this item, so the
         -- text / note gets no small tile for that same item (the name stays a hover link)
         local MV = ns.ModelView
         local pt = MV and MV.InsideSlot and MV.InsideSlot(cur) and MV.TargetFor(cur)
@@ -965,8 +965,7 @@ function UI.Model()
             if noteItem == big then noteItem = nil end
         end
     end
-    -- beta.14 (the user: "can we mode the "elwynn forest - xx.x, xx.x" up in the title insted? sins it alreaddy says
-    -- "elqynn forest""): the step's coordinates and distance sit in the title bar (UI.DrawTitle), no place line
+    -- beta.14: the step's coordinates and distance sit in the title bar (UI.DrawTitle), no place line
     m.place = coord and { zone = cur.map and Co.MapName(cur.map) or nil, coords = coord.text, dist = coord.dist } or nil
     m.rows = { { step = cur, number = m.index, badge = K.BadgeKind(cur), tile = kind, text = text, state = "current",
         right = not coord and UI.DistText(cur) or nil, goals = goals, sub = UI.SubLines(top, cur), focus = focus,
@@ -1063,7 +1062,7 @@ function UI.NextTag(step, plain)
     end
     return { kind = kind, word = w:upper() }, rest
 end
--- beta.8 step notes (plans\note-line\plan.md): the current step's `why` (pack data, English until v1.0) for the dim
+-- beta.8 step notes: the current step's `why` (pack data, English until v1.0) for the dim
 -- note line under its goals; nil when the step has none, the setting is off or the window is small.
 function UI.NoteText(step)
     if type(step) ~= "table" or type(step.why) ~= "string" then return nil end
@@ -1083,7 +1082,7 @@ function UI.SubLines(top, step)
             out[#out + 1] = { text = ns.U.Fill(L().FOR_QUEST, { quest = Th.Wrap("quest", name) }) }
         end
     end
-    -- the target button's "tagged by someone else" lines (plans\target-moon\plan.md)
+    -- the target button's "tagged by someone else" lines
     local TB = ns.TargetButton
     local tap = TB and TB.TapLines and TB.TapLines(step)
     for _, line in ipairs(tap or {}) do out[#out + 1] = line end
@@ -1098,7 +1097,7 @@ function UI.TitleText(zone, place, fs, w)
     zone = zone or ""
     local coords = place and place.coords
     if not coords then return zone end
-    -- (the user, 2026-11-27: "Only the spot's zone (Recommended)"): a spot in another zone shows that zone only
+    -- a spot in another zone shows that zone only
     if place.zone and place.zone ~= "" and place.zone ~= zone then zone = place.zone end
     local tail = UI.TITLE_GAP .. Th.Wrap("titleCoords", coords)
     if not (fs and type(w) == "number" and w > 0) then return zone .. tail end
@@ -1234,18 +1233,23 @@ local function NumInfo(top)
     local c = numCache[top]
     if c and c.count == count then return c end
     c = { count = count, fixed = {}, live = {}, probe = {} }
+    -- beta.5 (perf): read from the guide's shared scan (Guide:Scan), never a decode per step
+    local a, one = top:Scan(), {}
     for j = 1, count do
-        local s = top:Step(j)
-        if not s then
+        local ast = a.condAst[j]
+        if not a.has[j] then
             c.fixed[j] = 0
-        elseif s.minLevel or (s.cond and s.condAst and s.condAst.info and s.condAst.info.dynamic) then
+        elseif a.minLevel[j] or (a.cond[j] and ast and ast.info and ast.info.dynamic) then
             c.live[#c.live + 1] = j
             -- v0.2.5 C8 (perf, 1-60 routes: many `level>=N` steps): only what Guide:Applicable reads is kept, so a
-            -- refresh never decodes the live steps again (GetStep's capped cache thrashed on long routes)
-            c.probe[j] = { bad = s.bad, minLevel = s.minLevel, cond = s.cond, condAst = s.condAst,
-                key = tostring(s.minLevel or "") .. "|" .. tostring(s.cond or "") .. (s.bad and "|bad" or "") }
+            -- refresh never decodes the live steps again (GetStep's capped cache thrashed on long routes).
+            -- The quest is kept apart (`q`, checked per step in UI.Numbers) so the memo by key stays shared.
+            local p = top:Probe(a, j, {})
+            p.q, p.quest = p.quest or nil, false
+            p.key = tostring(a.minLevel[j] or "") .. "|" .. tostring(a.cond[j] or "") .. (a.bad[j] and "|bad" or "")
+            c.probe[j] = p
         else
-            c.fixed[j] = top:Applicable(s) and 1 or 0
+            c.fixed[j] = top:Applicable(top:Probe(a, j, one)) and 1 or 0
         end
     end
     numCache[top] = c
@@ -1263,6 +1267,7 @@ function UI.Numbers(top)
     end
     local same = c.numbers ~= nil
     local memo = {}   -- one answer per (minLevel, condition) on this refresh: many steps share "level>=N"
+    local QG = ns.QuestGiver
     for _, j in ipairs(c.live) do
         local p = c.probe[j]
         local v = memo[p.key]
@@ -1270,6 +1275,8 @@ function UI.Numbers(top)
             v = top:Applicable(p) and 1 or 0
             memo[p.key] = v
         end
+        -- beta.5 (the user's choice): a step whose quest isn't for this race / class doesn't count, as in Pace
+        if v == 1 and p.q and QG and QG.NotForYou(p.q) then v = 0 end
         if live[j] ~= v then
             live[j] = v
             same = false
@@ -1458,16 +1465,21 @@ local function DrawState(m)
     UI.footer.next:Hide()
 end
 
-local function DrawNotice()
+-- The notice line: full mode wraps to N.WRAP_MAX lines at the window width (the whole text stays readable: quest
+-- names, the reason, the XP); small mode and `oneLine` notices keep the one-line character cut. Returns the lines
+-- it takes (0 = none).
+UI.noticeLines = 1
+local function DrawNotice(forceOne)
     local n = ns.Notice.Top()
     UI.notice = n
     local line = UI.noticeLine
     if not n then
         line:Hide()
-        return false
+        UI.noticeLines = 1
+        line:SetHeight(LH())
+        return 0
     end
     line:Show()
-    line.text:SetText(ns.Notice.Cut(n.text))
     K.Color(line.text, n.kind == "danger" and "notice.danger" or "notice")
     local iconKey = n.icon or (n.kind == "danger" and "notice.danger" or "notice.tip")
     Th.Glyph(line.icon, iconKey)
@@ -1480,7 +1492,32 @@ local function DrawNotice()
         line.btn:Hide()
         line.btn:SetWidth(1)
     end
-    return true
+    local wrap = not forceOne and not UI.Small() and not n.oneLine
+    local tx = line.text
+    local lines = 1
+    if wrap then
+        local max = ns.Notice.WRAP_MAX
+        tx:SetText(n.text or "")
+        if tx.SetWordWrap then tx:SetWordWrap(true) end
+        if tx.SetMaxLines then tx:SetMaxLines(max) end
+        tx:SetHeight(LH() * max)
+        local sh = tx:GetStringHeight() or 0
+        local fsz = Th.FontSize("goal")
+        for k = 2, max do if sh > fsz * (k - 0.4) then lines = k end end
+        -- (also from the one-line width: a wrapped height can lag a frame; 0.92 leaves room for word breaks)
+        local room = tx:GetWidth() or 0
+        local one = tx.GetUnboundedStringWidth and tx:GetUnboundedStringWidth() or tx:GetStringWidth() or 0
+        if room > 0 then lines = math.max(lines, math.min(max, math.ceil(one / (room * 0.92)))) end
+        UI.noticeNeed = room > 0 and math.ceil(one / (room * 0.92)) or lines
+    else
+        if tx.SetWordWrap then tx:SetWordWrap(false) end
+        if tx.SetMaxLines then tx:SetMaxLines(1) end
+        tx:SetText(ns.Notice.Cut(n.text))
+    end
+    tx:SetHeight(LH() * lines)
+    line:SetHeight(LH() * lines)
+    UI.noticeLines = lines
+    return lines
 end
 
 -- The info chips (route, level / XP, time left) from the model; a chip that doesn't fit the row hides.
@@ -1549,8 +1586,7 @@ end
 
 -- A current step too tall for the room it has (in combat, or at the screen top): one text line, its sub lines
 -- dropped, as many goal lines as fit (the rest come back after the fight / on the next step).
--- Finished goals fold into one line ("3 done", the user's yes 2026-11-26, plans\guide-window-look\mockup\
--- done-fold.png): click it to open (the finished goals indented, dim green) or close; closed again on the next
+-- Finished goals fold into one line ("3 done"): click it to open (the finished goals indented, dim green) or close; closed again on the next
 -- step. A goal that just finished flashes green for motion.goalFlash first (0 with reduced motion), then folds in.
 -- UI.foldOpen: the fold is open; UI.doneSeen: the goals finished at the last refresh of this step (text -> true).
 function UI.ToggleFold()
@@ -1650,7 +1686,7 @@ function UI.Refresh()
             UI.Layout()
         end
         DrawState(m)
-        DrawNotice()
+        DrawNotice(true)   -- (the end / state card keeps a one-line notice: its layout has one line for it)
         if ns.ModelView and ns.ModelView.frame then ns.Errors.Call("model", ns.ModelView.Update) end
         if ns.Waypoint then ns.Waypoint.Clear("step") elseif ns.Arrow then ns.Arrow.SetTarget(nil) end
         return
@@ -1663,9 +1699,10 @@ function UI.Refresh()
     UI.footer.next:Show()
     UI.footer.text:Show()
     UI.DrawTitle(m)
-    local noticeShown = DrawNotice()
-    -- the notice takes the last line (full mode) / the "Next:" line (small mode)
-    local reserve = (small or noticeShown) and LH() or 0
+    local noticeN = DrawNotice()
+    local noticeShown = noticeN > 0
+    -- the notice takes the last line(s) (full mode, up to 2 when it wraps) / the "Next:" line (small mode)
+    local reserve = noticeShown and LH() * noticeN or (small and LH() or 0)
     local blockPad = Th.Size("blockPad")
     -- row 1: the step block (3D view on the left when it shows; small mode: one line + the goals that fit)
     local r = Row(1)
@@ -1694,7 +1731,7 @@ function UI.Refresh()
     UI.waitShape = d.wait and (d.wait.label .. (d.wait.over and "|over" or "") .. (d.wait.time and "|t" or "")) or nil
     local base = small and (UI.AreaHeight(true) - reserve - blockPad) or (UI.BlockBase() - blockPad)
     if small then d = UI.FitSmall(d, base) end
-    -- v0.2 fix (the user: "text are overlapping the now step"): anchor the row before laying it out, so its text
+    -- v0.2 fix: anchor the row before laying it out, so its text
     -- is measured at its real width
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", UI.area, "TOPLEFT", 0, -blockPad)
@@ -1827,7 +1864,7 @@ end
 function UI.StepTip(row)
     local step = row.step
     local g = ns.Engine.Focused()
-    -- (beta.12: no item pictures in tooltips; the user wants no icons inside text)
+    -- (beta.12: no item pictures in tooltips; no icons inside text)
     local title = g and g:Top():Text(step) or step.id
     local lines = UI.StepLines(step, row.rightText)
     -- the note line was cut ("..."): its full text here (beta.8 step notes)
@@ -1892,7 +1929,7 @@ function UI.ChipItems()
     return items
 end
 
--- (v0.2.9, the user: "removes guides from the burger menu! like "guide: horde 1-20"": no "Guide: <name>" rows any
+-- (v0.2.9guide: horde 1-20"": no "Guide: <name>" rows any
 -- more; guides are picked on the guide menu's Guides page only, reached by "Choose a guide" or a left-click.)
 
 -- The tail both menus share: the arrow's click-through switch (a click-through arrow can't be right-clicked,
@@ -1908,7 +1945,7 @@ end
 
 -- The title bar's menu button: left = the guide menu (main window) open / closed, right = the drop-down (beta.11).
 -- Without the guide menu: the drop-down on either click.
--- v0.2.9 fix (the user: "i still cant see any guides when i open the guide menu"): the left-click opens on the
+-- v0.2.9 fix: the left-click opens on the
 -- Guides page, not on the page used last (a Settings page has no guides on it); open = close, as before.
 function UI.MenuClick(btn, button)
     if button ~= "RightButton" and ns.Hub and ns.Hub.Available() then
@@ -2107,7 +2144,7 @@ function UI.RefreshSoon()
 end
 ns.Bus.On("LevelChanged", UI, function() UI.RefreshSoon() end, "ui", 70)
 ns.Bus.On("XPChanged", UI, function() UI.RefreshSoon() end, "ui", 70)
--- combat changes nothing in the window's look: every step stays shown, no fade (v0.2 fix, the user's wish)
+-- combat changes nothing in the window's look: every step stays shown, no fade (v0.2 fix)
 ns.Bus.On("CombatStarted", UI, function()
     UI.inCombat = true
     if UI.frame then UI.ApplyOpacity() UI.Refresh() end
@@ -2355,7 +2392,7 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "side goals", fn = function(h)
     h.Info("side goals: " .. n .. " shown")
 end }
 
--- a bare /aog opens the main window on the page used last (the user's answer, 2026-11-25); without it
+-- a bare /aog opens the main window on the page used last; without it
 -- (safe mode, feature "hub" off) it shows or hides the guide window as before. /aog show always does that.
 ns.Slash.SetDefault(function()
     if ns.Hub and ns.Hub.Available() then ns.Hub.Open() else UI.Toggle() end

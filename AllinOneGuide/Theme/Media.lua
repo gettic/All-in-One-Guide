@@ -20,11 +20,11 @@ Md.FILES = {
     -- NOW window + main window (art agent, 2026-11-25): one row of 32 x 32 cells; four 64 x 64 shields
     glyphs2 = { w = 256, h = 32 },
     emblems = { w = 256, h = 64 },
-    -- one-window look (art agent, 2026-11-26; plans\guide-window-look\art-map.md): 9-slices, tiles, target
+    -- one-window look (art agent, 2026-11-26): 9-slices, tiles, target
     round = { w = 256, h = 64 },
 }
 
--- glyphs.tga slot numbers (plans\default-theme\theme-notes.md, "Art files")
+-- glyphs.tga slot numbers ("Art files")
 Md.SLOTS = {
     ["glyph.step.disc"] = 0, ["glyph.step.ring"] = 1, ["glyph.step.accept"] = 2, ["glyph.step.turnin"] = 3,
     ["glyph.step.kill"] = 4, ["glyph.step.collect"] = 5, ["glyph.step.goto"] = 6, ["glyph.step.done"] = 7,
@@ -48,7 +48,7 @@ Md.SLOTS = {
     -- glyphs2.tga (one row of 8 cells; MANIFEST "glyphs2.tga cells")
     ["glyph.btn.grip"] = 0, ["glyph.btn.attach"] = 1, ["glyph.btn.detach"] = 2, ["glyph.btn.search"] = 3,
     ["glyph.btn.resize"] = 4,
-    -- icon review 2026-11-28 (plans\icon-review\art-slots.md): 32 px talk bubble and "i" (3D view, last fallback)
+    -- icon review 2026-11-28: 32 px talk bubble and "i" (3D view, last fallback)
     ["glyph.step.talk"] = 5, ["glyph.step.info"] = 6,
 }
 -- Slots that live in another grid file than glyphs.tga: key -> file; Md.GRIDS: file -> rows (8 cells a row).
@@ -144,7 +144,7 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "media keys", fn = function(h)
     if #list > 0 then h.Problem("media: no art for " .. table.concat(list, ", ", 1, math.min(#list, 4))) end
 end }
 
--- Text fonts (setting "font"; plans\font\plan.md). file = ours in media\fonts\ (SIL OFL 1.1, built by
+-- Text fonts (setting "font"). file = ours in media\fonts\ (SIL OFL 1.1, built by
 -- tools\build_fonts.py, see media\fonts\OFL.txt), game = a built-in game font. scale: on every font size (same
 -- look size as the old Arial Narrow), line: on the line height, numbers: the font for outlined number texts.
 Md.FONTS = {

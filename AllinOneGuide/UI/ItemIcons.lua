@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Item pictures (plans\item-icons\plan.md, option C; tos plans\item-icons\tos.md): the item's own game icon
+-- Item pictures (option C): the item's own game icon
 --   * the item's name in the current step's text and note line (first mention per item) is an item link
 --     "|Hitem:<id>|h<coloured name>|h" built only from our pack ids, so hovering it shows the game's item tooltip
 --     (OnHyperlinkEnter on the row; other link types are ignored; a click does nothing);
---   * beta.12 (the user: "a ICON nibble" is weird): never an icon inside the text; the line's first item gets a
+--   * beta.12: never an icon inside the text; the line's first item gets a
 --     tile at the line's left (the note line; the step text only when it has no step tile, i.e. next to the 3D
 --     view), hover = the item tooltip (UI\Rows.lua);
 --   * on goal rows instead of the goal tile (hover: the item tooltip);
 --   * items a step only mentions by name count too (any item the route names: II.Index, built once per route);
---   * the current step only (the user: "only show icons for active steps"), with its goals riding along; next-step
+--   * the current step only, with its goals riding along; next-step
 --     lines and tooltips never get one;
 --   * ids from the step's `item` / `useItem` / cond item=, `{item:<id>}` tokens, and Data\QuestItems.lua for goals;
 --     names from the game, else Data\ItemNames.lua (CMaNGOS, GPL);
@@ -148,7 +148,7 @@ local function Find(text, name)
 end
 
 -- The names an item is known by (Data\ItemNames.lua, the game's); none known yet = wait for the game.
--- beta.11 fix (the user: "i dont see the icon down at the step"): this was ipairs({ ItemNames[id], game name }),
+-- beta.11 fix: this was ipairs({ ItemNames[id], game name }),
 -- which stops at the first nil, so a Forever-only item (no ItemNames entry, e.g. the Nibbled-On Book) never got
 -- its game name looked at: no picture on its steps. Both are read on their own now.
 local function Names(id)
@@ -163,8 +163,8 @@ end
 II.Names = Names
 
 -- Every item the route names anywhere (item / useItem / cond item= / {item:<id>}), with its names, longest name first:
--- items a step only mentions by name ("A Nibbled-On Book may drop here") get their picture too (beta.11, the user: "i
--- dont see the icon down at the step"). Built on first use per route from the raw rows (no decoding), never at login.
+-- items a step only mentions by name ("A Nibbled-On Book may drop here") get their picture too (beta.11).
+-- Built on first use per route from the raw rows (no decoding), never at login.
 function II.Index(top)
     local route = type(top) == "table" and top.route or nil
     if type(route) ~= "table" then return {} end
@@ -195,7 +195,7 @@ function II.Index(top)
 end
 
 -- text with the first mention of each item as a coloured hover link: the step's own items first (by id), then any
--- other item of the route it names. Never an icon inside the text (beta.12, the user: "a ICON nibble" is weird);
+-- other item of the route it names. Never an icon inside the text (beta.12);
 -- the line's first item gets a tile at its left instead (II.FirstIn + Rows).
 local function Mark(text, step, top)
     local out, done = text, {}

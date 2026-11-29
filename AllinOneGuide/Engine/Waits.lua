@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Waits countdown (v0.2.5 C6 display, the user's choice "Countdown now"; plans\v0.2.5-code\plan.md). Display only.
+-- Waits countdown (v0.2.5 C6 display). Display only.
 --   * timed quests (`waits = "timed"`, `timeLimit` minutes on the accept step): once the quest is in the log, the
 --     time left on its own timer, from C_QuestLog.GetQuestTimers when the game gives it, else from the moment we saw
 --     it accepted + timeLimit (saved per character, module `waits`, so a /reload keeps counting). Shown on every

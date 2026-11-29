@@ -2,8 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal route, Alliance, human start (Northshire > Elwynn > Westfall > ...). Our own route and words.
--- Facts are single wiki look-ups (logs: plans\v0.1\data\lookups.md for Northshire, plans\v0.3\data\lookups.md
--- for the rest), all confirmed = false until checked on Forever. Status: plans\v0.3\routes-status.md.
+-- Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 -- xp on turn-ins: our own model values (confirmed = false until the recorder backs them); levels, prerequisites and
 -- objective counts are backed by the wiki or cmangos classic-db.
 return {
@@ -253,7 +252,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Chef_Grual",
         "https://warcraft.wiki.gg/wiki/Dusky_Crab_Cakes_(Classic)",
         "https://warcraft.wiki.gg/wiki/Sven_Yorgen",
-        -- class blocks (plans\v0.3\class-blocks\lookups.md)
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Warrior_abilities_(Forever)",
         "https://warcraft.wiki.gg/wiki/Hunter_abilities_(Forever)",
         "https://warcraft.wiki.gg/wiki/Rogue_abilities_(Forever)",
@@ -296,7 +295,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Keryn_Sylvius",
         "https://warcraft.wiki.gg/wiki/Zaldimar_Wefhellt",
         "https://warcraft.wiki.gg/wiki/Josephine_Carson",
-        -- run 4 look-ups (plans\v0.3\data\lookups.md)
+        -- run 4 look-ups
         "https://warcraft.wiki.gg/wiki/The_People%27s_Militia_(quest)",
         "https://warcraft.wiki.gg/wiki/The_People%27s_Militia_(2)",
         "https://warcraft.wiki.gg/wiki/The_Killing_Fields",
@@ -351,7 +350,7 @@ return {
         -- G4 (step 2): the by-hand hunter pet notes became real quest steps
         "eln-cls-hun-pet.take", "eln-cls-hun-pet.tame", "eln-cls-hun-pet.pet" },
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faElwynn = {
             { id = "learn", type = "train", npc = 2329, map = 1429, x = 43.4, y = 65.6,
               text = "Learn First Aid from the trainer upstairs in the Goldshire inn",
@@ -509,7 +508,7 @@ return {
               src = "wiki", seen = "2026-11", confirmed = false },
         },
 
-        -- ===== v0.3 class blocks (class-expert drafts in plans\v0.3\class-blocks\, placed by the route-writer) =====
+        -- ===== v0.3 class blocks (class-expert drafts, placed by the route-writer) =====
         -- Trainer visits are `train` steps included with cond "level>=N": under that level the step is skipped and
         -- the next visit picks the spells up. Stormwind / Ironforge steps carry no coordinates (modern city maps).
         nsTrain4 = {
@@ -988,7 +987,7 @@ return {
               text = "Tame a beast of your level to keep as your pet",
               src = "own" },
         },
-        -- shared city trainer blocks (Stormwind / Ironforge), no spot
+        -- shared city trainer blocks, no spot
         city12 = {
             { id = "war", type = "train", cond = "class=WARRIOR",
               text = "Train Overpower and Shield Bash at your warrior trainer",
@@ -1169,7 +1168,7 @@ return {
     routes = {
         { id = "normal", title = "Normal", da = "Normal", sections = {
 
-            -- ===== Northshire (same steps as the v0.1 demo; facts from plans\v0.1\data\lookups.md) =====
+            -- ===== Northshire (same steps as the v0.1 demo) =====
             { title = "Northshire Abbey", da = "Northshire Abbey", steps = {
                 { id = "eln-acc-783", type = "accept", quest = 783, npc = 823, map = 1429, x = 48.2, y = 42.9,
                   qname = "A Threat Within",
@@ -1206,7 +1205,7 @@ return {
                   why = "A Nibbled-On Book may drop here: it starts a quest chain, so right-click it if it does.",
                   text = "Kill 8 kobold vermin at the camp for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                -- capped item farm (the user's exception to the grind rule): the vermin are on the route and the book starts
+                -- capped item farm: the vermin are on the route and the book starts
                 -- the Paxton chain; drop rate not known (foreverdb lists the droppers only), so the cap is time, not kills
                 { id = "eln-farm-247834", type = "objective", item = 247834, count = 1, npc = 6, map = 1429, x = 50.0, y = 36.6, r = 30,
                   flags = { "optional" }, estMin = 3, useItem = 247834, override = "inlog=91741 or done=91741",
@@ -1486,7 +1485,7 @@ return {
                 { include = "priRobe", id = "eln-cls-pri-robe", cond = "class=PRIEST" },
             } },
 
-            -- ===== Elwynn Forest, Goldshire to Westfall (plans\v0.3\data\lookups.md) =====
+            -- ===== Elwynn Forest, Goldshire to Westfall =====
             { title = "Farms south of Goldshire", da = "Gårdene syd for Goldshire", steps = {
                 -- travel side goals: kobold workers and vermin on the surface by the mine yard and the farm fields
                 -- (QuestieDB drops, CMaNGOS heights); the rest is done in the mine (hand-over to eln-obj-60/47/91775)
@@ -1853,7 +1852,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== Westfall (plans\v0.3\data\lookups.md) =====
+            -- ===== Westfall =====
             { title = "Into Westfall", da = "Ind i Westfall", steps = {
                 -- class: the paladin's level 12 chain (Stormwind for humans, Ironforge for dwarves) needs 10 linen
                 -- cloth; Westfall's Defias drop it
@@ -2067,7 +2066,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== Stormwind, tram, Ironforge (plans\v0.3\data\lookups.md) =====
+            -- ===== Stormwind, tram, Ironforge =====
             -- Stormwind and Ironforge steps have no coordinates: the Classic Stormwind map differs from the retail
             -- one the NPC pages use, and the Ironforge NPC pages give none.
             -- class pass: the road from Westfall to Stormwind runs through Westbrook and Goldshire, where the level 10
@@ -2147,7 +2146,7 @@ return {
                 { include = "palTomeDwarf2", id = "if-cls-pal-tome2", cond = "class=PALADIN and race=Dwarf and level>=12" },
             } },
 
-            -- ===== Loch Modan (map 1432; plans\v0.3\data\lookups.md) =====
+            -- ===== Loch Modan (map 1432) =====
             -- Loop: Valley of Kings (the tower stands where the tunnel from Dun Morogh comes out) > Thelsamar >
             -- south shore > Farstrider Lodge > Bingles + islands > lodge > Thelsamar > Algaz Station > walk back to
             -- Ironforge (the walk from Algaz is about as long as the flight). Fix run: the tower comes first, so Jern's
@@ -2505,7 +2504,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== Redridge Mountains (map 1433; plans\v0.3\data\lookups.md) =====
+            -- ===== Redridge Mountains (map 1433) =====
             -- Lakeshire spot 28.3,48.9 is from a quest page in the same town; most Lakeshire NPC pages give no coordinates.
             { title = "Into Redridge", da = "Ind i Redridge", steps = {
                 { id = "rr-go-road", type = "note",
@@ -2672,7 +2671,7 @@ return {
             -- fix run: Blackrock Menace (needs 18) is retired here: the player is about 17 at the end of Redridge.
             -- The 20-30 route takes it with its other Lakeshire quests.
 
-            -- ===== Duskwood (map 1431; run 3, plans\v0.3\data\lookups.md) =====
+            -- ===== Duskwood (map 1431; run 3) =====
             -- Darkshire > the crossroads camp > Raven Hill > Sven's camp (spiders there) > back east to Darkshire.
             { title = "Into Duskwood", da = "Ind i Duskwood", steps = {
                 { id = "dw-go-darkshire", type = "goto", map = 1431, x = 74.0, y = 45.0, r = 25,
@@ -2735,7 +2734,7 @@ return {
                   text = "Turn in {quest} to Chef Grual in the tavern", da = "Aflever {quest} til Chef Grual i kroen",
                   qname = "Dusky Crab Cakes",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                -- routes-20 (plans\v0.3\routes-20\plan.md): the route goes on from here to Menethil Harbor
+                -- routes-20: the route goes on from here to Menethil Harbor
                 { id = "dw2-acc-240", type = "accept", quest = 240, npc = 272, map = 1431, x = 73.8, y = 43.5, pre = { 93 }, minLevel = 17,
                   qname = "Return to Jitters",
                   text = "Accept {quest} from Chef Grual", da = "Tag imod {quest} fra Chef Grual",
@@ -2743,7 +2742,7 @@ return {
             } },
 
             -- ===== routes-20: Raven Hill > Westfall > Stormwind > Goldshire > Lakeshire > Westfall > Lakeshire >
-            -- Darkshire > Stormwind > Loch Modan > Dun Algaz > Menethil Harbor (plans\v0.3\routes-20\plan.md) =====
+            -- Darkshire > Stormwind > Loch Modan > Dun Algaz > Menethil Harbor =====
             { title = "Raven Hill and the road west", da = "Raven Hill og vejen mod vest", steps = {
                 { id = "dw2-ti-240", type = "turnin", quest = 240, npc = 288, map = 1431, x = 18.4, y = 56.4, xp = 775,
                   why = "Raven Hill again: it lies on the road west to Westfall, where the Defias chain goes on",
@@ -3018,7 +3017,7 @@ return {
                   qname = "Young Crocolisk Skins",
                   text = "Turn in {quest} to Halloran", da = "Aflever {quest} til Halloran",
                   src = "cmangos", seen = "2026-11", confirmed = false },
-                -- End of the 1-20 route: about level 19.5-20 solo by the routes-20 estimate (plans\v0.3\routes-20\plan.md).
+                -- End of the 1-20 route: about level 19.5-20 solo by the routes-20 estimate.
                 -- Menethil's level 20 quests (Claws from the Deep, Tramping Paws, The Greenwarden) belong to the 20-30 route.
                 { id = "wet-end", type = "note",
                   text = "Go on to the 20-30 route from Menethil (ends at about 19.5-20; train 20 in a city)", da = "Fortsæt på 20-30-ruten fra Menethil (slutter ved ca. 19,5-20; træn level 20 i en by)",

@@ -22,13 +22,12 @@ local Th, K, Co = ns.Theme, ns.UIKit, ns.Compat
 local MV = {
     NAME = "AllinOneGuideModel", POSITIONS = { "now", "left", "right", "below", "free" },
     ZOOM_MAX = 0.8, ZOOM_STEP = 0.1, TURN = 0.02, CHECK_AFTER = 0.5, CLEAR_AFTER = 30, DOUBLE = 0.35,
-    -- beta.13 (the user: "rotate the 3d model a little so you dont see it straight on ... more like 45"): every new
+    -- beta.13: every new
     -- model starts turned FACING radians (45 degrees) toward the window's text; positive = toward the screen's
     -- right (SetRotation / SetFacing turn counter-clockwise seen from above; 0 looks at the camera)
     FACING = math.pi / 4,
-    -- go-to steps (the user, 2026-11-26: "for that walking steps can we use a murloc walking?", their pick "Try
-    -- Azurky, else Murky"): a baby murloc walking on the spot instead of the go-to picture. Display only (tos
-    -- 2026-11-26). Chain: Azurky (the Forever shop pet, creature AZURKY: its display id from the pet journal, else
+    -- go-to steps: a baby murloc walking on the spot instead of the go-to picture. Display only.
+    -- Chain: Azurky (the Forever shop pet, creature AZURKY: its display id from the pet journal, else
     -- SetCreature) -> Murky (display MURKY, 1.12 data) -> the go-to picture. A murloc that doesn't load (no model
     -- file after OnModelLoaded / CHECK_AFTER) or has no Walk animation is skipped for the rest of the session.
     AZURKY = 275487, MURKY = 15369, WALK = 4,
@@ -53,8 +52,7 @@ local function PosInt(v) return type(v) == "number" and v > 0 and v == math.floo
 
 -- ------------------------------------------------------------------ what to show
 -- { npc, display, key } or { picture = true, item | kind, key } or nil (no step).
--- beta.13 (the user: "why are we switching the 3d viewer off? ... it makes the look of the guide jump around", their
--- pick "Big step picture"): a step without a unit shows a big picture in the same frame instead of hiding it: the
+-- beta.13: a step without a unit shows a big picture in the same frame instead of hiding it: the
 -- step's own item (II.Ids: item, useItem, cond item=) or else its kind tile (accept, turn in, go to ...).
 function MV.TargetFor(step)
     local h = MV.hunt
@@ -72,13 +70,11 @@ function MV.TargetFor(step)
     if model then return { display = model, key = "d" .. model, source = "step" } end
     local npc = PosInt(step.targetNpc) or PosInt(step.npc)
     if npc then return { npc = npc, display = ns.ModelIds and ns.ModelIds[npc], key = "n" .. npc, source = "step" } end
-    -- 2026-11-28 3D models plan (plans\3d-models\plan.md; the user: "when ever we can dont use icons in teh 3d viwer
-    -- use ingame art or 3d models"): a step without an NPC of its own shows a real model from our data first,
+    -- 2026-11-28 3D models: a step without an NPC of its own shows a real model from our data first,
     -- then the game's own art (quest marker, item icon, taxi texture), our glyph only last.
     local kind = MV.KindOf(step)
     local q = PosInt(step.quest)
-    -- accept / turn-in: the quest's starter / ender (Data\QuestGivers.lua; the user, beta.2: "it says turn in mindless
-    -- ones ... I can see the NPC ... still in the 3D viewer, there's just a question mark")
+    -- accept / turn-in: the quest's starter / ender (Data\QuestGivers.lua; beta.2)
     local g = q and ns.QuestGivers and ns.QuestGivers[q]
     local who = g and ((step.type == "accept" and g[1]) or (step.type == "turnin" and g[2])) or nil
     if who and who > 0 then
@@ -97,7 +93,7 @@ function MV.TargetFor(step)
     if not item and step.type == "accept" and q and ns.QuestItemStart then item = PosInt(ns.QuestItemStart[q]) end
     -- an item: its own 3D model (SetItem) when the client has one, else its game icon
     if item then return { item = item, itemModel = true, key = "i" .. item, source = "step", kind = kind } end
-    -- v0.2.8 (the user: "for step 4 there are no 3d models for the zombies i need to kill"): an objective step that
+    -- v0.2.8: an objective step that
     -- names no mob shows the quest's own mobs (Data\QuestMobs.lua: the kill targets, then who drops its items),
     -- taking turns every MOB_TURN s when there are several (MV.mobI)
     local mobs = MV.MobsFor(step)
@@ -142,7 +138,7 @@ function MV.ObjectTarget(entry, kind, source)
     return { object = entry, file = file, key = "o" .. entry, source = source, fallback = kind }
 end
 
--- Flight mounts (cmangos creature_template, plans\3d-models\plan.md): gryphon (Alliance, Eastern Kingdoms),
+-- Flight mounts (cmangos creature_template): gryphon (Alliance, Eastern Kingdoms),
 -- hippogryph (Alliance, Kalimdor), wind rider (Horde), bat (Horde: Tirisfal / Silverpine / Undercity). By the step's
 -- map and your faction: an estimate (the client's taxi node data isn't in cmangos).
 MV.MOUNTS = { gryphon = 541, hippogryph = 3837, windrider = 2224, bat = 3574 }
@@ -246,7 +242,7 @@ function MV.KindOf(step)
     return K.TileKind(step)
 end
 
--- The hunt path's contract (plans\model-viewer\plan.md section 8): its current segment's mob from its static
+-- The hunt path's contract: its current segment's mob from its static
 -- data; source "hunt" wins while set, nil clears it. Anything else is ignored.
 function MV.SetTarget(npc, source)
     if source ~= "hunt" then return false end
@@ -272,7 +268,7 @@ end
 
 -- The view's width and height from the settings alone (the window keeps this room for it whether a step has a
 -- model or not), or nil when the view isn't inside (off / another position / small mode / safe mode).
--- 2026-11-28 (the user: "B: 3:4 portrait", "I still only want one size for the 3D viewer"): a 3:4 portrait,
+-- 2026-11-28: a 3:4 portrait,
 -- size.modelInside x size.modelInsideH (72 x 96); under 272 wide size.modelInsideMin wide at the same shape. The
 -- size never depends on what it shows: every model is fitted into it by its camera (MV.FIT).
 function MV.InsideSize()
@@ -301,7 +297,7 @@ function MV.InsideSlot(step)
 end
 
 -- Why it's hidden now, or nil when it shows.
--- Inside the NOW window it never hides for combat (the user's answer: "Stay, frozen"): the window's look
+-- Inside the NOW window it never hides for combat: the window's look
 -- doesn't change in fights; it just doesn't load anything new until the fight ends.
 function MV.Why()
     if not S().Get("modelViewer") then return "off" end
@@ -634,7 +630,7 @@ end
 -- beta.13 the big step picture: PIC_SHARE of the frame's smaller side, centred; the item's icon (II.Icon: the
 -- theme's unknown-item file until the game has it, then it is drawn again) or the kind tile. Never with the model.
 MV.PIC_SHARE = 0.65
--- beta.13 bug (the user: "the new book in the 3d viwer have some white sports in the cornors"): a 1.x item icon's
+-- beta.13 bug: a 1.x item icon's
 -- bevelled border has light, rounded corners that reach further in than the 7 % crop, and at the big picture's
 -- size the filtering pulls them in; the crop was also only set once at Build, never after SetTexture. Now 10 %,
 -- set again after every SetTexture (as the step button does).
@@ -648,8 +644,7 @@ MV.PIC_GLYPH = { accept = "glyph.step.accept", turnin = "glyph.step.turnin", kil
     -- (icon review #6: these kinds have their own row tiles now; the 3D view keeps their existing 32 px glyphs)
     level = "glyph.step.level", grind = "glyph.step.grind", getfp = "glyph.step.getfp", sethearth = "glyph.step.sethearth" }
 MV.PIC_GLYPH_MAX, MV.PIC_GLYPH_SHARE, MV.PLATE_CORNER, MV.PIC_TILE_MAX = 32, 0.62, 8, 32
--- v0.2.8 (the user: "the new ! still look bad like the . is inside the l, can we change it to wows own quest marker
--- and the same for ? when we need to turn them in"): accept / turn-in steps show the game's own yellow quest marker,
+-- v0.2.8: accept / turn-in steps show the game's own yellow quest marker,
 -- by atlas name only (never copied), the first one this client has (C_Texture.GetAtlasInfo via ns.Atlas.Has):
 -- "QuestNormal" (Blizzard_SharedMapDataProviders\QuestOfferDataProvider.xml:18, Forever) / "QuestTurnin" (its
 -- turn-in partner) and "UI-QuestIcon-TurnIn-Normal" (Blizzard_POIButton\POIButton.lua:237). None = our plate + glyph.
@@ -720,8 +715,7 @@ function MV.DrawPicture()
             MV.picMarkerSize = { w2, h2, mw, mh }
         elseif pic.plate and kt and glyph then
             pic.marker:Hide()
-            -- bug 2026-11-27 (the user: "for the fist step as unded there is a yellow ! in the 3d viewer, it looks bad
-            -- and pixilated"): the kind tile is 16 x 16 art (round.tga, shown 12-16 px) and was stretched to PIC_SHARE
+            -- bug 2026-11-27: the kind tile is 16 x 16 art (round.tga, shown 12-16 px) and was stretched to PIC_SHARE
             -- of the view (about 52 px inside the window, 98 px docked): blocky. Now a 9-slice plate (its corners stay
             -- at their native 8 px, only the flat middle stretches) and the kind's 32 x 32 glyph at its own size.
             K.TileShown(pic.tile, false)
@@ -747,8 +741,7 @@ function MV.DrawPicture()
     MV.picSize = size
 end
 
--- Turns the model to MV.facing. beta.13 bug (the user: "after we have rotated the 3d model. when i now zoom in the
--- model moves other to the rigth side and are not centered anymore"): SetFacing (SimpleModel) turns the model in
+-- Turns the model to MV.facing. beta.13 bug: after a rotation, zooming moved the model sideways. SetFacing (SimpleModel) turns the model in
 -- world space round its root, while SetPortraitZoom aims the camera at the model's portrait point as it was before
 -- the turn, so with any turn (the 45-degree start, a drag) zooming in slid the model sideways. SetRotation
 -- (CharacterModelBase, FrameAPICharacterModelBaseDocumentation:229) turns it under the portrait camera, and is what
@@ -771,7 +764,7 @@ function MV.CamScale(zoom)
     return 1 - (1 - MV.CAM_NEAR) * z / MV.ZOOM_MAX
 end
 
--- Zooms the model. beta.14 bug (the user: "the 3d model still moves over to the rigth on zoom!"): the beta.14 fix
+-- Zooms the model. beta.14 bug: the beta.14 fix
 -- (SetRotation instead of SetFacing) wasn't the cause. SetPortraitZoom doesn't move the camera straight in: it
 -- slides the camera from the whole-model view toward the model's portrait (head) point, and on a turned model that
 -- point sits off to one side (a head ahead of the root, like a kobold's, turned 45 degrees), so the more you zoom
@@ -780,14 +773,13 @@ end
 -- so the point it looks at (the model's middle, centred at zoom 0) stays in the middle at every zoom and facing.
 -- SetPortraitZoom is held at 0. A client without SetCamDistanceScale doesn't zoom (better than sliding off).
 -- MV.zoomBy says which was used (self-check).
--- Zoom aims up (bug 2026-11-27, the user: "when i how zoom in on a 3d model in the 3d viwer we zoom in on the
--- croutch! i dont like that"): the camera looks at the model's middle (hips), so zooming in ended on the crotch.
+-- Zoom aims up (bug 2026-11-27): the camera looks at the model's middle (hips), so zooming in ended on the crotch.
 -- The view is now shifted down as you zoom (SetViewTranslation, SimpleModelAPIDocumentation.lua:734, Forever; a
 -- 2D shift of the drawn picture in UI units, so it can't slide sideways like SetPortraitZoom did): at zoom 0 no
 -- shift (the whole model, as before), at ZOOM_MAX the point LIFT_AIM of the model's height above its middle (chest
 -- / neck) sits in the view's middle. The fit camera makes every model about FILL of the view's height at zoom 0,
 -- so the shift is in view heights and fits small and tall models alike. Linear in the zoom: no jump.
--- v0.2.10: FILL 0.9 -> 0.72 (the user: "they're really small": the client's fit at camera 1 leaves a wide margin;
+-- v0.2.10: FILL 0.9 -> 0.72 (the client's fit at camera 1 leaves a wide margin;
 -- 0.72 is our estimate of it, the FIT cams below bring it up to about 0.92)
 MV.LIFT_AIM, MV.FILL = 0.28, 0.72
 -- The view shift (UI units, negative = the picture moves down) for a zoom level and view height; cam = the fit's
@@ -798,14 +790,13 @@ function MV.Lift(zoom, h, cam)
     return -(z / MV.ZOOM_MAX) * MV.LIFT_AIM * MV.FILL * h / (MV.CamScale(z) * (cam or 1))
 end
 
--- One fixed frame for every model (2026-11-28, the user: "I still only want one size for the 3D viewer. I don't
--- want it to change if we put something else in it."; plans\icon-review\3d-plan.md section 3): the client's camera
+-- One fixed frame for every model (2026-11-28): the client's camera
 -- fit (RefreshCamera) frames a model by its height, which suits a standing humanoid in the 3:4 portrait; a long,
 -- low beast or a huge giant would then run out at the sides. So the camera starts further back for those, by the
 -- creature's type (Data\ModelFit.lua from cmangos CreatureType): cam = the SetCamDistanceScale factor at zoom 0
 -- (x MV.CamScale while zooming), drop = how far the feet sit lower (share of the view's height, fades out as you
 -- zoom in like the murloc's). Never a frame resize. Estimates (no game here): each is one number to tweak.
--- v0.2.10 (the user: "zoom in a little ... As it is now, they're really small"): every start is closer; a model
+-- v0.2.10: every start is closer; a model
 -- fills about FILL / cam of the view's height at zoom 0 (tall 0.72 / 0.78 = 0.92). The zoom wheel still goes on top.
 MV.FIT = {
     tall = { cam = 0.78, drop = 0 },       -- humanoid / undead / demon / unknown: ~92 % of the height (was 1)
@@ -824,7 +815,7 @@ function MV.FitKind(t)
 end
 function MV.Fit(t) return MV.FIT[MV.FitKind(t)] end
 
--- v0.2.8 (the user: "for the new follow 3d viwe, the murloc is a ttle to far up, and its walking a little fast"):
+-- v0.2.8:
 -- the walking murloc stands MURLOC_DROP of the view's height lower (feet toward the bottom, like on the ground);
 -- the drop fades out as you zoom in, so the zoom still ends on its chest / head. An estimate (no game here): a later
 -- tweak is this one number.
@@ -992,8 +983,7 @@ local function NoWalk(why)
     return ok and has == false
 end
 
--- v0.2.9 (the user: "when the 3d viwer switches betrean models one of them are on the lef and on is in the
--- middle"): the model frame fits its camera to the first model it loads; SetCreature / SetDisplayInfo over a loaded
+-- v0.2.9: the model frame fits its camera to the first model it loads; SetCreature / SetDisplayInfo over a loaded
 -- model (the kill step's mobs taking turns, or the next step's NPC) kept the old model's camera, so the new model
 -- sat off to the side. Like Blizzard (TalkingHeadUI.lua:265 OnModelLoaded -> RefreshCamera; Blizzard_Wardrobe.lua
 -- :494; FrameAPICharacterModelBaseDocumentation.lua:108, Forever), the camera is fitted again to each model once
@@ -1005,8 +995,7 @@ function MV.Refit(m)
     MV.refits = (MV.refits or 0) + 1
 end
 
--- v0.2.10 (the user, Tirisfal zombies taking turns: "the green zombies are in the middle, but when we go to the
--- more brownish zombies, it's like it's in the left side"): the v0.2.9 RefreshCamera didn't centre the second one.
+-- v0.2.10 (Tirisfal zombies taking turns): the v0.2.9 RefreshCamera didn't centre the second one.
 -- The frame keeps the model centre it worked out for the first model it got (CharacterModelBase has
 -- ZeroCachedCenterXY, FrameAPICharacterModelBaseDocumentation.lua:266, so the centre is cached), and RefreshCamera
 -- only fits the distance: a model whose bounds sit elsewhere from its root lands off to the side. The 16001
@@ -1120,7 +1109,7 @@ function MV.Update()
         return
     end
     f = f or Build()
-    -- beta.12 bug (the user: "go forward some steps and then back to step 10 ... the 3d viewer window is gone"): the
+    -- beta.12 bug: the
     -- client drops a PlayerModel's model while it is hidden, so the same target shown again after a hide was an
     -- empty box (its key hadn't changed: no reload). Shown again = load again, and only once it is shown.
     local wasHidden = not f:IsShown()
@@ -1401,7 +1390,7 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "model", fn = function(h)
         h.Info("model camera fit: " .. (MV.frame.model.RefreshCamera and ("RefreshCamera on each load (" .. (MV.refits or 0) .. " so far)")
             or "off (no RefreshCamera)"))
     end
-    -- one fixed size (the user's pick "B", 3:4): the frame never follows what it shows
+    -- one fixed size: the frame never follows what it shows
     local fw, fh = f:GetWidth(), f:GetHeight()
     if MV.side == "now" and ns.UI.slot then
         h.Info(("model size: %.0f x %.0f inside (fit %s, camera start %.2f)"):format(fw or 0, fh or 0,

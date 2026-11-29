@@ -79,6 +79,16 @@ function GD.Rev6(r, facts, Say, opts)
     elseif k == "pmiss" then
         Say("quest %d: the guide expects it at NPC %d, not offered there (level %s, %d pages): a missing prerequisite?",
             r.q, r.npc or 0, tostring(r.pl or "?"), r.batches or 0)
+    elseif k == "qgv" then
+        -- v0.3 C3: the quest giver check's verdict with the guessed cause (level / pre / who / closed / data)
+        Say("quest %d: NPC %d didn't offer it (cause %s, level %s, %d times)", r.q, r.npc or 0, tostring(r.why or "?"),
+            tostring(r.pl or "?"), n)
+    elseif k == "qgok" then
+        Say("quest %d: offered after all from level %s on", r.q, tostring(r.pl or "?"))
+    elseif k == "lost" and n >= min then
+        -- v0.3 C8: lost quests (st 1 back, 2 skip, 3 ask) and how often the player undid the guide's pick
+        Say("quest %d: lost %d times (%s), guide picked %s, undone %d", r.q, n, tostring(r.why or "?"),
+            ({ "back", "skip", "ask" })[r.st or 0] or "?", r.und or 0)
     elseif k == "chain" then
         local q = quests[r.q]
         Say("quest %d hand-in at NPC %d opens %s%s", r.q, r.npc or 0, tostring(r.nq), q and q.next and (" (facts: next " .. tostring(q.next) .. ")") or "")

@@ -36,6 +36,40 @@ function Guide:Count() return P.Count(self.route) end
 function Guide:Step(i) return P.GetStep(self.route, i) end
 function Guide:IndexOf(id) return P.IndexOf(self.route, id) end
 
+-- beta.5 (perf, long routes): one pass over every step keeps only what whole-route walks read (Guide:Applicable's
+-- fields and the time-left chip's), one array per field (false = none), so Pace and the step numbers never decode
+-- the whole route again (GetStep's cache holds 64 steps). Built again when the step count changes.
+local SCAN = { "has", "bg", "bad", "minLevel", "quest", "cond", "condAst", "type", "estMin", "map", "x", "y" }
+function Guide:Scan()
+    local count = self:Count()
+    local a = self.scan
+    if a and a.count == count then return a end
+    a = { count = count }
+    for _, f in ipairs(SCAN) do a[f] = {} end
+    for j = 1, count do
+        local s = self:Step(j)
+        a.has[j] = s ~= nil
+        if s then
+            a.bg[j] = (s.whileUntil or (s.flags and s.flags.optional)) and true or false
+            a.bad[j], a.minLevel[j], a.quest[j] = s.bad or false, s.minLevel or false, s.quest or false
+            a.cond[j], a.condAst[j] = s.cond or false, s.condAst or false
+            a.type[j], a.estMin[j] = s.type or false, s.estMin or false
+            a.map[j], a.x[j], a.y[j] = s.map or false, s.x or false, s.y or false
+        else
+            for k = 2, #SCAN do a[SCAN[k]][j] = false end
+        end
+    end
+    self.scan = a
+    return a
+end
+
+-- Fills `probe` with step j's fields that Guide:Applicable reads (from a = self:Scan()) and returns it.
+function Guide:Probe(a, j, probe)
+    probe.bad, probe.minLevel, probe.cond, probe.condAst = a.bad[j], a.minLevel[j], a.cond[j], a.condAst[j]
+    probe.quest = a.quest[j]
+    return probe
+end
+
 -- v0.2: the item ids this route's conditions ask about (cond item=<id>), found once per route: only rows
 -- with "item=" in them are decoded. The engine watches these so such a step shows / hides on bag changes.
 function Guide:CondItems()
@@ -78,6 +112,10 @@ function Guide:Applicable(step, ignoreLevel)
         local lv = ns.Engine.ctx.level
         if type(lv) == "number" and lv < step.minLevel then return false end
     end
+    -- v0.3 C3: a quest our data says isn't for this race / class, or one a done quest closed for good
+    -- (Engine\QuestGiver.lua NotForYou; both data sources agree; never one in the log)
+    local QG = step.quest and ns.QuestGiver
+    if QG and QG.NotForYou(step.quest) then return false end
     if not step.cond then return true end
     local ast = step.condAst
     if not ast then return false end
@@ -103,17 +141,20 @@ function Guide:Skipped(step)
         if self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return true end
         if ns.QuestData and ns.QuestData.NotAvailable(q) then return true end
         if self:Held(q) then return true end
+        -- v0.3 C8: a lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua)
+        if ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return true end
     end
     return false
 end
 
--- Why a step is passed over: "skip", "notdoing", "na", "notoffered" or nil.
+-- Why a step is passed over: "skip", "notdoing", "na", "notoffered", "lost" or nil.
 function Guide:SkipReason(step)
     if self.save.skips[step.id] == true then return "skip" end
     local q = step.quest
     if q and self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return "notdoing" end
     if q and ns.QuestData and ns.QuestData.NotAvailable(q) then return "na" end
     if q and self:Held(q) then return "notoffered" end
+    if q and ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return "lost" end
     return nil
 end
 
@@ -722,6 +763,14 @@ function Guide:CheckQuest()
     if not s then return end
     local q = s.quest
     if q and (s.type == "objective" or s.type == "turnin") and not s.item and not GS.InLog(q) and not GS.IsDone(q) then
+        -- v0.3 C8 lost quests (Engine\LostQuest.lua): "back" = the jump below (its quest giver is near), "held" =
+        -- left out or asked (passed over: move on), "wait" = a hand-in may still come; nil = as before
+        local how = ns.Lost and ns.Lost.OnMissing(self, q)
+        if how == "wait" then return end
+        if how == "held" then
+            self:Advance()
+            return
+        end
         -- the nearest usable accept step before this one (same answer and order as walking back)
         local list = self:AcceptsOf()[q]
         for k = list and #list or 0, 1, -1 do

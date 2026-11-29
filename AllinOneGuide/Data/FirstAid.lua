@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- v0.2 First Aid facts for the dynamic "level up" steps (Engine\FirstAid.lua). Bare ids and numbers only;
 -- names come from the game. Sources: the Classic First Aid recipe and trainer pages on warcraft.wiki.gg
--- and the Forever notes in plans\v0.3\class-blocks\blocks-weapons.lua (Minor Healing Potion is a First Aid
+-- and the Forever notes (Minor Healing Potion is a First Aid
 -- recipe on Forever; First Aid Kit at 20 from the camping quest). Game facts (c) Blizzard Entertainment.
 -- confirmed = false: not checked on Forever yet (ranges, caps, costs and the Expert trainers especially).
 local _, ns = ...

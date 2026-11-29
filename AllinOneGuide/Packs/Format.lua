@@ -272,7 +272,7 @@ function Fm.CanRead(header)
 end
 
 -- v0.2 M5: Adler-32 as 8 hex digits, plain arithmetic (no bit library: the same in the game's Lua 5.1, LuaJIT
--- and the report decoder). Shared by the report string (Data\Report.lua) and plans\tools\report-decode.lua.
+-- and the report decoder). Shared by the report string (Data\Report.lua) and
 function Fm.Adler32(s)
     local a, b = 1, 0
     for i = 1, #s do

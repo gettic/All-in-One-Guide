@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Map pins (v0.2 M3): only the step we are on (beta.2: the user's choice; before, the next steps too,
+-- Map pins (v0.2 M3): only the step we are on (beta.2; before, the next steps too,
 -- numbered 1-12), on the world map and the minimap. An any-order group's other open stops are part of
 -- that step and get a pin too (at most 12). A manual / addon / corpse waypoint keeps its own pin.
 -- Hover: what it is and "click: point the arrow here"; click sets the arrow (waypoint "show").
@@ -60,7 +60,7 @@ function P.Targets()
     end
     local row = m and m.state == "guide" and shown and m.rows and m.rows[1]
     if row and row.step and #out < P.MAX then
-        -- only the step we are on (beta.2, the user's choice); no route numbers on the pins any more
+        -- only the step we are on (beta.2); no route numbers on the pins any more
         local cur = row.step
         if HasSpot(cur) then
             out[#out + 1] = { map = cur.map, x = cur.x, y = cur.y, title = row.text, kind = "current", step = cur }

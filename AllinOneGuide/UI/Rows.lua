@@ -87,7 +87,7 @@ local function Tag(row)
     return tg
 end
 
--- beta.13 equal tags (plans\tag-width\, the user: "make all boxes for the next step the same size"): every verb
+-- beta.13 equal tags: every verb
 -- up to R.TAG_STD_LEN letters ("GO BACK") gets one box width, the widest of them MEASURED in the tag's own font and
 -- size (so it follows the Text font and size settings); longer phrases ("SPEAK TO", "SET YOUR HEARTHSTONE") keep
 -- their own wider box. Cached per font file + size + flags + verb list; a new font or size measures again.
@@ -233,7 +233,7 @@ local function Line(row, i)
 end
 
 -- The item icon of a goal line (created on first use), over its tile, edge trimmed.
--- beta.12 (the user: the icon "to the left side of the text like the little X we have for kills"): an item tile at
+-- beta.12: an item tile at
 -- a line's left, the goal tile's size and spot; a small mouse holder over it shows the item tooltip, clicks reach
 -- the row. key: "note" / "text". Created on first use; R.ItemTile(row, key, id, x, top, s) / R.HideItemTile.
 function R.ItemTile(row, key, id, x, top, s)
@@ -393,7 +393,7 @@ end
 R.NOTE_MAX, R.NOTE_BELOW = 10, 2
 
 -- Lays out the note from height h (right under the step text); returns the new height. row.noteCut: the text was
--- cut. beta.15 (the user: "i want to move the grey text, "a nibbled-on book may drop""): the grey note sits right
+-- cut. beta.15: the grey note sits right
 -- under the step text, above the goals. A note line beside the 3D view (R.BesideView) wraps in the step text's
 -- column (its item tile there too); lines below the view use the full width, text at the goal lines' text column
 -- (tile at the goal tile's x). Without the view: the goal text column (beta.13 "Line up the grey note with the
@@ -495,7 +495,7 @@ function R.Set(row, d)
     local most = current and (d.maxLines or (lean and 4 or 3)) or 1
     row.text:SetWordWrap(most > 1)
     if row.text.SetMaxLines then row.text:SetMaxLines(most) end
-    -- ui look check (2026-11-28, the user: "Tile only"): a done row's only tick is its done tile at the left
+    -- ui look check (2026-11-28): a done row's only tick is its done tile at the left
     row.tick:Hide()
     row.right:SetText(state ~= "done" and d.right or "")
     local reserve = tonumber(d.reserveRight) or 0
@@ -709,7 +709,7 @@ function R.Set(row, d)
     if tagged then
         local a = tonumber(d.fade) or 1
         local key = "verb." .. tostring(d.tag.kind)
-        -- (beta.13, the user: "Lighter blue and red text"): a theme may give next lines their own, lighter verb
+        -- (beta.13): a theme may give next lines their own, lighter verb
         -- colour (color.next.<kind>), readable after the row fade; else the verb's own colour
         if Th.Has("color.next." .. tostring(d.tag.kind)) then key = "next." .. tostring(d.tag.kind) end
         if not Th.Has("color." .. key) then key = "upcoming" end
@@ -738,7 +738,7 @@ function R.Set(row, d)
         -- the target: after the tag, ends a gap before the coords; cut with "..." when too long
         -- (ui look check: at least R.TAG_GAP clear from the box's right border to the target's first letter)
         local tx = x + tw + hair + R.TAG_GAP
-        -- (beta.12: no item picture on next lines, the user: "only show icons for active steps")
+        -- (beta.12: no item picture on next lines)
         local rw = (row.right:GetText() or "") ~= "" and math.ceil(row.right:GetStringWidth() or 0) or 0
         local gap = 8
         -- (messy-play fix) the target keeps at least R.TARGET_MIN; a too-long right-hand text is cut first

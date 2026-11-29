@@ -593,12 +593,15 @@ function E.Rewire()
     end
     -- an item that's newly watched and already in the bags may finish a step at once (e.g. after a
     -- /reload, or loot picked up before the step came up): evaluate again once it's read
-    local again = false
+    local fresh
     for id in pairs(items) do
         if not E.items[id] then
             GS.WatchItem(id)
             E.items[id] = true
-            if GS.ItemCount(id) > 0 then again = true end
+            if GS.ItemCount(id) > 0 then
+                fresh = fresh or {}
+                fresh[id] = true
+            end
         end
     end
     for ev in pairs(E.listening) do
@@ -621,7 +624,13 @@ function E.Rewire()
         E.ticker = nil
     end
     E.rewiring = nested
-    if again then E.RefreshAll() end   -- ends: the next round watches nothing new
+    if fresh then
+        -- beta.5 bug 1: the window, the step button and the tooltip may have drawn this item's count before it was
+        -- read (StepChanged comes first, then this rewire), so its first read is also an ItemsChanged, like any bag
+        -- change. The engine re-evaluates first, as before. Ends: the next round watches nothing new.
+        E.RefreshAll()
+        ns.Bus.Fire("ItemsChanged", fresh)
+    end
 end
 
 function E.OnBus()
@@ -640,18 +649,32 @@ E.undo = {}
 E.UNDO_MAX, E.UNDO_SECONDS = 10, 10
 local undoToken = 0
 
-local function UndoNotice(kind)
+local function PushUndo(entry)
+    table.insert(E.undo, entry)
+    if #E.undo > E.UNDO_MAX then table.remove(E.undo, 1) end
+end
+
+-- v0.3: the one undo line (10 s, Undo button; /aog undo works later too). entry = a new undo stack entry (nil:
+-- the caller pushed it); opts { source, menu = { { text, fn } }, why (hover line), quiet }. Used by Skip / Not
+-- doing and by what the guide decides by itself (quest giver check, lost quests).
+function E.UndoLine(text, entry, opts)
+    opts = opts or {}
+    if entry then PushUndo(entry) end
     local Nt = ns.Notice
     if not Nt then return end
     undoToken = undoToken + 1
     local token = undoToken
-    local L = ns.L
-    Nt.Push({ id = "undo", kind = "tip", priority = 60, icon = "notice.tip",
-        text = kind == "NotDoing" and L.UNDO_NOTDOING or L.UNDO_SKIPPED,
-        button = { text = L.UNDO, fn = function() E.Undo() end } }, true)   -- quiet: Act's StepChanged redraws it
+    Nt.Push({ id = "undo", kind = "tip", priority = 60, icon = "notice.tip", text = text, source = opts.source,
+        menu = opts.menu, why = opts.why, button = { text = ns.L.UNDO, fn = function() E.Undo() end } }, opts.quiet)
     Co.After(E.UNDO_SECONDS, function()
         if token == undoToken and ns.Notice then ns.Notice.Remove("undo") end
     end)
+end
+
+local function UndoNotice(kind)
+    local L = ns.L
+    -- quiet: Act's StepChanged redraws it
+    E.UndoLine(kind == "NotDoing" and L.UNDO_NOTDOING or L.UNDO_SKIPPED, nil, { quiet = true })
 end
 
 local function Act(method, ...)
@@ -663,10 +686,7 @@ local function Act(method, ...)
     local wasDone = cur and top:Done(cur)
     local ok = top[method](top, ...)
     if ok then
-        if method ~= "Back" then
-            table.insert(E.undo, { guide = top, snap = before })
-            if #E.undo > E.UNDO_MAX then table.remove(E.undo, 1) end
-        end
+        if method ~= "Back" then PushUndo({ guide = top, snap = before }) end
         if method == "Skip" or method == "NotDoing" or (method == "Next" and cur and not wasDone
             and not ST.Get(cur.type).manualDone) then
             UndoNotice(method)
@@ -691,9 +711,44 @@ function E.Next() return Act("Next") end
 -- "Not doing this quest": its steps and its follow-ups (through `pre`) drop out; on = false takes it back.
 function E.NotDoing(questID, on) return Act("NotDoing", questID, on) end
 
+-- v0.3 C8: what the guide decides by itself on guide `top` (any open guide or detour, not only the focused one):
+-- method "NotDoing" (q) or "SetCurrent" (step id) only. Guide methods only: never a quest-log function (tos).
+-- Snapshot + undo entry like the player's own actions; text = the undo line (nil = none); opts as E.UndoLine plus
+-- `after` (run after an Undo restored the snapshot). StepAction "Auto<method>" for the recorder.
+E.AUTO = { NotDoing = true, SetCurrent = true }
+function E.Auto(top, method, arg, text, opts)
+    if not (top and E.AUTO[method]) then return false end
+    local before = top:Snapshot()
+    local cur = top:Current()
+    local ok = top[method](top, arg)
+    if not ok then return false end
+    opts = opts or {}
+    local entry = { guide = top, snap = before, after = opts.after }
+    if text then
+        E.UndoLine(text, entry, { source = opts.source, menu = opts.menu, why = opts.why, quiet = true })
+    else
+        PushUndo(entry)
+    end
+    E.RefreshAll()
+    local g = E.Focused()
+    if g then ns.Bus.Fire("StepChanged", g) end
+    if cur then ns.Bus.Fire("StepAction", "Auto" .. method, top.key, cur.id) end
+    return true
+end
+
 function E.Undo()
     local u = table.remove(E.undo)
     if not u then return false end
+    if u.kind == "qg" then
+        -- v0.3 C3: quests the quest giver check passed over come back ("Show it again")
+        undoToken = undoToken + 1
+        if ns.Notice then ns.Notice.Remove("undo") end
+        local QG, any = ns.QuestGiver, false
+        for _, q in ipairs(u.quests or {}) do
+            if QG and QG.ShowAgain(q) then any = true end
+        end
+        return any
+    end
     if u.kind == "chain" then
         -- v0.2.5: back to the finished guide (the joined guide stays saved, with its progress)
         local packId, routeId = u.from:match("^([^/]+)/(.+)$")
@@ -704,6 +759,7 @@ function E.Undo()
         return og ~= nil
     end
     u.guide:Restore(u.snap)
+    if u.after then ns.Errors.Call("engine", u.after, u.guide) end   -- v0.3 C8 (E.Auto)
     undoToken = undoToken + 1
     if ns.Notice then ns.Notice.Remove("undo") end
     E.RefreshAll()

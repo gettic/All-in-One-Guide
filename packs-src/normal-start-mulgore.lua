@@ -2,8 +2,8 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal start route, Horde, tauren start (Camp Narache > Bloodhoof Village > Thunder Bluff > the Barrens).
--- Our own route and words. Facts are single wiki look-ups (log: plans\v0.3\data\lookups-starts.md), all
--- confirmed = false until checked on Forever. Status: plans\v0.3\routes-starts-status.md.
+-- Our own route and words. Facts are single wiki look-ups, all
+-- confirmed = false until checked on Forever.
 -- Ends at the Crossroads and joins the Horde route (packs-src\normal-horde-1-20.lua) at step bar-acc-844.
 -- Coordinates only where a Classic page (or a page for a Classic-only NPC) gives them; other steps say the place.
 -- xp on turn-ins: our own model values (confirmed = false until the recorder backs them); levels, prerequisites and
@@ -73,7 +73,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Bloodhoof_Village",
         "https://warcraft.wiki.gg/wiki/Tal",
         "https://warcraft.wiki.gg/wiki/Camp_Taurajo",
-        -- class blocks (plans\v0.3\class-blocks\blocks-horde-tauren.lua and blocks-trainer.lua, lookups.md "Mulgore")
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Simple_Note_(quest)",
         "https://warcraft.wiki.gg/wiki/Etched_Note_(quest)",
         "https://warcraft.wiki.gg/wiki/Rune-Inscribed_Note_(quest)",
@@ -107,10 +107,10 @@ return {
         "https://warcraft.wiki.gg/wiki/Camping_101:_First_Aid",
     },
 
-    -- Class blocks (class-expert's drafts, plans\v0.3\class-blocks\blocks-horde-tauren.lua). The shaman fire chain
+    -- Class blocks (class-expert's drafts). The shaman fire chain
     -- and the warrior stance chain go on in the Horde route (tauren rows at the Crossroads, normal-horde-1-20.lua).
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faMulgore = {
             { id = "learn", type = "train", npc = 5939, map = 1412, x = 46.1, y = 64.0,
               text = "Learn First Aid from the trainer in Bloodhoof Village",
@@ -563,7 +563,7 @@ return {
             { include = "mbarTbBack", id = "back" },
         },
 
-        -- shared city trainer block (plans\v0.3\class-blocks\blocks-trainer.lua), no spot
+        -- shared city trainer block, no spot
         city12 = {
             { id = "war", type = "train", cond = "class=WARRIOR",
               text = "Train Overpower and Shield Bash at your warrior trainer",

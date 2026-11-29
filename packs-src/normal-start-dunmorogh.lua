@@ -2,8 +2,8 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal start route, Alliance, dwarf and gnome start (Coldridge Valley > Dun Morogh > Ironforge > Loch Modan).
--- Our own route and words. Facts are single wiki look-ups (log: plans\v0.3\data\lookups-starts.md), all
--- confirmed = false until checked on Forever. Status: plans\v0.3\routes-starts-status.md.
+-- Our own route and words. Facts are single wiki look-ups, all
+-- confirmed = false until checked on Forever.
 -- Ends at Westbrook Garrison (Elwynn) at about level 10.5-11 and joins the Alliance route
 -- (packs-src\normal-alliance-1-20.lua) at step wfl-cls-pal-linen, the start of its Westfall part (a human is about
 -- 10 there), so the Loch Modan part later comes at the level it expects (about 13).
@@ -88,7 +88,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Mori_Hildelve",
         "https://warcraft.wiki.gg/wiki/Senator_Mehr_Stonehallow",
         "https://warcraft.wiki.gg/wiki/Kharanos",
-        -- reused from the Alliance route's log (plans\v0.3\data\lookups.md): Ironforge flight master, Kadrell, and
+        -- reused from the Alliance route's log: Ironforge flight master, Kadrell, and
         -- run 2 (Thelsamar > Westbrook)
         "https://warcraft.wiki.gg/wiki/Rat_Catching",
         "https://warcraft.wiki.gg/wiki/Brock_Stoneseeker",
@@ -99,7 +99,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Deeprun_Tram",
         "https://warcraft.wiki.gg/wiki/Deputy_Rainer",
         "https://warcraft.wiki.gg/wiki/Report_to_Gryan_Stoutmantle",
-        -- class blocks (plans\v0.3\class-blocks\blocks-alliance-dwarf-gnome.lua, lookups.md "Dun Morogh")
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Simple_Rune_(quest)",
         "https://warcraft.wiki.gg/wiki/Consecrated_Rune_(quest)",
         "https://warcraft.wiki.gg/wiki/Etched_Rune_(quest)",
@@ -138,12 +138,12 @@ return {
         "https://warcraft.wiki.gg/wiki/Camping_101:_First_Aid",
     },
 
-    -- Class blocks (class-expert's drafts, plans\v0.3\class-blocks\blocks-alliance-dwarf-gnome.lua). Left out on
+    -- Class blocks (class-expert's drafts). Left out on
     -- purpose: the Goldshire warrior stance start and the gnome warlock's Brackwell / Stormwind part (the shared
     -- Alliance route does both at its Goldshire / Stormwind pass, so doing them here would mean the same trip twice),
     -- and the dwarf paladin chain (level 12, in normal-alliance-1-20.lua).
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faDunMorogh = {
             { id = "learn", type = "train", npc = 2326, map = 1426, x = 47.2, y = 52.6,
               text = "Learn First Aid from the trainer in the Kharanos inn",
@@ -1157,7 +1157,7 @@ return {
                   qname = "The Public Servant",
                   text = "Kill 10 trogg bonesnappers in the quarry for {quest}", da = "Dræb 10 trogg-knogleknækkere i stenbruddet til {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                -- quest-drops: capped item farm (the user's exception to the grind rule): the troggs are the
+                -- quest-drops: capped item farm: the troggs are the
                 -- quarry quests' own mobs, the keg opens Thesten's 2-part chain (85 + 850 XP) right here
                 { id = "dm-farm-268548", type = "objective", item = 268548, count = 1, npc = 1117, map = 1426, x = 70.5, y = 54.0, r = 30,
                   flags = { "optional" }, estMin = 3, useItem = 268548, override = "inlog=95213 or done=95213",

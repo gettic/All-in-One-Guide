@@ -346,7 +346,7 @@ function Lib.OutName(pack) return (pack.file or pack.id) .. ".lua" end
 -- The two code lines every compiled pack file starts with (after its comments).
 Lib.PACK_HEAD = { "local AOG = AllinOneGuide", "if not (AOG and AOG.RegisterPack) then return end" }
 
--- T29 (plans\roadmap-1-60\tos.md): a compiled pack file is plain readable data. Every line must be a comment, one
+-- T29: a compiled pack file is plain readable data. Every line must be a comment, one
 -- of the two head lines, the RegisterPack call, a route head, a row string, or a closing bracket; nothing may
 -- hide code (loadstring, load(, setfenv, getfenv, \ddd escapes, long base64-like runs). Returns a list of problems.
 Lib.SCAN_CODE = { "loadstring", "load%s*%(", "setfenv", "getfenv", "dofile", "require", "%f[%w_]_G%f[^%w_]",

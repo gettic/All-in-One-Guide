@@ -3,9 +3,7 @@
 -- Reader for a Questie-shaped quest / NPC / object dump (positional records with a key table, spawns per
 -- zone, data that may itself be stored as a string). Turns it into the importer's plain records.
 --
--- IMPORTANT: this reader is built and tested only on our hand-made samples (plans\v0.2\import-samples\,
--- made-up ids). The real Questie layout must be checked and KEYS / Spawns adapted after the user's yes to
--- download it (plans\v0.2\data-update-flow.md). Nothing here was copied from Questie.
+-- IMPORTANT: this reader is built and tested only on our hand-made samples (made-up ids). The real Questie layout must be checked and KEYS / Spawns adapted before the first real import.
 --
 -- Names in the dump (quest titles, NPC names) are never kept: packs store ids only.
 -- Use: local Q = assert(loadfile("tools/import/questie.lua"))(LD)   (LD = tools/import/luadata.lua)

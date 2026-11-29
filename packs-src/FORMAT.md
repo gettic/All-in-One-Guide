@@ -277,8 +277,8 @@ Every step names its source in `src` (section 2). Two of them come from our own 
   data dump as data only (nothing in it is ever run), keeps only sources whose exact SPDX licence id is on the
   allowed list and whose version is pinned, drops Wowhead-derived, non-consenting and "all rights reserved"
   records, never keeps names, and writes a facts file whose every record carries `src` and the source's `spdx`,
-  plus a data manifest (source, pinned version, counts, `dataVersion`). Each real source needs the user's yes to
-  download first.
+  plus a data manifest (source, pinned version, counts, `dataVersion`). Each real source needs its licence checked
+  before it is downloaded.
 
 Between pack versions, `tools\packdiff.lua <old> <new>` lists kept / changed / gone / new step ids, suggests
 `renamedSteps` and `retiredSteps` entries, and fails on a reused retired id.

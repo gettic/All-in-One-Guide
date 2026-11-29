@@ -2,8 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal start route, Alliance, night elf start (Shadowglen > Teldrassil > Darnassus > Darkshore > Ashenvale).
--- Our own route and words. Facts are single wiki look-ups (log: plans\v0.3\data\lookups-starts.md, Teldrassil,
--- Darkshore and run 3 sections), all confirmed = false until checked on Forever. Status: plans\v0.3\routes-starts-status.md.
+-- Our own route and words. Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 -- No shared route meets it: Darkshore runs north to south, so the route walks on into Ashenvale (Maestra's Post,
 -- the Shrine of Aessina, Astranaar) and ends there at about 17.5-18 with a note step (Ashenvale 18-30 not written).
 -- Coordinates only from pages of Classic-only quests / objects / NPCs (Teldrassil 1438, Darnassus 1457, Darkshore
@@ -120,7 +119,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Liladris_Moonriver",
         "https://warcraft.wiki.gg/wiki/Ashenvale_quests",
         "https://warcraft.wiki.gg/wiki/Astranaar",
-        -- class blocks (plans\v0.3\class-blocks\blocks-alliance-nightelf.lua, blocks-trainer.lua)
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Simple_Sigil_(quest)",
         "https://warcraft.wiki.gg/wiki/Etched_Sigil_(quest)",
         "https://warcraft.wiki.gg/wiki/Encrypted_Sigil_(quest)",
@@ -166,7 +165,7 @@ return {
     -- the Darnassus turn-ins walks back once (back10*: the walk and the trainer step tick by themselves when the
     -- class quest is already in the log or done).
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faTeldrassil = {
             { id = "learn", type = "train", npc = 6094, map = 1438, x = 55.3, y = 56.8,
               text = "Learn First Aid from the trainer in Dolanaar",
@@ -799,7 +798,7 @@ return {
               src = "own" },
         },
 
-        -- ================= shared city trainer blocks (plans\v0.3\class-blocks\blocks-trainer.lua) =================
+        -- ================= shared city trainer blocks =================
         city12 = {
             { id = "war", type = "train", cond = "class=WARRIOR",
               text = "Train Overpower and Shield Bash at your warrior trainer",
@@ -2208,7 +2207,7 @@ return {
                   text = "Talk to the innkeeper Kimlya and make Astranaar your home", da = "Tal med kroværten Kimlya og gør Astranaar til dit hjem",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 -- CLASS-BLOCK POINT (Astranaar, about 17.5-18): one trainer trip for the level 16 and 18 spells,
-                -- then the hearth back. The quest XP here reaches about 17.5-18 (plans\v0.3\routes-starts-status.md):
+                -- then the hearth back. The quest XP here reaches about 17.5-18:
                 -- the rest comes from Ashenvale's quests, never from a grind step.
                 { include = "astTrip", id = "ash-cls-trip", cond = "level>=16" },
                 { include = "dksDruCure4", id = "ash-cls-dru-cure4", cond = "class=DRUID" },

@@ -43,13 +43,15 @@ are copied. Facts from the wiki are marked "wiki" in the guide pack sources.
 
 Questie and QuestieDB (https://github.com/Questie/Questie), GPL-3.0, by
 the Questie contributors. Used: quest givers, turn-ins, levels, chains,
-objectives and NPC spots, as facts for the routes and their tests.
+objectives and NPC spots, as facts for the routes and their tests;
+quest requirements (level, races, classes, pre-quests, exclusive quests)
+for the quest giver check (Data\QuestReq.lua, numbers only).
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GPL-3.0.
 Some NPC positions, quest giver/turn-in ids, creature spawn areas
 (grid-snapped), city gate object positions (smart arrow), quest item
 and loot/vendor ids, model display ids, mob names (target button), item names
-(item pictures), quest levels
+(item pictures), quest levels and quest requirements
 (quest giver check), and
 spawn spots and respawn times were checked against or derived
 from this database. Game facts in it come from World of Warcraft,

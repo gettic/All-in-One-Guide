@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The main window's Guides page (2026-11-25, plans\main-window\plan.md): every installed guide pack as a card
+-- The main window's Guides page (2026-11-25): every installed guide pack as a card
 -- (shield, title, faction tag, levels and steps, how far this character got, Active / Switch) plus the guides
 -- we plan (ns.PlannedGuides, dimmed, "Coming in vX": text only, no links, tos). Search box, filter chips
 -- (All / Alliance / Horde / Coming soon) and the order: guides that fit this character first, then by title.

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- NPC talk helper (plans\npc-talk-helper\plan.md). In NPC windows (gossip list, quest greeting) the quest rows
+-- NPC talk helper. In NPC windows (gossip list, quest greeting) the quest rows
 -- your route takes get a small tag ("Route: step 14", "Hand in: step 9", "Later guide"); with the "dim" setting
 -- the others are faded. The accept window gets one line under it ("On your route: step 14, ~450 XP").
 -- Display only (tos): it never clicks, accepts, declines, selects or closes anything, and every row stays
@@ -141,7 +141,7 @@ function NT.Clear() NT.cache = {} end
 -- ------------------------------------------------------------------ texts
 local function Fill(key, fields) return ns.U.Fill(ns.L[key], fields) end
 local WHY = { skip = "NPC_WHY_SKIP", notdoing = "NPC_WHY_NOTDOING", na = "NPC_WHY_NA", behind = "NPC_WHY_BEHIND",
-    notoffered = "NPC_WHY_NOTOFFERED" }
+    notoffered = "NPC_WHY_NOTOFFERED", lost = "NPC_WHY_LOST" }
 
 -- Tag text + colour key for a row (nil = no tag). short = the narrow form for a row with a long title.
 function NT.TagText(a, short)

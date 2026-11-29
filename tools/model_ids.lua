@@ -155,7 +155,7 @@ local function ListLua(dir)
 end
 MI.ListLua, MI.ReadFile = ListLua, ReadFile
 
--- The other creatures the 3D view shows (plans\3d-models\plan.md): quest givers / enders (Data\QuestGivers.lua,
+-- The other creatures the 3D view shows: quest givers / enders (Data\QuestGivers.lua,
 -- positive ids), service NPCs (Data\ServiceNpcs.lua) and the flight mounts (UI\ModelView.lua MV.MOUNTS). Returns ids.
 MI.MOUNTS = { 541, 2224, 3837, 3574 }
 function MI.ExtraNpcs()

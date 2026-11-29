@@ -1,21 +1,35 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Quest giver check (plans\quest-giver-check\plan.md, tos plans\quest-giver-check\tos.md). Display only: when the
+-- Quest giver check. Display only: when the
 -- player opens an NPC's quest list (gossip or quest greeting), a route accept step at that NPC whose quest isn't
 -- in the list is marked "not offered yet" and passed over (with its follow-ups, Guide:Held). It comes back when
 -- the reason may have changed (level up, a hand-in), but behind the current step only when the NPC is near
 -- (least travel); otherwise when a later visit to that NPC offers it.
 -- Reads only the public lists (Co.NpcQuestLists) and the NPC-id field of the "npc" unit's GUID; never picks,
 -- accepts, declines or closes anything, never opens a gossip option. Any secret / odd value = unknown.
---   ns.QuestGiver.On() / Marked(q) / Mark / Release / ShowAgain / Judge / Read(kind) / Report(q) / Problem()
---   saved: char module "questgiver" { marks = { [quest] = { npc, lvl, at, waiting } } }
+-- v0.3 C3: an NPC that opens one quest straight away (QUEST_DETAIL / QUEST_PROGRESS with no list before it) is
+-- judged too (kill switch QG.DIRECT); each mark gets a cause guess from Data\QuestReq.lua (level / pre / who /
+-- closed / data) that decides how it comes back; quests our data says aren't for this race / class, or that a
+-- done quest closed for good, never show (QG.NotForYou, used by Guide:Applicable); a mark shows the 10 s undo
+-- line (Engine.UndoLine, undo kind "qg") and goes to the game data recorder (Gather point "notoffered").
+--   ns.QuestGiver.On() / Marked(q) / Mark / Release / ShowAgain / Judge / Read(kind) / ReadDirect(kind, item) /
+--   Cause(s) / NotForYou(q) / Report(q) / Problem()
+--   saved: char module "questgiver" { marks = { [quest] = { npc, lvl, at, waiting, why, need, pre } } }
 local _, ns = ...
 local Co, GS, P = ns.Compat, ns.GameState, ns.Packs
 local FEATURE = "questgiver"
 
 local QG = { any = false, NEAR = 200, AHEAD = 10, CAP = 200, LOOK = 15, DELAY = 0.1, visit = 0, open = false,
-    mem = {}, stats = { reads = 0, judged = 0, unknown = 0, marks = 0, cleared = 0, back = 0 } }
+    DIRECT = true, DIRECT_GAP = 2, listAt = nil, nfy = {},
+    mem = {}, stats = { reads = 0, judged = 0, unknown = 0, marks = 0, cleared = 0, back = 0, direct = 0, hidden = 0 } }
 ns.QuestGiver = QG
+-- the causes a mark can have (an old mark without one reads as "data")
+QG.CAUSES = { level = true, pre = true, who = true, closed = true, data = true }
+-- classic race / class tokens -> the quest data's mask bits (an unknown race or class, e.g. a Forever-only one,
+-- has no bit: such a character is never hidden from a quest)
+QG.RACE_BIT = { Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Tauren = 32, Gnome = 64, Troll = 128 }
+QG.CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
+    DRUID = 1024 }
 
 function QG.On()
     return ns.Settings.Get("questGiverCheck") == true and ns.Feature.IsOn(FEATURE) and not ns.safeMode
@@ -83,17 +97,39 @@ function QG.Report(q)
     return HR.Prefill({ about = "missing", note = note })
 end
 
-local function PushNotice(q)
-    local Nt = ns.Notice
-    if not Nt then return end
+local function QuestName(q)
     local s, top = AcceptStep(q)
-    local name = ns.Names.Quest(q, (s and top and ns.U.Plain(top:Text(s))) or ("#" .. q))
-    local L = ns.L
-    Nt.Push({ id = NoticeId(q), kind = "notoffered", source = "questgiver", priority = 30, icon = "notice.tip",
-        text = ns.U.Fill(L.QG_NOTICE, { quest = name }),
-        button = { text = L.QG_REPORT, fn = function() QG.Report(q) end },
-        menu = { { text = L.QG_SHOW_AGAIN, fn = function() ns.Errors.Call(FEATURE, QG.ShowAgain, q) end } } })
+    return ns.Names.Quest(q, (s and top and ns.U.Plain(top:Text(s))) or ("#" .. q))
 end
+
+-- The hover line: what we think the reason is.
+function QG.WhyText(q)
+    local m = Marks(false)
+    local e = m and m[q]
+    local L = ns.L
+    if type(e) ~= "table" then return nil end
+    if e.why == "level" and e.need then return ns.U.Fill(L.QG_WHY_LEVEL, { level = e.need }) end
+    if e.why == "pre" and e.pre then return ns.U.Fill(L.QG_WHY_PRE, { quest = ns.Names.Quest(e.pre, "#" .. e.pre) }) end
+    if e.why == "who" then return L.QG_WHY_WHO end
+    if e.why == "closed" then return L.QG_WHY_CLOSED end
+    return L.QG_WHY_DATA
+end
+
+-- One undo line for the quests marked in one visit (Engine.UndoLine: 10 s, /aog undo, Report in its menu).
+local function UndoLine(list)
+    local E = ns.Engine
+    if not (E and E.UndoLine) or #list == 0 then return end
+    local L = ns.L
+    local text = #list == 1 and ns.U.Fill(L.QG_NOTICE, { quest = QuestName(list[1]) })
+        or ns.U.Fill(L.QG_NOTICE_MANY, { n = #list })
+    local menu = {}
+    for _, q in ipairs(list) do
+        menu[#menu + 1] = { text = L.QG_REPORT, fn = function() ns.Errors.Call(FEATURE, QG.Report, q) end }
+    end
+    if #list > 1 then menu = { menu[1] } end
+    E.UndoLine(text, { kind = "qg", quests = list }, { source = "questgiver", menu = menu, why = QG.WhyText(list[1]) })
+end
+QG.UndoLine = UndoLine
 
 -- Drops the oldest marks over the cap.
 local function Trim(m)
@@ -107,15 +143,78 @@ local function Trim(m)
     for k = 1, n - QG.CAP do m[list[k].q] = nil end
 end
 
-function QG.Mark(q, npc)
+-- ------------------------------------------------------------------ the cause guess (Data\QuestReq.lua)
+function QG.Req(q)
+    local t = ns.QuestReq
+    local e = type(t) == "table" and t[q]
+    return type(e) == "table" and e or nil
+end
+
+-- "who" (our data says the quest isn't for this race / class), "closed" (a quest that closes it for good is done)
+-- or nil. Both data sources had to agree for r / c / ex (tools\quest_req.lua). A quest in the log or done is never
+-- hidden (it was offered after all). Cached per quest; the cache is cleared on hand-ins and the first log read.
+function QG.NotForYou(q)
+    local c = QG.nfy[q]
+    if c ~= nil then return c or nil end   -- (cleared when the setting changes)
+    if type(q) ~= "number" or not QG.On() then return nil end
+    local e = QG.Req(q)
+    local why = false
+    if e and not GS.InLog(q) then
+        local ctx = ns.Engine.ctx or {}
+        local rb, cb = QG.RACE_BIT[ctx.race or ""], QG.CLASS_BIT[ctx.class or ""]
+        if (e.r and rb and bit.band(e.r, rb) == 0) or (e.c and cb and bit.band(e.c, cb) == 0) then
+            why = "who"
+        elseif e.ex then
+            for _, x in ipairs(e.ex) do
+                if GS.IsDone(x) then why = "closed" break end
+            end
+        end
+        if why and GS.IsDone(q) then why = false end
+    end
+    if not GS.ready then return why or nil end   -- the log isn't read yet: not cached
+    QG.nfy[q] = why
+    if why then QG.stats.hidden = QG.stats.hidden + 1 end
+    return why or nil
+end
+function QG.ResetHidden() QG.nfy = {} end
+
+-- Why accept step s wasn't offered: cause, need (a level) / pre (a quest), from our data. "data" = no idea.
+function QG.Cause(s)
+    local q = s.quest
+    local e = QG.Req(q)
+    if not e then return "data" end
+    local lv = Level()
+    if e.lv and type(lv) == "number" and lv < e.lv then return "level", e.lv end
+    local nf = QG.NotForYou(q)
+    if nf then return nf end
+    for _, p in ipairs(e.pre or {}) do
+        if not GS.IsDone(p) then return "pre", nil, p end
+    end
+    if e.any then
+        local one = false
+        for _, p in ipairs(e.any) do if GS.IsDone(p) then one = true break end end
+        if not one then return "pre", nil, e.any[1] end
+    end
+    return "data"
+end
+
+-- Marks quest q (accept step s, may be nil) as not offered by npc. src: 1 gossip, 2 greeting, 3 one quest's
+-- detail, 4 one quest's progress window. The undo line is shown by the caller (one per visit).
+function QG.Mark(q, npc, s, src)
     local m = Marks(true)
     if not m then return false end
-    m[q] = { npc = npc, lvl = Level(), at = Co.ServerTime() or 0 }
+    local why, need, pre = "data", nil, nil
+    if s then why, need, pre = QG.Cause(s) end
+    m[q] = { npc = npc, lvl = Level(), at = Co.ServerTime() or 0, why = why, need = need, pre = pre }
     Trim(m)
     QG.stats.marks = QG.stats.marks + 1
     QG.any = true
-    PushNotice(q)
-    ns.Errors.Debug("quest %d: not offered by %d", q, npc)
+    local G = ns.Gather
+    if G and G.Fire then
+        local ql = s and QG.QuestLevel(s) or nil
+        ns.Errors.Call("gather", G.Fire, "notoffered", q, npc, why, src, ql)
+    end
+    ns.Errors.Debug("quest %d: not offered by %d (%s)", q, npc, why)
     return true
 end
 
@@ -150,6 +249,9 @@ local function Clear(q, how)
     if how == "release" and e.waiting then return false end
     if ns.Notice then ns.Notice.Remove(NoticeId(q)) end
     QG.stats.cleared = QG.stats.cleared + 1
+    if how == "offered" and ns.Gather and ns.Gather.Fire then
+        ns.Errors.Call("gather", ns.Gather.Fire, "offeredAfter", q, e.npc)   -- the level it really opens at
+    end
     if how == "gone" then
         m[q] = nil
         -- taken anyway: its objective / turn-in steps that were held behind the current step come back
@@ -185,6 +287,20 @@ function QG.ShowAgain(q)
         return true
     end
     return false
+end
+
+-- May mark e come back on a level up (reason "level") or a hand-in of quest id (reason "turnin")? By its cause:
+-- who / closed never by themselves, level only at the level it needs, pre only by that quest's hand-in, data
+-- (and old marks without a cause) on any of them.
+function QG.Releasable(e, reason, id, level)
+    local why = QG.CAUSES[e.why or ""] and e.why or "data"
+    if why == "who" or why == "closed" then return false end
+    if why == "level" then
+        local lv = level or GS.level or Level()   -- (LevelChanged's own number: the condition context may lag)
+        return reason == "level" and (type(e.need) ~= "number" or (type(lv) == "number" and lv >= e.need))
+    end
+    if why == "pre" then return reason == "turnin" and (e.pre == nil or e.pre == id) end
+    return true
 end
 
 -- Every held mark (or those `want(q, e)` picks) may be ready again.
@@ -257,7 +373,8 @@ function QG.Judgeable(top, s, kind)
 end
 
 -- One clean read of the open NPC: avail / active sets, gossip option count, quest rows in all.
-function QG.Judge(npc, kind, avail, active, opts, n)
+-- src: 1 / 2 (a gossip / greeting list), 3 / 4 (one quest's detail / progress straight away); for the recorder.
+function QG.Judge(npc, kind, avail, active, opts, n, src)
     QG.stats.judged = QG.stats.judged + 1
     if n == 0 and opts > 0 then
         QG.stats.unknown = QG.stats.unknown + 1   -- quests may sit behind a gossip option: never opened
@@ -270,15 +387,20 @@ function QG.Judge(npc, kind, avail, active, opts, n)
             if m[q] and Clear(q, "offered") then changed = true end
         end
     end
+    local new = {}
     for _, top in ipairs(Guides()) do
         for _, s in ipairs(QG.Candidates(top, npc)) do
             local q = s.quest
             if not avail[q] and not active[q] and QG.Judgeable(top, s, kind) and not QG.Marked(q) then
-                if QG.Mark(q, npc) then changed = true end
+                if QG.Mark(q, npc, s, src) then
+                    changed = true
+                    new[#new + 1] = q
+                end
             end
         end
     end
     if changed then Changed() end
+    if #new > 0 then UndoLine(new) end
     return changed
 end
 
@@ -292,6 +414,7 @@ end
 function QG.Read(kind)
     QG.open = true
     QG.visit = QG.visit + 1
+    QG.listAt = Co.Now()
     QG.npc, QG.npcKind = nil, nil
     if not QG.On() then return end
     QG.stats.reads = QG.stats.reads + 1
@@ -309,7 +432,39 @@ function QG.Read(kind)
                 QG.stats.unknown = QG.stats.unknown + 1
                 return
             end
-            QG.Judge(npc, what, a2, c2, o2, n2)
+            QG.Judge(npc, what, a2, c2, o2, n2, kind == "gossip" and 1 or 2)
+        end)
+    end)
+end
+
+-- QUEST_DETAIL / QUEST_PROGRESS: an NPC with one quest opens it straight away; that window is its whole list. Only
+-- when no list was open in this talk (a window opened from a list is never judged: no list read in the last
+-- DIRECT_GAP seconds), the quest isn't started by an item, and GetQuestID gives the same number twice 0.1 s apart.
+-- kind "detail" -> that quest is offered; "progress" -> it is the NPC's one active quest, nothing else offered.
+function QG.ReadDirect(kind, startItem)
+    if not QG.DIRECT or not QG.On() then return end
+    if QG.open then return end
+    local now = Co.Now()
+    if QG.listAt and now and now - QG.listAt < QG.DIRECT_GAP then return end
+    local item = Co.Num(startItem)
+    if startItem ~= nil and item ~= 0 then return end   -- an item's quest (or a secret / odd value)
+    local npc, what = Co.UnitNpcId("npc")
+    if not npc then return end
+    local q1 = Co.OfferQuestID()
+    if not q1 then return end
+    QG.visit = QG.visit + 1
+    local v = QG.visit
+    Co.After(QG.DELAY, function()
+        ns.Errors.Call(FEATURE, function()
+            if QG.visit ~= v or QG.open or not QG.On() then return end
+            if Co.OfferQuestID() ~= q1 or Co.UnitNpcId("npc") ~= npc then
+                QG.stats.unknown = QG.stats.unknown + 1
+                return
+            end
+            QG.stats.direct = QG.stats.direct + 1
+            local avail, active = {}, {}
+            if kind == "detail" then avail[q1] = true else active[q1] = true end
+            QG.Judge(npc, what, avail, active, 0, 1, kind == "detail" and 3 or 4)
         end)
     end)
 end
@@ -320,7 +475,7 @@ function QG.Closed()
 end
 
 -- ------------------------------------------------------------------ coming back
-local function OnLevel() QG.Release() end
+local function OnLevel(_, lv) QG.Release(function(_, e) return QG.Releasable(e, "level", nil, tonumber(lv)) end) end
 
 local function OnTurnedIn(_, id)
     if type(id) ~= "number" then return end
@@ -337,10 +492,16 @@ local function OnTurnedIn(_, id)
             for _, p in ipairs(list) do if p == id then pre[q] = true end end
         end
     end
-    QG.Release(function(q, e) return pre[q] or npcs[e.npc] == true end)
+    QG.ResetHidden()   -- a hand-in may close an exclusive quest
+    QG.Release(function(q, e)
+        return (pre[q] or npcs[e.npc] == true or e.pre == id) and QG.Releasable(e, "turnin", id)
+    end)
 end
 
-local function OnQuests()
+local function OnQuests(_, diff)
+    if type(diff) == "table" then   -- a quest taken after all is never hidden
+        for q in pairs(diff) do QG.nfy[q] = nil end
+    end
     local m = Marks(false)
     if not m then return end
     local changed = false
@@ -372,8 +533,11 @@ function QG.Problem()
     for q, e in pairs(m or {}) do
         n = n + 1
         if type(q) ~= "number" or type(e) ~= "table" or type(e.npc) ~= "number" then return "a mark has the wrong shape" end
+        if e.why ~= nil and not QG.CAUSES[e.why] then return "a mark has an unknown cause" end
+        if e.need ~= nil and type(e.need) ~= "number" then return "a mark's level is not a number" end
     end
     if n > QG.CAP then return ("%d marks (cap %d)"):format(n, QG.CAP) end
+    if type(ns.QuestReq) ~= "table" then return "quest requirements (Data\\QuestReq.lua) not loaded" end
     return nil
 end
 
@@ -382,8 +546,8 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "questgiver", fn = function(h)
     local p = QG.Problem()
     if p then h.Problem("questgiver: " .. p) end
     local st = QG.stats
-    h.Info(("questgiver %s, reads %d, marks %d, back %d, unknown %d"):format(QG.On() and "on" or "off",
-        st.reads, st.marks, st.back, st.unknown))
+    h.Info(("questgiver %s, reads %d, direct %d, marks %d, back %d, unknown %d, hidden %d"):format(
+        QG.On() and "on" or "off", st.reads, st.direct, st.marks, st.back, st.unknown, st.hidden))
 end }
 
 -- ------------------------------------------------------------------ wiring
@@ -394,11 +558,19 @@ ns.Bus.On("Login", QG, function()
     Ev.On("QUEST_GREETING", QG, function() QG.Read("greeting") end, FEATURE)
     Ev.On("GOSSIP_CLOSED", QG, QG.Closed, FEATURE)
     Ev.On("QUEST_FINISHED", QG, QG.Closed, FEATURE)
+    Ev.On("QUEST_DETAIL", QG, function(_, item) QG.ReadDirect("detail", item) end, FEATURE)
+    Ev.On("QUEST_PROGRESS", QG, function() QG.ReadDirect("progress") end, FEATURE)
 end, FEATURE, 45)
-ns.Bus.On("Ready", QG, Tidy, FEATURE, 40)   -- the quest log is read: done quests can be told apart now
+ns.Bus.On("Ready", QG, function()   -- the quest log is read: done quests can be told apart now
+    QG.ResetHidden()
+    Tidy()
+end, FEATURE, 40)
 ns.Bus.On("LevelChanged", QG, OnLevel, FEATURE, 40)
 ns.Bus.On("QuestTurnedIn", QG, OnTurnedIn, FEATURE, 40)
 ns.Bus.On("QuestsChanged", QG, OnQuests, FEATURE, 40)
 ns.Bus.On("SettingsChanged", QG, function(_, key)
-    if key == "questGiverCheck" then Changed() end
+    if key == "questGiverCheck" then
+        QG.ResetHidden()
+        Changed()
+    end
 end, FEATURE, 40)

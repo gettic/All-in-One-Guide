@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- v0.3 game data recording (plans\data-gathering\plan.md, tos plans\data-gathering\tos.md T2-T14).
+-- v0.3 game data recording.
 -- Records game facts while you play, ON YOUR PC ONLY, in the account module `gather` of AllinOneGuideDB: quest XP and
 -- money, quest giver / turn-in spots, quest item drops, coin and sell values of what you loot, loot mix per spot,
 -- professions, reputation gains, dungeon runs, flight times, step times, mob levels. The addon never sends anything
@@ -8,7 +8,7 @@
 -- and only when the player said yes there.
 -- Rules (hard):
 --   * no character name, guild, account, BattleTag, gender, chat, times of day; race, realm, client language, the UTC
---     day, screen size and UI scale only once in each page header (rev 5, the user's OK 2026-11-26); no other players (NPC / object ids
+--     day, screen size and UI scale only once in each page header (rev 5); no other players (NPC / object ids
 --     only from Creature- / Vehicle- / GameObject- GUIDs, Co.GuidNpcId; Player- and Pet- give nothing; no unit name
 --     is ever read; group size is a number only); gold, reputation and skills as gains only (GetMoney / standings are
 --     read in memory for a difference and never saved); no stable player id (a fresh random id per page)
@@ -793,7 +793,7 @@ local function Header(cnt)
     local version, build = Co.Build()
     local fac = p.faction == "Alliance" and "A" or (p.faction == "Horde" and "H" or nil)
     local function Plain(v) return type(v) == "string" and not Co.IsSecret(v) and v ~= "" and v or nil end
-    -- rev 5 (the user's OK, 2026-11-26): race, realm, client language, the UTC day (rev 6: no screen size, no UI scale).
+    -- rev 5: race, realm, client language, the UTC day (rev 6: no screen size, no UI scale).
     -- Never the character name, account, BattleTag or guild.
     local realm = Co.fn.RealmName and Plain(Co.fn.RealmName()) or nil
     return ns.Serializer.Build("D1", { rid = RandomId(), h = 1, v = ns.version, b = version .. "." .. build, fac = fac,

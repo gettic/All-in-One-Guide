@@ -115,7 +115,7 @@ for _, f in ipairs(opts.files) do
         if connectors then PC.CC().SetRooms(routes, connectors) end
         local src = f:match("([^/\\]+)$")
         local outName = L.OutName(pack)
-        -- one CREDITS.txt entry per source site, not per page (tools\credits.lua; the user's rule, 2026-11-27).
+        -- one CREDITS.txt entry per source site, not per page (tools\credits.lua).
         -- A pack's own `credits` list (per page) is optional: it stays in the readable source as notes.
         for _, e in ipairs(CR.Problems(pack, routes, credits, f)) do errs[#errs + 1] = e end
         if not outName:match("^[%w%-_]+%.lua$") then errs[#errs + 1] = f .. ": header: bad file name" end

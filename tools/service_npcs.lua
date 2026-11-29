@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Writes AllinOneGuide\Data\ServiceNpcs.lua for the 3D view (plans\3d-models\plan.md part D): for the shipped
+-- Writes AllinOneGuide\Data\ServiceNpcs.lua for the 3D view (part D): for the shipped
 -- packs' get-flight-path, set-hearth and train steps that name no NPC, the nearest NPC of that service (flight
 -- master, innkeeper, your class's trainer) to where the step happens (its own spot, else the last spot before it
 -- in its route), on the same zone map and at most MAX_PCT map percent away.

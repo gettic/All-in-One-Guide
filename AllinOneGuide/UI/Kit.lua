@@ -531,12 +531,12 @@ end
 -- A slider for a number setting d (schema entry): track, accent fill, thumb, the value on the right.
 -- Drag (cursor, OnUpdate only while the button is down), click on the track, mouse wheel = one step.
 -- onChange(value) gets the value snapped to the step, and only when it differs from the shown one (font
--- size fix 2026-11-25, the user: "the text size is janky and jumps around": every mouse move while dragging
+-- size fix 2026-11-25: every mouse move while dragging
 -- used to save the same value again and restyle / rebuild everything per frame). The thumb jumps to the
 -- snapped value at once. s:Set(v) shows a value.
 -- K.dragging = the slider being dragged (nil otherwise); its release fires Bus "SliderReleased", so a page
 -- that would rebuild under the mouse (Hub) waits for it.
--- Mouse wheel (2026-11-25, the user: "dont make the bars scrollable before you have clicked on them once"):
+-- Mouse wheel (2026-11-25):
 -- a slider takes the wheel only after a click on it ("armed", K.armed = its schema entry, so the rebuilt
 -- slider of the same setting stays armed); until then its wheel is off and the page under it scrolls. The
 -- mouse leaving it (or it hiding) disarms it.

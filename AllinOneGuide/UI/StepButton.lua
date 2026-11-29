@@ -10,7 +10,7 @@
 --   * look only (any time, also in combat): icon, count, cooldown swirl, dim when not in the bags, red edge +
 --     "not in your bags" tooltip line, an hourglass while a change waits, the reminder glow
 --   named AllinOneGuideStepButton so a key binding can click it (M4: Bindings.xml)
--- Use-item button (plans\use-item-button\plan.md, tos ok 2026-11-26): it also offers items that start a quest
+-- Use-item button (tos ok 2026-11-26): it also offers items that start a quest
 -- (an accept step `from = "item"`, an objective step whose `item` starts a quest, or such a goal riding along),
 -- only while the item is in the bags, with a yellow "!" badge. A click does what a right-click in the bag does
 -- (the game opens the quest window; the player accepts). Starters are known from ns.BagQuests' out-of-combat bag
@@ -22,7 +22,7 @@ local CQ = ns.CombatQueue
 -- CROP: item icons show only their inner 84 % (Blizzard's baked edge sits under our frame; look review #9)
 -- LEVEL_GAP: the item / target buttons sit this many frame levels above the guide window (same strata), so no
 --   part of the window (grips +20/+21, the 3D view +3) can ever take their clicks
--- CLICKS: both up and down (beta.11 fix, the user: "i now see the new iteam buttom. but cant click it?"). An addon's
+-- CLICKS: both up and down (beta.11 fix). An addon's
 --   SecureActionButtonTemplate acts on the DOWN click when the CVar ActionButtonUseKeyDown is on (the default):
 --   SecureActionButton_OnClick gets no isSecureAction from an addon button, so useOnKeyDown = the CVar and
 --   clickAction = (down and useOnKeyDown) or (not down and not useOnKeyDown) (checked in the 16001 UI source,
@@ -216,7 +216,7 @@ function SB.ItemFor(step)
 end
 
 -- What the button should hold now: the current step's item first, else the first goal riding along with an item
--- in the bags (the user's yes, 2026-11-26). nil when hidden (setting off, window hidden or small).
+-- in the bags. nil when hidden (setting off, window hidden or small).
 function SB.Wanted()
     if not (ns.UI and ns.UI.IsShown and ns.UI.IsShown()) then return nil end
     if ns.UI.Small and ns.UI.Small() then return nil end
@@ -230,7 +230,7 @@ function SB.Wanted()
             if id and InBags(id) then return id, q end
         end
     end
-    -- beta.8 fix (the user: "on step 8 i allready have the book ... i dont see a button"): a quest starter the
+    -- beta.8 fix: a quest starter the
     -- route uses a little later (or passed a little earlier) that is already in the bags: offer it now
     id, q = SB.NearStarter(top)
     if id then return id, q end
@@ -450,7 +450,7 @@ function SB.Spot(i)
     return bx, by, s
 end
 
--- The item button's spot (beta.8, the user: "move the button to the other side of target"): right of the target
+-- The item button's spot (beta.8): right of the target
 -- button (spot 2) while that shows, else spot 1.
 function SB.SpotIndex()
     local TB = ns.TargetButton

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Text rules for tools\textlint.lua (data only; the ui-text agent owns the wording rules behind it,
--- plans\v0.2\ui-text-review.md). Lengths count characters without {placeholders}; Danish gets 40 % more room
+-- Text rules for tools\textlint.lua (data only; the ui-text agent owns the wording rules behind it). Lengths count characters without {placeholders}; Danish gets 40 % more room
 -- (da = en * 1.4, rounded down).
 return {
     -- per spot: the first pattern that matches a locale key gives its English cap

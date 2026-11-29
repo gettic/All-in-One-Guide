@@ -109,7 +109,7 @@ function TL.LintLocale(rules, en, da, extraWords)
             for _, m in ipairs(TL.Words(rules, e, "en", extraWords)) do E(k, m) end
             for _, m in ipairs(TL.LocaleOnly(rules, k, e)) do E(k, m) end
             local d = da and da[k]
-            -- Danish is written in one batch before each release (the user's rule, 2026-11-25): until then a
+            -- Danish is written in one batch before each release: until then a
             -- missing key falls back to English, so it's a warning, not an error
             if da and d == nil then warns[#warns + 1] = k .. ": not in Danish yet (English shows until the release batch)"
             elseif type(d) == "string" then

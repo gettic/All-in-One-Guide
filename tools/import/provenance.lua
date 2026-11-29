@@ -9,7 +9,7 @@
 --     has not agreed (RULES.noConsent, or the record says consent = false), or when the source marks it
 --     as kept "all rights reserved" by its owners;
 --   * every kept record gets a source tag (FORMAT.md `src`) and the source's SPDX id.
--- The licence list is for the licence agent to confirm before the first real import (plans\v0.2\data-update-flow.md).
+-- The licence list is for the licence agent to confirm before the first real import.
 -- Use: local P = assert(loadfile("tools/import/provenance.lua"))()
 local P = {}
 
@@ -25,7 +25,7 @@ P.RULES = {
         wowhead = "Wowhead-derived", wh = "Wowhead-derived", ["wowhead.com"] = "Wowhead-derived",
         thottbot = "copied from a closed site", allakhazam = "copied from a closed site",
         ["paid-guide"] = "from a paid guide",
-        -- ForeverDB recordings without a licence (licence agent, plans\v0.2\licence-import.md)
+        -- ForeverDB recordings without a licence (licence agent)
         commandcenter = "an unlicensed recording", ["command center"] = "an unlicensed recording",
         ["command-center"] = "an unlicensed recording", ["command_center"] = "an unlicensed recording",
         questicus = "an unlicensed recording",
@@ -115,8 +115,7 @@ function P.Record(rec, rules, tag)
     return true
 end
 
--- The source's provenance file, read AS DATA (tools/import/luadata.lua, never run). Sample layout (our own,
--- plans\v0.2\import-samples\questie-provenance.lua; adapt to Questie's real file after the download yes):
+-- The source's provenance file, read AS DATA (tools/import/luadata.lua, never run). Sample layout (our own; adapt to Questie's real file after the download yes):
 --   return { format = "provenance-1",
 --            consent = { "<contributor>", ... },          -- agreed to reuse under the source's licence
 --            noConsent = { "<contributor>", ... },        -- did not agree

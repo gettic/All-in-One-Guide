@@ -10,7 +10,7 @@
 local _, ns = ...
 local Th, K = ns.Theme, ns.UIKit
 -- COL_MIN: the narrowest type column (look review #4); PREVIEW_LINES: the preview's fixed height in lines
--- evidence (the target NPC's id) is ticked by default (the user's yes, 2026-11-27); an untick stays for the session
+-- evidence (the target NPC's id) is ticked by default; an untick stays for the session
 local HR = { opts = { about = "coords", evidence = true }, typeButtons = {}, stepButtons = {}, COL_MIN = 180, PREVIEW_LINES = 8 }
 ns.HubReport = HR
 

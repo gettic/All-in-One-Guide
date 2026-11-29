@@ -9,7 +9,7 @@ ns.Serializer = Ser
 
 Ser.kinds = {
     status = { "v", "client", "st", "on", "off", "safe", "ro", "err", "login", "mem" },
-    -- v0.2 M5: the report string "AOGR2 ..." (Data\Report.lua; plans\tools\report-decode.lua reads it).
+    -- v0.2 M5: the report string "AOGR2..." (Data\Report.lua reads it).
     -- Fields: report id, addon version, client line, self-test line, language, type (about), pack / pack
     -- version / format / route, step id / step hash / include path, quest state, condition result, level,
     -- XP %, faction, race, class, Hardcore, map / x / y / radius / distance, location removed, NPC id

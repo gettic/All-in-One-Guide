@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Spawn spot arrow (v0.3, plans\spawn-arrow\plan.md, tos plans\spawn-arrow\tos.md): on a kill / collect step whose
+-- Spawn spot arrow (v0.3): on a kill / collect step whose
 -- mob has spawn spots (Routes\Spots.lua, made by tools\import\spots.lua from CMaNGOS spawn facts), the arrow points
 -- at the nearest spot you haven't cleared. A spot is cleared when you have been within its radius and walked away;
 -- it stays grey for its respawn time (an estimate from the data), then comes back.
--- Display only, like the hunt loops (plans\_old\hunt-path\tos.md): static pack data + the player's own position.
+-- Display only, like the hunt loops: static pack data + the player's own position.
 -- Never a live mob position, unit, nameplate, target, GUID or the combat log; nothing moves or targets for you.
 -- In combat the target is held and no new hint shows (no "next spot" in combat); clearing is noted quietly.
 -- Steady (the stand-still lessons): at most one decision per poll, a switch to a nearer spot only after real

@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0) and CMaNGOS classic-db (GPL-3.0), see CREDITS.txt
 -- v0.1 demo route: Northshire Valley to Goldshire (Alliance, human start). Our own route and words.
--- Facts are single wiki look-ups (log: plans\v0.1\data\lookups.md), all confirmed = false until checked on Forever.
+-- Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 return {
     id = "demo-elwynn",
     file = "Elwynn",
@@ -128,7 +128,7 @@ return {
                   why = "A Nibbled-On Book may drop here: it starts a quest chain, so right-click it if it does.",
                   text = "Kill 8 kobold vermin at the camp for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                -- capped item farm (the user's exception to the grind rule): the vermin are on the route and the book starts
+                -- capped item farm: the vermin are on the route and the book starts
                 -- the Paxton chain; drop rate not known (foreverdb lists the droppers only), so the cap is time, not kills
                 { id = "eln-farm-247834", type = "objective", item = 247834, count = 1, npc = 6, map = 1429, x = 50.0, y = 36.6, r = 30,
                   flags = { "optional" }, estMin = 3, useItem = 247834, override = "inlog=91741 or done=91741", path = "auto",

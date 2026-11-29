@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- v0.3 game data recording, revision 6 (plans\data-gathering\plan.md "rev 6", CHANGED: tos re-check): the more kinds,
+-- v0.3 game data recording, revision 6 (re-checked against Blizzard's rules): the more kinds,
 -- hung on Data\Gather.lua's points (G.On_), its bus list (G.BUS) and event list. Loads after Gather.lua, only
 -- while that file loads (both are out of the .toc until v0.3; the scenarios load them). Same rules as Gather.lua:
 -- own character only, NPC / object ids only from Creature / Vehicle / GameObject GUIDs, no names, no other players,
@@ -381,6 +381,37 @@ G.HANDLERS.QUEST_REMOVED = function(ev, q, ...)
         end)
     end)
 end
+
+-- v0.3 C3 quest giver check: a route quest the NPC didn't offer (with the guessed cause and the window it was read
+-- from, on: 1 gossip, 2 greeting, 3 / 4 one quest's detail / progress straight away), and the level a marked
+-- quest was offered at after all
+G.On_("notoffered", function(q, npc, why, src, ql)
+    if type(q) ~= "number" or type(npc) ~= "number" then return end
+    local c, pl = StepCtx(), Level()
+    local r = G.Add("qgv:" .. q .. ":" .. npc, { k = "qgv", q = q, npc = npc, pl = pl, ql = ql, why = why, on = src,
+        s = c.s, pk = c.pk })
+    if r and type(pl) == "number" and (not r.pl or pl < r.pl) then r.pl = pl end
+end)
+G.On_("offeredAfter", function(q, npc)
+    if type(q) ~= "number" then return end
+    local pl = Level()
+    local r = G.Add("qgok:" .. q, { k = "qgok", q = q, npc = npc, pl = pl })
+    if r and type(pl) == "number" and (not r.pl or pl < r.pl) then r.pl = pl end
+end)
+
+-- v0.3 C8 lost quests: what the guide decided (st 1 back / 2 skip / 3 ask, then the pick), its XP and distance (yards,
+-- in steps of 50), and und = how often the player undid it
+G.On_("lost", function(q, why, st, xp, yards)
+    if type(q) ~= "number" then return end
+    local c = StepCtx()
+    local r = G.Add("lost:" .. q .. ":" .. tostring(why), { k = "lost", q = q, why = why, st = st, xp = xp,
+        dd = type(yards) == "number" and math.floor(yards / 50 + 0.5) * 50 or nil, pl = Level(), s = c.s, pk = c.pk })
+    if r then r.st = st end
+end)
+G.On_("lostUndo", function(q, why)
+    local r = G.db and G.db.live and G.db.live.recs["lost:" .. tostring(q) .. ":" .. tostring(why)]
+    if r then Bump(r, "und") end
+end)
 
 -- objectives done (time since accept, coarse square), progress at the step, failed quests (escorts)
 G.BUS.QuestsChanged = function(_, changed)

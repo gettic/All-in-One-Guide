@@ -7,11 +7,11 @@
 --   * a LOCAL CMaNGOS classic-db SQL dump (https://github.com/cmangos/classic-db, GPL-3.0), parsed as TEXT only
 --     (never loaded into a database, never run). Only numbers are read: quest_template (item columns, level,
 --     zone), item_template (startquest), loot tables, npc_vendor, creature / gameobject spawn counts.
---     Ruling: plans\bug-first-step\licence-cmangos.md (bare ids only; the dump itself is never shipped).
+-- Only bare ids are kept (the dump itself is never shipped).
 --   * tools\data\forever-questitems.lua: Forever-only items, typed in from foreverdb.net item / quest pages.
 --   * the packs in packs-src\ (which quests and which zones are "ours").
 --   * optional, CROSS-CHECK ONLY: a local QuestieDB Forever copy. Its values never go into the output; the
---     differences are written to the --report file (local, plans\).
+-- differences are written to the --report file (local).
 -- Rows with an unclear source are dropped and listed in the report.
 --
 -- Which quests: every quest id used in the packs, plus quests of our zones (quest level <= MAXLEVEL) that an
@@ -21,9 +21,9 @@
 -- left in the data = removed content).
 --
 -- Run (from the repository folder):
---   luajit tools/import/questitems.lua [--sql plans/tools/data/cmangos/ClassicDB.sql] [--packs packs-src]
+-- luajit tools/import/questitems.lua [--sql <ClassicDB.sql>] [--packs packs-src]
 --       [--forever tools/data/forever-questitems.lua] [--questiedb ../.addons/QuestieDB/QuestieDB_Forever.toc]
---       [--out AllinOneGuide/Data/QuestItems.lua] [--report plans/quest-items/report.txt] [--audit plans/quest-items/audit.lua] [--date YYYY-MM-DD]
+-- [--out AllinOneGuide/Data/QuestItems.lua] [--report <file>] [--audit <file>] [--date YYYY-MM-DD]
 -- As a library (tests): local QI = assert(loadfile("tools/import/questitems.lua"))("--lib")
 local args = { ... }
 local QI = { MAXLEVEL = 22 }
@@ -356,7 +356,7 @@ end
 local SHORT = { start = "s", obj = "o", use = "u" }
 
 -- Shipped file: only what the game reads (q and again). `full` = true writes the local audit file
--- (every field, kept under plans\quest-items\, never shipped).
+-- (every field, kept locally, never shipped).
 function QI.Render(rows, date, counts, full)
     local out
     if full then
@@ -483,7 +483,7 @@ function QI.Main(argv)
     local fh = assert(io.open(o.out, "wb"))
     fh:write(text)
     fh:close()
-    local af = io.open(o.audit, "wb")   -- local audit copy with every field (plans\ is gitignored)
+    local af = io.open(o.audit, "wb")   -- local audit copy with every field (local, gitignored)
     if af then af:write(QI.Render(rows, o.date, counts, true)) af:close() end
 
     local cc = QI.CrossCheck(rows, o.questiedb, o.tools)

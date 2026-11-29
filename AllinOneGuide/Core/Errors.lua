@@ -27,7 +27,7 @@ local PLAIN = { ui = "WINDOW", notice = "WINDOW", theme = "WINDOW", engine = "ST
     pins = "MAP", mappins = "MAP", minimappins = "MAP", pathline = "MAP", waypoint = "ARROW", smartarrow = "ARROW", hooks = "WINDOW", conflicts = "LINK",
     huntpath = "ARROW",
     settings = "WINDOW", minimap = "WINDOW", hub = "WINDOW", report = "WINDOW", recorder = "OTHER",
-    nowwin = "WINDOW", npchelper = "NPC", tooltipstep = "TOOLTIP", model = "MODEL", questgiver = "NPC", spots = "ARROW",
+    nowwin = "WINDOW", npchelper = "NPC", tooltipstep = "TOOLTIP", model = "MODEL", questgiver = "NPC", lostquest = "LOSTQUEST", spots = "ARROW",
     pace = "WINDOW", targetbutton = "WINDOW", gather = "GATHER" }
 E.PLAIN = PLAIN
 function E.PlainName(feature)

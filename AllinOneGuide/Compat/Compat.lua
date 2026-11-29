@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- All game reads go through here (the offline tests swap the game, not our code).
--- Every API comes from ns.ApiList (see plans\api-16001.md for where each was checked). Each one is
+-- Every API comes from ns.ApiList (each one was checked in Blizzard's UI source). Each one is
 -- looked up once when this file loads; a missing one switches its feature off quietly (Compat.Init),
 -- and the reads below then return nil. Values that can be secret are checked with issecretvalue and
 -- treated as "unknown" (nil), never compared. Only the player's own position is read, and only through
@@ -755,6 +755,14 @@ function Co.QuestReady(questID) local f = F.QuestReady return f ~= nil and Co.Is
 function Co.OnQuest(questID) local f = F.QuestOnQuest return f ~= nil and Co.IsTrue(f(questID)) end
 function Co.QuestFlagged(questID) local f = F.QuestFlagged return f ~= nil and Co.IsTrue(f(questID)) end
 function Co.QuestFailed(questID) local f = F.QuestFailed return f ~= nil and Co.IsTrue(f(questID)) end
+-- v0.3 C8: the quest the player is about to abandon (set by the game's own quest log); nil when unknown / secret
+function Co.AbandonQuestId()
+    local f = F.GetAbandonQuest
+    if not f then return nil end
+    local q = Co.Num(f())
+    if not q or q <= 0 then return nil end
+    return q
+end
 
 -- The quest log limit from the game; nil when the API is missing (then no limit checks).
 function Co.QuestMax()

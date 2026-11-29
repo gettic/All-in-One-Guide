@@ -3,7 +3,7 @@
 -- Writes AllinOneGuide\Data\MobNames.lua: NPC id -> English creature name, only for the mobs the shipped guide
 -- packs send the player to kill or loot (the `npc` of an objective step, and every `targetNpc`). The target button
 -- (UI\TargetButton.lua) builds its "/targetexact <name>" line from this static table only (never from units,
--- nameplates or the combat log: plans\guide-window-look\tos-target.md).
+-- nameplates or the combat log).
 -- Source: a LOCAL CMaNGOS classic-db SQL dump (https://github.com/cmangos/classic-db, GPL-3.0), read as TEXT
 -- only. Only `creature_template` Entry and Name are read, so every name is a creature's (never a player's).
 -- Names are cleaned here too: no ; [ ] or line breaks, at most 60 characters (the addon cleans them again).

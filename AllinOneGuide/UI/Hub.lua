@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The main window (2026-11-25, plans\main-window\plan.md; grew out of the v0.2 M5 Hub): one frame titled
+-- The main window (2026-11-25; grew out of the v0.2 M5 Hub): one frame titled
 -- "All-in-One Guide" with a left nav and pages: Guides, Settings (a group: General, Guide window, Arrow,
 -- Map pins, Steps, Advanced), Quest items, Report a mistake, About, What's new. Pages register themselves:
 --   ns.Hub.AddPage(id, { title = locale key, icon = slot key, order = n, build = fn(parent, width) -> height,
 --                        refresh = fn(), action = fn() (a nav row that does something instead of a page),
 --                        group = id of a group page (a sub-row, indented), isGroup = true (folds its sub-rows) })
--- Opens on the page used last (account module `main`, the user's answer), Guides the first time; on the side
+-- Opens on the page used last (account module `main`), Guides the first time; on the side
 -- of the screen away from the guide window, clamped; Esc closes it (UISpecialFrames). Size 600 x 440, smaller
 -- on small screens (min 420 x 300); the page area scrolls (mouse wheel). Nav overflow: when the rows don't
 -- fit, the last row becomes "More" with the rest. The version sits at the nav's bottom.

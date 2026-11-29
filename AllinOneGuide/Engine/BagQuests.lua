@@ -3,7 +3,7 @@
 -- v0.2 quest items in the bags: read-only advice for items that start a quest or belong to one.
 --   * reads only: C_Container.GetContainerItemQuestInfo / GetContainerItemID / GetContainerNumSlots
 --     (plain numbers, AllowedWhenUntainted, from our own code) and C_QuestLog.IsQuestFlaggedCompleted.
---     It never uses, moves, deletes or banks an item and never accepts a quest (tos: plans\quest-items).
+-- It never uses, moves, deletes or banks an item and never accepts a quest.
 --   * after login: all bags 0..GS.LAST_BAG once, one bag per frame, out of combat; then only the bags
 --     that changed (GameState's BagsChanged, after BAG_UPDATE_DELAYED); combat waits until it ends
 --   * ONE advice per item: "now" (do it now), "later" (keep for later, too high), "bank" (one-time item),

@@ -37,7 +37,7 @@ return {
           inside = "dkn-crypt-hill", link = { "dkn-fence-west-in", "dkn-fence-east-in" }, src = "spf", confirmed = false },
         -- The fence between the hill and the chapel (bug fix 2026-11-27, v0.2.8 report "for step 2 there a fence in
         -- the way of my path": Mordo > Sarvis pointed straight through it). Shortest Path Forever's walking grid
-        -- (src = "spf", 8 yd cells, own decoder, plans\tirisfal-fences\): a closed east-west line at y 67.12 from
+        -- (src = "spf", 8 yd cells, own decoder): a closed east-west line at y 67.12 from
         -- x 30.5 to 31.9, open at x 30.42 (west, the way SPF's own walk takes) and x 32.0 (east, by the square);
         -- a walled box south of it (x 30.5-30.9, y 67.3-67.9). The chapel (z 97-98, Sarvis, Elreth, Duesten,
         -- Isabella, Venya, Kayla: CMaNGOS spawns) is walled on all sides but its east door at x 31.39, y 66.20.

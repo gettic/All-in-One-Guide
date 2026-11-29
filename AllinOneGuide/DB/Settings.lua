@@ -39,7 +39,9 @@ S.schema = {
         page = "steps", choiceLabels = { off = "TIPSTEP_MODE_OFF", short = "TIPSTEP_MODE_SHORT", full = "TIPSTEP_MODE_FULL" } },
     -- quest giver check (Engine\QuestGiver.lua): a route quest the NPC doesn't offer is skipped for now
     { key = "questGiverCheck", scope = "account", kind = "bool", default = true, export = true, page = "steps" },
-    -- beta.8 step notes (plans\note-line\plan.md): the current step's `why` as a dim line under its goals
+    -- v0.3 C8 lost quests (Engine\LostQuest.lua): go back or skip by itself when a route quest is lost
+    { key = "lostQuest", scope = "account", kind = "bool", default = true, export = true, page = "steps" },
+    -- beta.8 step notes: the current step's `why` as a dim line under its goals
     { key = "noteLine", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
     -- beta.9 item pictures (UI\ItemIcons.lua): item icons in the step text, goal lines and next lines
     { key = "itemIcons", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
@@ -60,9 +62,9 @@ S.schema = {
         combat = true },   -- moves the window the secure step button docks to
     -- the target button above the window (UI\TargetButton.lua, English clients only); secure: waits for combat end
     { key = "targetButton", scope = "char", kind = "bool", default = true, export = true, page = "window", combat = true },
-    -- its raid marker (plans\target-moon\plan.md): the press also puts this marker on the target, never over another
-    -- marker (Blizzard's "/tm ~N"); moon by default (the user: not the skull, another addon uses it); solo and in
-    -- groups by default (the user: "bouth solo and grupe on by default"). Macro text: waits for combat end.
+    -- its raid marker: the press also puts this marker on the target, never over another
+    -- marker (Blizzard's "/tm ~N"); moon by default; solo and in
+    -- groups by default. Macro text: waits for combat end.
     { key = "targetMarker", scope = "char", kind = "choice", default = "moon",
         choices = { "moon", "star", "circle", "diamond", "triangle", "square", "cross", "skull", "off" },
         export = true, page = "window", combat = true, choiceLabels = { moon = "CHOICE_MARK_MOON", star = "CHOICE_MARK_STAR",
@@ -79,9 +81,9 @@ S.schema = {
     { key = "itemButton", scope = "char", kind = "bool", default = true, export = true, page = "window", combat = true },
     { key = "followUIScale", scope = "account", kind = "bool", default = true, export = true, page = "window", combat = true },
     -- the 3D viewer (UI\ModelView.lua, v0.3): the step's NPC / mob next to the guide window. Position and size
-    -- sit next to the window size (the user's wish). Not secure: no combat wait.
+    -- sit next to the window size. Not secure: no combat wait.
     { key = "modelViewer", scope = "char", kind = "bool", default = true, export = true, page = "window" },
-    -- "now" (default since the NOW-window viewer, the user's yes 2026-11-26): inside the NOW window; a saved
+    -- "now" (default since the NOW-window viewer): inside the NOW window; a saved
     -- left / right / below / free stays as the player picked it
     { key = "modelPos", scope = "char", kind = "choice", default = "now", choices = { "now", "left", "right", "below", "free" },
         export = true, page = "window", choiceLabels = { now = "CHOICE_MODEL_NOW", left = "CHOICE_MODEL_LEFT", right = "CHOICE_MODEL_RIGHT",
@@ -89,10 +91,10 @@ S.schema = {
     { key = "modelScale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = true,
         page = "window" },
     { key = "modelHideCombat", scope = "account", kind = "bool", default = true, export = true, page = "window" },
-    -- go-to steps show a walking murloc (Azurky, else Murky) instead of the go-to picture (the user, 2026-11-26)
+    -- go-to steps show a walking murloc (Azurky, else Murky) instead of the go-to picture
     { key = "modelMurloc", scope = "account", kind = "bool", default = true, export = true, page = "window" },
-    { key = "fontSize", scope = "account", kind = "number", default = 2, min = -4, max = 4, step = 1, export = true, page = "window" },  -- min -4 (was -2; font size fix 2026-11-25): 8 pt step text; default +2 (was 0; the user, 2026-11-25)
-    -- text font (Theme\Media.lua Md.FONTS; the user, 2026-11-26: Open Sans by default, Easy-read and Classic as
+    { key = "fontSize", scope = "account", kind = "number", default = 2, min = -4, max = 4, step = 1, export = true, page = "window" },  -- min -4 (was -2; font size fix 2026-11-25): 8 pt step text; default +2 (was 0)
+    -- text font (Theme\Media.lua Md.FONTS; Open Sans by default, Easy-read and Classic as
     -- choices); a save without it or with an unknown value reads as Open Sans (the save is kept as is)
     { key = "font", scope = "account", kind = "choice", default = "opensans", choices = { "opensans", "dyslexic", "classic" },
         export = true, page = "window", choiceLabels = { opensans = "CHOICE_FONT_OPENSANS", dyslexic = "CHOICE_FONT_DYSLEXIC",
@@ -112,7 +114,7 @@ S.schema = {
     { key = "arrowClickThrough", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
     { key = "arrowUnit", scope = "account", kind = "choice", default = "yards", choices = { "yards", "time" }, export = true,
         page = "arrow", choiceLabels = { yards = "CHOICE_DISTANCE", time = "CHOICE_TIME" } },
-    -- v0.2.9: every shown distance in meters (default, the user: "we use real math!") or yards; maths stays in yards
+    -- v0.2.9: every shown distance in meters (default) or yards; maths stays in yards
     { key = "distUnit", scope = "account", kind = "choice", default = "meters", choices = { "meters", "yards" }, export = true,
         page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },

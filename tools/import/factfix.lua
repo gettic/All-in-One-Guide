@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Writes the route test's quest-fact fixtures (plans\offline-tests\world\facts\<pack source name>.lua) for packs,
+-- Writes the route test's quest-fact fixtures (<pack source name>.lua) for packs,
 -- from LOCAL copies of two GPL sources, never from the pack itself (so a typo in the pack fails the route test):
 --   QuestieDB Forever (..\.addons\QuestieDB): givers, enders, required level, prerequisites, race / class limits,
 --     objective kinds; quest XP from its support\Forever\QuestXP\xpDB-traces.lua (measured on Forever), else
 --     xpDB-classic.lua (Classic values).
 --   CMaNGOS classic-db (a local ClassicDB.sql, read as TEXT): objective counts and the quest timer.
 -- Forever-only quests have no XP there: the pack's own turn-in `xp` is used, tagged xpSrc = "pack" (not a fact).
--- The fixtures hold QuestieDB-derived facts, so they stay in plans\ (local only, never published).
+-- The fixtures hold QuestieDB-derived facts, so they stay local (never published).
 -- Run (from the repository folder):
---   luajit tools/import/factfix.lua [--questiedb ../.addons/QuestieDB] [--sql plans/tools/data/cmangos/ClassicDB.sql]
---        [--out plans/offline-tests/world/facts] packs-src/x.lua ...
+-- luajit tools/import/factfix.lua [--questiedb ../.addons/QuestieDB] [--sql <ClassicDB.sql>]
+--        [--out <fixtures folder>] packs-src/x.lua ...
 local args = { ... }
 local toolsDir = (args[1] == "--lib" and args[2])
     or (arg and arg[0] and arg[0]:match("^(.*)[/\\]import[/\\][^/\\]+$")) or "tools"

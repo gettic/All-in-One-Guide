@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- v0.2 dynamic First Aid "level up" lines (the user's wish 2026-11-25; tos OK, plans\first-aid):
+-- v0.2 dynamic First Aid "level up" lines:
 --   * "Optional: make N <bandage> (First Aid a to b)" when the bags hold cloth for the bandage that fits
 --     the skill now (N = what the cloth allows, at most the points left on that bandage)
 --   * "Optional: train <rank> First Aid at <the next First Aid trainer the route passes>" once the skill

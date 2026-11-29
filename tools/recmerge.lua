@@ -213,7 +213,9 @@ RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = t
     perf = true, use = true, err = true, miss = true, chain = true, pmiss = true, qstart = true, rdrop = true, grp = true,
     abandon = true, qfail = true, qtime = true, obj = true, ostk = true, death = true, crun = true, gy = true, ctype = true,
     tap = true, pull = true, ttk = true, cast = true, eat = true, rew = true, gear = true, stat = true, bagfull = true,
-    repair = true, fpl = true, expl = true, ammo = true, earn = true }
+    repair = true, fpl = true, expl = true, ammo = true, earn = true,
+    -- v0.3 C3 / C8 (quest giver check causes, lost quests)
+    qgv = true, qgok = true, lost = true }
 RM.TEXT_OK = "^[%w %.,:_/%+%(%)'!%?%-]*$"   -- what the strict escaping leaves (after unescaping: no separators)
 
 function RM.Adler32(s)
@@ -357,15 +359,18 @@ local KEYS = {
     crun = { "m" }, gy = { "m", "c" }, ctype = { "npc" }, tap = { "npc", "m" }, pull = { "npc", "m" }, ttk = { "npc", "pl" },
     cast = { "sp", "pl" }, eat = { "pl" }, rew = { "q", "it" }, gear = { "pl" }, stat = { "why", "pl" },
     bagfull = { "pk", "s" }, repair = { "pl" }, fpl = { "fn" }, expl = { "m", "sz" }, ammo = { "pl" }, earn = { "pl" },
+    qgv = { "q", "npc" }, qgok = { "q" }, lost = { "q", "why" },
 }
 -- rev 6: how each new kind merges (sum = add up, mode = most common, med = median, lo / hi = smallest / largest,
--- per = median of field / n per record). What it is for is in plans\data-gathering\plan.md (rev 6).
+-- per = median of field / n per record).
 RM.D1_MERGE = {
     sact = { sum = { "skp", "und", "nd", "bk" } }, trav = { sum = { "hs", "fl", "wk" } },
     leg = { sum = { "ns", "xp", "sec", "dd" }, lo = { "lo" }, hi = { "hi" }, mode = { "spc" } },
     mv = { sum = { "hr", "mt", "sw", "ft", "dev" }, mode = { "c" } }, rest = { med = { "pct" } },
     use = { sum = {} }, err = { mode = { "stk", "fe" } }, miss = { mode = { "ql", "pk" } }, chain = { mode = { "nq" } },
-    pmiss = { lo = { "pl" } }, abandon = { med = { "pl" }, mode = { "gs" } }, qtime = { per = { "min" } },
+    pmiss = { lo = { "pl" } }, qgv = { lo = { "pl" }, mode = { "why", "on", "ql" } }, qgok = { lo = { "pl" } },
+    lost = { sum = { "und" }, mode = { "st" }, med = { "xp", "dd", "pl" } },
+    abandon = { med = { "pl" }, mode = { "gs" } }, qtime = { per = { "min" } },
     obj = { med = { "sec" } }, ostk = { sum = { "min" } }, death = { med = { "pl" }, mode = { "ml", "hc" } },
     crun = { per = { "sec" } }, ctype = { mode = { "ct", "cf" } }, pull = { mode = { "ml" } },
     ttk = { per = { "sec" }, mode = { "ml" } }, cast = { sum = { "cn", "cb" } }, eat = { per = { "sec" } },

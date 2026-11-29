@@ -109,7 +109,7 @@ end
 
 local function Word(s, max) return (tostring(s or ""):gsub("[^%w_%-]", ""):sub(1, max or 16)) end
 
--- now / done / skip / notdoing / na / notoffered / future / level<n> / wait / open, "+pin" when pinned
+-- now / done / skip / notdoing / na / notoffered / lost / future / level<n> / wait / open, "+pin" when pinned
 -- (steps compared by id: a route step's table may be made again on each read)
 local function IsCur(step, cur) return cur ~= nil and step.id == cur.id end
 

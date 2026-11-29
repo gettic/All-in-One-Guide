@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Spawn spot generator (v0.3, plans\spawn-arrow\plan.md): writes packs-src\spots\<pack id>.lua, the spawn spots the
+-- Spawn spot generator (v0.3): writes packs-src\spots\<pack id>.lua, the spawn spots the
 -- arrow picks from on kill / collect steps (Engine\Spots.lua: the nearest spot you haven't cleared). Our own spots,
 -- made from bare spawn position and respawn time FACTS of a LOCAL CMaNGOS classic-db SQL dump
 -- (https://github.com/cmangos/classic-db, GPL-3.0), read as text by tools\import\cmangos.lua. Creatures only (no
@@ -14,7 +14,7 @@
 --      gets no entry (a lone quest NPC is no hunt)
 -- Run (from the repository folder; the dump path is an argument, never stored):
 --   luajit tools/import/spots.lua --sql <ClassicDB.sql> [--out packs-src/spots] [--questiedb <dir>|none]
---         [--report plans/kill-spots/missing.txt] [--check] packs-src/elwynn.lua ...
+-- [--report <file>] [--check] packs-src/elwynn.lua...
 --   --check: write nothing, fail when a spots file would change
 -- As a library: local SP = assert(loadfile("tools/import/spots.lua"))("--lib", "<tools folder>")
 local args = { ... }
@@ -269,7 +269,7 @@ function SP.Pack(pack, db, fits, idx, exploits, questMobs, qpts)
     return keep, log, steps, fromQuestie
 end
 
--- The missing-spots report part of one pack (plans\kill-spots\missing.txt): a head line with the counts, then one
+-- The missing-spots report part of one pack: a head line with the counts, then one
 -- line per objective step that got no spots. Returns text, steps, covered.
 function SP.Report(name, packId, targets, steps)
     local miss = {}

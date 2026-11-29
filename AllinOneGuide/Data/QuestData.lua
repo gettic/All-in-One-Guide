@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Quest data requests (C_QuestLog.RequestLoadQuestByID), the only place that asks the server for quest data.
--- tos R2 (plans\v0.2\tos-plan.md): only for the quests the guide shows (current step + the next ~5),
+-- tos R2: only for the quests the guide shows (current step + the next ~5),
 -- at most one request per 0.5 s, a cap per session, and results remembered per character:
 --   * a quest the server says doesn't exist twice is "not on this server" (saved per character with the
 --     game build; a new build clears the list, so it's checked again once)

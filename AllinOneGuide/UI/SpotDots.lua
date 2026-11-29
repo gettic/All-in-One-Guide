@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Spawn spot dots (v0.3, plans\spawn-arrow\plan.md, tos plans\spawn-arrow\tos.md): the current kill / collect
+-- Spawn spot dots (v0.3): the current kill / collect
 -- step's spawn spots (Engine\Spots.lua) as dots on the world map and the minimap: open (colour spotOpen), cleared
 -- (spotCleared, grey until the estimated respawn) and the spot the arrow points at (spotTarget, bigger).
 -- Display only: no mouse on any dot. World map: our own data provider (a 3rd one, like UI\PathLine.lua) with one

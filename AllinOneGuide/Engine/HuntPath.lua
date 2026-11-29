@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Hunt path (v0.3, plans\hunt-path\plan.md): on a kill / collect step whose pack data has a `path` (a loop of
+-- Hunt path (v0.3): on a kill / collect step whose pack data has a `path` (a loop of
 -- points round the area where its mobs usually spawn), the arrow leads round that loop once you are there, so you
--- walk past them instead of standing in the middle. Display only (tos, plans\hunt-path\tos.md): our own static
+-- walk past them instead of standing in the middle. Display only: our own static
 -- pack data and the player's own position; never a live mob position, nameplate, target, mouseover, GUID or the
 -- combat log; nothing moves or targets for you. In combat it only holds its point (no "next mob" hint) and
 -- picks the nearest point ahead again after the fight (the public regen events, through Data\GameState.lua).

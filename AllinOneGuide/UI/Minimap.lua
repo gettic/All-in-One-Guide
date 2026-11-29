@@ -244,7 +244,7 @@ function MM.Broker()
     return MM.broker
 end
 
--- LibDBIcon (2026-11-25, the user: "the minimap addon have a bar under it for other addons, i want this addons
+-- LibDBIcon (2026-11-25). Minimap button bars collect the standard LibDBIcon10_<name> buttons. When another
 -- buttom to go into that"). Minimap button bars collect the standard LibDBIcon10_<name> buttons. When another
 -- addon has loaded LibDBIcon-1.0 and LibDataBroker-1.1 (we ship neither; LibStub lookups only, silent), our
 -- broker launcher is registered with it and our own button is hidden; without it our own (named) button stays.

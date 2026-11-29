@@ -650,10 +650,38 @@ ns.Locale.Add("enUS", {
     -- {quest} = the quest's name
     SET_QUESTGIVERCHECK = "Skip quests not offered yet",
     SETTIP_QUESTGIVERCHECK = "When an NPC doesn't offer a guide quest yet, the guide skips it for now and brings it back when it may be ready",
-    QG_NOTICE = "Not offered yet: {quest}",
-    QG_REPORT = "Report",
+    QG_NOTICE = "Quest not available yet: {quest}",
+    QG_REPORT = "Report this",
     QG_SHOW_AGAIN = "Show it again",
     QG_REPORT_NOTE = "Quest {quest} not offered by NPC {npc} at level {level}",
+    -- v0.3 C3: several quests in one visit ({n} = how many), and the hover line with the guessed reason
+    QG_NOTICE_MANY = "Quests not available yet: {n}",
+    QG_WHY_LEVEL = "You need level {level}; it comes back then",
+    QG_WHY_PRE = "It opens after {quest}; it comes back then",
+    QG_WHY_WHO = "It isn't for your race or class",
+    QG_WHY_CLOSED = "Another quest you did closed it",
+    QG_WHY_DATA = "The guide's data may be wrong; it comes back when it may be ready",
+
+    -- Lost quests (Engine\LostQuest.lua): a route quest left the log or failed; the guide decided by itself.
+    -- {quest} = the quest's name, {dist} = ", " and a distance (", 60 m") or nothing, {xp} = an XP number
+    SET_LOSTQUEST = "Handle lost quests",
+    SETTIP_LOSTQUEST = "When a guide quest fails or leaves your log, the guide goes back for it when that's cheap, or skips it",
+    LOST_BACK = "Lost, going back{dist}: {quest}",
+    LOST_BACK_FAILED = "Failed, take it again: {quest}",
+    LOST_SKIPPED = "Skipped (far away): {quest}",
+    LOST_LEFT_OUT = "Left out (abandoned): {quest}",
+    LOST_ASK = "Lost quest, {xp} XP: {quest}",
+    LOST_GO_BACK = "Go back",
+    LOST_SKIP_IT = "Skip it",
+    LOST_WHY_BACK = "Its quest giver is close by, so going back costs little",
+    LOST_WHY_SKIP = "Its quest giver is far away and the quest gives little XP",
+    LOST_WHY_LEFT = "You abandoned it yourself",
+    LOST_WHY_ASK = "Its quest giver is far away, but the quest gives a lot of XP",
+    LOST_WHY_NOWAY = "There is no way to take it again",
+    LOST_USE_ITEM = "Use {item} to take it again",
+    FEAT_LOSTQUEST = "lost quests",
+    REPORT_HOW_LOST = "lost",
+    NPC_WHY_LOST = "lost quest",
 
     -- Tooltip step line (UI\TooltipStep.lua): one line at the bottom of a mob / NPC / object tooltip.
     -- {text} = the game's objective text with its count ("Kobold Vermin slain 4/10") or our step text

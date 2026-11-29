@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The game API we use, as data. Source of truth: plans\api-16001.md (filled from Blizzard's UI source
+-- The game API we use, as data. Source of truth: this list (filled from Blizzard's UI source
 -- 1.60.1.70959; "doc" = the Blizzard_APIDocumentationGenerated file, "xml" = a FrameXML file).
 -- Compat.lua resolves these once at load; the self-test probe (M4) reads the same list and only checks
 -- that each one exists and has the right type. It never calls anything protected.
@@ -76,14 +76,14 @@ ns.ApiList = {
     { id = "MapWorldPos", path = "C_Map.GetWorldPosFromMapPos", feature = "worldpos", kind = "function", secret = "args", src = "doc MapDocumentation" },
     { id = "PlayerFacing", path = "GetPlayerFacing", feature = "facing", kind = "function", src = "doc PlayerScriptDocumentation (nilable)" },
 
-    -- v0.2 M1: XP, death, instance, hearthstone bind (plans\v0.2\api-16001-v0.2.md)
+    -- v0.2 M1: XP, death, instance, hearthstone bind
     { id = "UnitXP", path = "UnitXP", feature = "xp", kind = "function", src = "doc UnitDocumentation" },
     { id = "UnitXPMax", path = "UnitXPMax", feature = "xp", kind = "function", src = "doc UnitDocumentation" },
     { id = "DeadOrGhost", path = "UnitIsDeadOrGhost", kind = "function", src = "doc UnitDocumentation" },
     { id = "InInstance", path = "IsInInstance", kind = "function", src = "doc InstanceDocumentation" },
     { id = "BindLocation", path = "GetBindLocation", feature = "hearth", kind = "function", src = "doc PlayerScriptDocumentation" },
 
-    -- v0.2 M2: the step button, reminders, flight paths (plans\v0.2\api-16001-v0.2.md)
+    -- v0.2 M2: the step button, reminders, flight paths
     { id = "ItemIcon", path = "C_Item.GetItemIconByID", feature = "stepbutton", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemName", path = "C_Item.GetItemNameByID", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemCooldown", path = "C_Item.GetItemCooldown", kind = "function", secret = "args", src = "doc ItemDocumentation" },
@@ -97,7 +97,7 @@ ns.ApiList = {
     { id = "UnitIsGhost", path = "UnitIsGhost", kind = "function", src = "doc UnitDocumentation" },
     { id = "CorpsePos", path = "C_DeathInfo.GetCorpseMapPosition", kind = "function", secret = "args", src = "doc DeathInfoDocumentation (nilable vector2)" },
 
-    -- v0.2 M3 part 2: hooks, map pins, minimap pins, step clicks, notice snooze (plans\v0.2\api-16001-v0.2.md)
+    -- v0.2 M3 part 2: hooks, map pins, minimap pins, step clicks, notice snooze
     { id = "hooksecurefunc", path = "hooksecurefunc", feature = "hooks", kind = "function", src = "xml (used across FrameXML; not in the docs)" },
     { id = "WorldMapFrame", path = "WorldMapFrame", feature = "mappins", kind = "table", src = "xml Blizzard_WorldMap\\Blizzard_WorldMap.xml" },
     { id = "MapProviderMixin", path = "MapCanvasDataProviderMixin", feature = "mappins", kind = "table", src = "xml Blizzard_MapCanvas\\MapCanvas_DataProviderBase.lua" },
@@ -135,7 +135,7 @@ ns.ApiList = {
     { id = "InstanceInfo", path = "GetInstanceInfo", kind = "function", src = "xml Blizzard_FrameXML\\InstanceDifficulty.lua (8th return = instance map id)" },
     { id = "QuestSelected", path = "C_QuestLog.GetSelectedQuest", kind = "function", src = "doc QuestLogDocumentation" },
 
-    -- v0.3 game data recording (Data\Gather.lua, plans\data-gathering\plan.md): read only, report only (a missing
+    -- v0.3 game data recording (Data\Gather.lua): read only, report only (a missing
     -- one just records less; nothing else changes). Checked 2026-11-26 in the 1.60.1.70959 UI source.
     { id = "LootSlotInfo", path = "GetLootSlotInfo", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\LootFrame.lua:228 (texture, item, quantity, currencyID, quality, locked, isQuestItem, questID, isActive, isCoin)" },
     { id = "Money", path = "GetMoney", kind = "function", src = "doc PlayerScriptDocumentation (only a difference inside a loot window; never saved)" },
@@ -184,7 +184,7 @@ ns.ApiList = {
     { id = "SpellDmg", path = "GetSpellBonusDamage", kind = "function", src = "doc PlayerScriptDocumentation" },
     { id = "ManaRegen", path = "GetManaRegen", kind = "function", src = "doc PlayerScriptDocumentation" },
 
-    -- NPC talk helper (plans\npc-talk-helper\plan.md): read only; hooked with hooksecurefunc / HookScript, never
+    -- NPC talk helper: read only; hooked with hooksecurefunc / HookScript, never
     -- clicked. A missing frame = that window gets no marks; a missing quest-id read = the helper is off.
     { id = "GossipFrame", path = "GossipFrame", kind = "table", src = "xml Blizzard_UIPanels_Game\\Mainline\\GossipFrame.xml (GossipFrameMixin:Update)" },
     { id = "QuestGreetingPanel", path = "QuestFrameGreetingPanel", kind = "table", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.xml (titleButtonPool)" },
@@ -195,21 +195,25 @@ ns.ApiList = {
     { id = "ScrollInitCb", path = "ScrollUtil.AddInitializedFrameCallback", kind = "function", src = "xml Blizzard_SharedXML\\Shared\\Scroll\\ScrollUtil.lua:21 (callbacks run through secureexecuterange)" },
     { id = "GossipAvail", path = "C_GossipInfo.GetAvailableQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:33 (self-check only)" },
     { id = "GossipActive", path = "C_GossipInfo.GetActiveQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:24 (self-check, quest giver check)" },
-    -- Quest giver check (Engine\QuestGiver.lua, plans\quest-giver-check\): the open NPC's quest lists, read only
+    -- Quest giver check (Engine\QuestGiver.lua): the open NPC's quest lists, read only
     { id = "GossipNumAvail", path = "C_GossipInfo.GetNumAvailableQuests", feature = "questgiver", kind = "function", src = "doc GossipInfoDocumentation.lua:100" },
     { id = "GossipNumActive", path = "C_GossipInfo.GetNumActiveQuests", feature = "questgiver", kind = "function", src = "doc GossipInfoDocumentation.lua:91" },
     { id = "GossipOptions", path = "C_GossipInfo.GetOptions", kind = "function", src = "doc GossipInfoDocumentation.lua:124 (missing = no option count)" },
     { id = "GreetNumAvail", path = "GetNumAvailableQuests", feature = "questgiver", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:337" },
     { id = "GreetNumActive", path = "GetNumActiveQuests", feature = "questgiver", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:336" },
+    -- v0.3 C8 lost quests (Engine\LostQuest.lua): which quest the player is about to abandon, read after a
+    -- hooksecurefunc on SetAbandonQuest (never called by us); missing = every loss counts as "vanished"
+    { id = "SetAbandonQuest", path = "C_QuestLog.SetAbandonQuest", kind = "function", src = "doc QuestLogDocumentation.lua:1229 (hooked only)" },
+    { id = "GetAbandonQuest", path = "C_QuestLog.GetAbandonQuest", kind = "function", src = "doc QuestLogDocumentation.lua:77" },
 
-    -- Tooltip step line (plans\tooltip-step\plan.md): our own lines after Blizzard builds a unit / object tooltip.
+    -- Tooltip step line: our own lines after Blizzard builds a unit / object tooltip.
     -- Enum.TooltipDataType / TooltipDataLineType are read in UI\TooltipStep.lua (pcall; missing = no post-call).
     { id = "TipPostCall", path = "TooltipDataProcessor.AddTooltipPostCall", feature = "tooltipstep", kind = "function", src = "xml Blizzard_SharedXMLGame\\Tooltip\\TooltipDataHandler.lua:199 (insecure callers forced insecure, 181-193)" },
 
     -- bags, rules
     { id = "ItemCount", path = "C_Item.GetItemCount", feature = "bags", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemCountOld", path = "GetItemCount", kind = "function", src = "xml (global before C_Item; fallback only)" },
-    -- v0.2 First Aid: skill lines, read only (never Expand / CollapseSkillHeader; tos plans\first-aid)
+    -- v0.2 First Aid: skill lines, read only (never Expand / CollapseSkillHeader)
     { id = "SkillLines", path = "C_SkillInfo.GetNumSkillLines", kind = "function", src = "doc SkillInfoDocumentation (line 41); Camelot SkillsFrame.lua:153" },
     { id = "SkillLineInfo", path = "C_SkillInfo.GetSkillLineInfo", kind = "function", secret = "args", src = "doc SkillInfoDocumentation (line 59); Camelot SkillsFrame.lua:154" },
     { id = "SkillLineByID", path = "C_SkillInfo.GetSkillLineInfoByID", kind = "function", secret = "args", src = "doc SkillInfoDocumentation (line 74); Camelot PaperDollFrame.lua:730" },

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The default theme "Dark": black and red, slim, rounded; our own colours and art (plans\default-theme\theme-notes.md,
--- plans\guide-window-look\ 4e / 4f). Dimming is always by colour, never by text alpha. Whole-number font sizes.
+-- The default theme "Dark": black and red, slim, rounded; our own colours and art.
+-- Dimming is always by colour, never by text alpha. Whole-number font sizes.
 -- A new theme: ns.Theme.Register("Name", { base = "Dark", ... }) and set at least the keys in ns.Theme.REQUIRED
 -- (everything else falls back to its base); ns.Theme.MissingKeys("Name") lists what it lacks (self-check "theme"). size.corner 0 (or no
 -- slot.frame.panel) = the flat panel + hairline instead of the rounded frame; art = our own media slots or the
@@ -137,7 +137,7 @@ ns.Theme.Register("Dark", {
     ["color.modelBg"] = { "#08090B", 0.95 },
     ["color.modelEdge"] = { "#2A2A2E", 1 },
     ["color.modelText"] = "=text.dim",
-    -- the one window (4f, plans\guide-window-look\): black / red, rounded
+    -- the one window (4f): black / red, rounded
     ["color.accentText"] = { "#FF7A8A", 1 },  -- red for text (crimson is too dark to read)
     ["color.shadow"] = { "#000000", 0.6 },    -- soft shadow round the window
     ["color.titleBg"] = { "#151011", 1 },     -- the rounded header (flat)
@@ -172,7 +172,7 @@ ns.Theme.Register("Dark", {
     ["color.verb.fly"] = { "#9FD8FF", 1 },
     ["color.verb.hearth"] = { "#B59A72", 1 },   -- ui look check (2026-11-28): stone tan, apart from loot orange
     ["color.verb.note"] = { "#A8A2A2", 1 },
-    -- next lines only (beta.13, the user: "Lighter blue and red text"): the same hue mixed toward white, >= 4.5:1 on
+    -- next lines only (beta.13): the same hue mixed toward white, >= 4.5:1 on
     -- #0A0A0B at the faintest row fade (64 %): go to 4.61:1 (was 3.57), kill 4.51:1 (was 4.08)
     ["color.next.goto"] = { "#82BFF5", 1 },
     ["color.next.kill"] = { "#FF9D8E", 1 },
@@ -244,7 +244,7 @@ ns.Theme.Register("Dark", {
     ["size.spotDot"] = 8,         -- spawn spots: a spot on the world map (screen units)
     ["size.spotTargetDot"] = 12,  -- ... the spot the arrow points at
     ["size.spotMiniDot"] = 5,     -- ... a spot on the minimap
-    -- 3D view: one fixed 3:4 portrait (2026-11-28, the user's pick "B"); every model is fitted by its camera
+    -- 3D view: one fixed 3:4 portrait (2026-11-28); every model is fitted by its camera
     ["size.modelW"] = 132,        -- 3D viewer docked: width / height at size 100 %
     ["size.modelH"] = 176,
     ["size.modelGap"] = 6,        -- ... gap to the guide window (window units)

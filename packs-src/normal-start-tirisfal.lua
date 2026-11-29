@@ -3,8 +3,7 @@
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal start route, Horde, undead start (Deathknell > Tirisfal Glades > Undercity > Silverpine Forest >
 -- zeppelin to Orgrimmar > the Crossroads).
--- Our own route and words. Facts are single wiki look-ups (log: plans\v0.3\data\lookups-starts.md, Tirisfal,
--- Silverpine and run 3 sections), all confirmed = false until checked on Forever. Status: plans\v0.3\routes-starts-status.md.
+-- Our own route and words. Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 -- Silverpine's quests end at about 14-14.5 (route fix 2026-11-25: Classic XP values); Hillsbrad's start at 19-20, so
 -- the route takes the zeppelin to Orgrimmar and joins the Horde route (packs-src\normal-horde-1-20.lua) at the
 -- Crossroads, step bar-acc-844 (where Mulgore joins). The first Crossroads quests are level 12-15, so they still
@@ -121,7 +120,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Sample_for_Helbrim",
         "https://warcraft.wiki.gg/wiki/Apothecary_Helbrim",
         "https://warcraft.wiki.gg/wiki/Zeppelin",
-        -- class blocks (plans\v0.3\class-blocks\blocks-horde-undead.lua, blocks-trainer.lua)
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Shadow_Priest_Sarvis",
         "https://warcraft.wiki.gg/wiki/Simple_Scroll_(quest)",
         "https://warcraft.wiki.gg/wiki/Encrypted_Scroll_(quest)",
@@ -164,7 +163,7 @@ return {
     -- Undead classes: WARRIOR PALADIN ROGUE PRIEST MAGE WARLOCK (paladin new in Forever). The level 10 class
     -- quests start on the fourth Brill visit (about 10.5 there) and end in the Undercity, next on the route.
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faTirisfal = {
             { id = "learn", type = "train", npc = 5759, map = 1420, x = 62.0, y = 53.0,
               text = "Learn First Aid from the trainer in the Brill inn",
@@ -656,7 +655,7 @@ return {
               src = "own" },
         },
 
-        -- ================= shared city trainer blocks (plans\v0.3\class-blocks\blocks-trainer.lua) =================
+        -- ================= shared city trainer blocks =================
         city12 = {
             { id = "war", type = "train", cond = "class=WARRIOR",
               text = "Train Overpower and Shield Bash at your warrior trainer",

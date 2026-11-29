@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Credit check for the build (the user's rule, 2026-11-27: "if we use a site credit them ONE time"):
+-- Credit check for the build:
 -- CREDITS.txt holds ONE entry per source site (name, licence, link), never a line per page. A pack passes when
 -- every site it uses has its entry: the sites of its `credits` URLs (the per-page list stays in the readable pack
 -- source as our notes) and the sites behind its steps' `src` tags.

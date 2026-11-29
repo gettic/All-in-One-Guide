@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Builds plans\tools\data\npc-spawns.lua (LOCAL ONLY, gitignored: not published while the QuestieDB licence ruling is open; for packcheck's NPC distance check) from a LOCAL QuestieDB copy (GPL-3.0,
+-- Builds a local npc-spawns.lua (LOCAL ONLY, gitignored, never published; for packcheck's NPC distance check) from a LOCAL QuestieDB copy (GPL-3.0,
 -- see its LICENSE.md). Reads only the NPCs that our packs' talk steps use (packcheck PC.TALK: accept, turn-in,
 -- train, learn, set hearth, get flight path), and keeps only numbers: NPC id, uiMapID, x, y. Names, texts and
 -- every other field are never read. Nothing is downloaded: point it at a QuestieDB folder that is already there.
@@ -11,7 +11,7 @@
 --
 -- Run (from the repository folder):
 --   luajit tools/import/questie-spawns.lua [--questiedb ../.addons/QuestieDB] [--flavor Forever]
---                                          [--out plans/tools/data/npc-spawns.lua] [packs-src/x.lua ...]
+--                                          [--out <file>] [packs-src/x.lua ...]
 --   no pack files given: every pack in packs-src\.
 -- As a library (tests): local QS = assert(loadfile("tools/import/questie-spawns.lua"))("--lib", "<tools folder>")
 local args = { ... }

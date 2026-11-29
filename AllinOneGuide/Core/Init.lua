@@ -5,7 +5,7 @@ local ADDON, ns = ...
 
 ns.ADDON = ADDON
 ns.TITLE = "All-in-One Guide"
-ns.COLOR = "2fc4a8"          -- the Dark theme's accent (plans\default-theme\theme-notes.md)
+ns.COLOR = "2fc4a8"          -- the Dark theme's accent
 ns.version = "?"             -- read from the .toc at ADDON_LOADED (Core\Boot.lua)
 ns.Perf = { loadStart = debugprofilestop() }
 ns.Test = {}                 -- private test hooks for the offline tests; never on the public global

@@ -96,7 +96,7 @@ ns.Locale.Add("daDK", {
     STEP_GOTO = "Gå til det markerede sted",
     STEP_LEVEL = "Nå level {level}",
     STEP_MANUAL = "Gør dette, og tryk så Næste",
-    -- v0.2 (udkast fra addon-dev; translator gennemgår, se plans\v0.2\da-review.md)
+    -- v0.2 (udkast; gennemgås af translator)
     STEP_LEARN = "Lær den nye færdighed",
     STEP_TRAIN = "Træn dine nye besværgelser",
     STEP_NOTE = "Læs dette, og gå så videre",
@@ -149,7 +149,7 @@ ns.Locale.Add("daDK", {
     LOGFULL = "Questloggen er fuld: gør plads først",
     LOGFULL_LIST = "Questloggen er fuld. Ikke på ruten: {list}",
     SLASH_UNKNOWN = "ukendt kommando \"{word}\". Skriv /aog help.",
-    -- v0.2 M3 del 2 (udkast fra addon-dev; se plans\v0.2\da-review-m3.md)
+    -- v0.2 M3 del 2 (udkast)
     FEAT_MAP = "kortmarkører",
     PIN_CLICK = "Klik: peg pilen hertil",
     TIP_STEP_SHIFT = "Shift-klik: questlink i chatten",
@@ -258,7 +258,7 @@ ns.Locale.Add("daDK", {
     RESTORE_RELOAD = "dine gemte data er lagt tilbage. Skriv /reload nu for at afslutte.",
     CONFLICT_FOUND = "Kører også: {names}",
     CONFLICT_PINS_OFF = "Skjul vores markører",
-    -- v0.2 M4 part 2: settings panel (drafts, plans\v0.2\da-review-m4.md)
+    -- v0.2 M4 part 2: settings panel
     PAGE_GENERAL = "Generelt",
     PAGE_WINDOW = "Guidevindue",
     PAGE_ARROW = "Pil",
@@ -341,7 +341,7 @@ ns.Locale.Add("daDK", {
     SETTIP_GEARSETLINK = "Kun når addon'en Gear Set er installeret",
     SET_DEBUG = "Debuglog",
     SETTIP_DEBUG = "Gemmer en log til fejlrapporter (/aog debug viser den)",
-    -- v0.2 M5: Hub (drafts, plans\v0.2\da-review-m4.md)
+    -- v0.2 M5: Hub
     HUB_REPORT = "Rapportér en fejl",
     HUB_ABOUT = "Om",
     HUB_MORE = "Mere",
@@ -380,7 +380,7 @@ ns.Locale.Add("daDK", {
     ABOUT_CREDITS = "Tak til bidragyderne på Warcraft Wiki (fakta brugt i ruterne, CC BY-SA 4.0). Hele listen står i CREDITS.txt.",
     ABOUT_BLIZZARD = "World of Warcraft er et varemærke tilhørende Blizzard Entertainment. Denne addon er lavet af spillere, ikke af Blizzard.",
 
-    -- v0.2 M6 (udkast fra addon-dev; se plans\v0.2\da-review-m4.md "M6")
+    -- v0.2 M6 (udkast)
     HELP_WHERE = "vis dit kort-id og din placering, den valgte quests id og dit måls NPC-id",
     WHERE_POS = "kort {map} ({zone}): {x}; {y}",
     WHERE_NOPOS = "ingen kortplacering her (for eksempel inde i en instans).",

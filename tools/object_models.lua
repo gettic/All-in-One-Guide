@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Writes AllinOneGuide\Data\ObjectModels.lua for the 3D view (plans\3d-models\plan.md part F): game object entry ->
+-- Writes AllinOneGuide\Data\ObjectModels.lua for the 3D view (part F): game object entry ->
 -- the model file id the client shows it with, only for the game objects Data\QuestGivers.lua names (quest givers /
 -- enders given as negative entries, QuestObjects). The 3D view loads it with SetModel(fileID) in its one model
 -- frame and keeps it only when GetModelFileID answers (else the quest marker / item icon / glyph).
@@ -9,8 +9,7 @@
 --   * a LOCAL CMaNGOS classic-db SQL dump (https://github.com/cmangos/classic-db, GPL-3.0): gameobject_template
 --     entry -> displayId
 --   * a LOCAL CSV export of the client table GameObjectDisplayInfo for WoW Forever build 1.60.1 from wago.tools
---     (https://wago.tools/db2/GameObjectDisplayInfo, downloaded with the user's yes 2026-11-28 into
---     plans\3d-models\download\, never shipped): ID -> FileDataID, GeoBox (the object's box)
+--     (https://wago.tools/db2/GameObjectDisplayInfo, downloaded locally, never shipped): ID -> FileDataID, GeoBox (the object's box)
 -- Run from the repository folder:
 --   luajit tools/object_models.lua <ClassicDB.sql> <GameObjectDisplayInfo.csv> [--givers file] [--out file] [--check]
 -- Library mode: local OM = loadfile("tools/object_models.lua")("--lib")

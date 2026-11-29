@@ -7,7 +7,7 @@
 -- Stretch 1 Wetlands (wet2-*), stretch 2 the Darkshore leftovers (dks2-*) and Ashenvale (ash2-*), stretch 3 Stonetalon
 -- (stn-*), the night elves' second Ashenvale pass (ash3-ne.*), their level 20 trainer trip (dar2-*) and the way out
 -- through Auberdine (aub3-*).
--- Plan: plans\roadmap-1-60\step3-alliance-plan.md (stretch order and the handover between stretches).
+-- Stretch order and the handover between stretches.
 -- Facts: givers, enders, levels, prerequisites and spots from the local QuestieDB Forever copy, objective counts from
 -- CMaNGOS classic-db; all confirmed = false until the recorder backs them. xp on turn-ins: QuestieDB's Classic XP
 -- table where it has the quest, else our own low estimate (Forever-only quests, noted on the step).

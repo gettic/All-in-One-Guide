@@ -685,7 +685,7 @@ return {
                   qname = "Where's the Key?",
                   text = "Turn in {quest} to Zimmix",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "st3-acc-97331", type = "accept", quest = 97331, pre = { 97329 }, waits = "escort", waitMin = 10, npc = 268992, map = 1434, x = 23.5, y = 12.8, qname = "Zimmix's Great Escape", text = "Accept {quest} from Zimmix (it ends in Booty Bay)", src = "questie", seen = "2026-11", confirmed = false },
+                { id = "st3-acc-97331", type = "accept", quest = 97331, pre = { 97329 }, waits = "escort", waitMin = 24, why = "Escort with no waypoint data (Forever-only quest): about 2600 yd straight from the camp to Booty Bay, roughly 3250 yd on the road, at the usual escort walk speed of 2.5 yd/s is 22 min, plus about 2 min of stops and fights. Not checked in game.", npc = 268992, map = 1434, x = 23.5, y = 12.8, qname = "Zimmix's Great Escape", text = "Accept {quest} from Zimmix (it ends in Booty Bay)", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "st3-obj-97328", type = "objective", quest = 97328, map = 1434, x = 23.5, y = 12.8, r = 50, override = "not inlog=97328", qname = "Anything of Value", text = "Pick up 8 stolen shipments around the Ruins of Zul'Kunda for {quest}", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "st3-obj-207c", type = "objective", quest = 207, map = 1434, x = 23.0, y = 12.0, r = 15, obj = { 3 },
                   qname = "Kurzen's Mystery",

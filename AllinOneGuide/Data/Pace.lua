@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Time left on the route (the window's "~ 38 min left" chip; the user's answer: "Estimate, then your pace").
+-- Time left on the route (the window's "~ 38 min left" chip;).
 --   * estimate per step still to do: the pack's `estMin`, else a default for its type, plus the walk from the step
 --     before it (straight line at P.RUN yards a second; not for fly / hearth steps)
 --   * your pace: each finished step's real time against its estimate (char module `pace`, last P.KEEP; a step that
@@ -34,28 +34,38 @@ end
 -- changes: what applies depends on it), so a step change costs nothing (a 5,000-step pack stays under its budget).
 -- Counted: the steps that apply and aren't background (whileUntil) or optional. Skips and steps already done
 -- further on are left in (a small overestimate, the pace corrects it).
+-- beta.5 (perf): the walk reads the guide's shared scan (Guide:Scan: only the fields Applicable / StepMinutes read,
+-- one decode pass per step count), so a level change re-sums without decoding any row again. Same sums as
+-- P.StepMinutes(step, previous counted step).
+local probe = {}
 local function Suffix(top)
     local count = top:Count()
     local lv = ns.Engine.ctx and ns.Engine.ctx.level or 0
     local key = count .. ":" .. tostring(lv)
     local c = P.cache[top]
     if c and c.key == key then return c end
+    local a = top:Scan()
     local mins, steps = {}, {}
-    local list, prevOf = {}, {}
-    local prev
+    local list, each = {}, {}
+    local pm, px, py
     for j = 1, count do
-        local s = top:Step(j)
-        if s and top:Applicable(s) and not s.whileUntil and not (s.flags and s.flags.optional) then
+        if a.has[j] and not a.bg[j] and top:Applicable(top:Probe(a, j, probe)) then
             list[#list + 1] = j
-            prevOf[j] = prev
-            prev = s
+            local typ, map, x, y = a.type[j], a.map[j], a.x[j], a.y[j]
+            local m = tonumber(a.estMin[j]) or P.DEFAULT[typ] or 1
+            if pm and px and py and not P.NO_WALK[typ] and map and x and y then
+                local yards = ns.Geo.Distance(pm, px, py, map, x, y)
+                if yards then m = m + yards / P.RUN / 60 end
+            end
+            each[#each + 1] = m
+            pm, px, py = map, x, y
         end
     end
     local est, n = 0, 0
     local k = #list
     for j = count, 1, -1 do
         if k > 0 and list[k] == j then
-            est = est + P.StepMinutes(top:Step(j), prevOf[j])
+            est = est + each[k]
             n = n + 1
             k = k - 1
         end

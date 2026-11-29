@@ -2,8 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
 -- v0.3 Normal route, Horde, orc and troll start (Valley of Trials > Durotar > the Barrens). Our own route and words.
--- Facts are single wiki look-ups (logs: plans\v0.1\data\lookups.md for the valley, plans\v0.3\data\lookups.md
--- for the rest), all confirmed = false until checked on Forever. Status: plans\v0.3\routes-status.md.
+-- Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 -- xp on turn-ins: our own model values (confirmed = false until the recorder backs them); levels, prerequisites and
 -- objective counts are backed by the wiki or cmangos classic-db.
 return {
@@ -197,7 +196,7 @@ return {
         "https://warcraft.wiki.gg/wiki/Deviate_Eradication",
         "https://warcraft.wiki.gg/wiki/Nalpak",
         "https://warcraft.wiki.gg/wiki/Ebru",
-        -- class blocks (plans\v0.3\class-blocks\lookups.md)
+        -- class blocks
         "https://warcraft.wiki.gg/wiki/Warrior_abilities_(Forever)",
         "https://warcraft.wiki.gg/wiki/Hunter_abilities_(Forever)",
         "https://warcraft.wiki.gg/wiki/Rogue_abilities_(Forever)",
@@ -271,7 +270,7 @@ return {
     -- Razor Hill stay; the level step only waited for it
     retiredSteps = { "dur-lvl-6", "dur-acc-815", "dur-obj-815", "dur-ti-815", "bar-end" },
     blocks = {
-        -- weapon masters and First Aid (v0.3, from plans\v0.3\class-blocks\blocks-weapons.lua; Forever weapon rows unconfirmed)
+        -- weapon masters and First Aid (v0.3; Forever weapon rows unconfirmed)
         faDurotar = {
             { id = "learn", type = "train", npc = 5943, map = 1411, x = 54.0, y = 42.0,
               text = "Learn First Aid from the trainer in the Razor Hill barracks",
@@ -384,7 +383,7 @@ return {
               src = "wiki", seen = "2026-11", confirmed = false },
         },
 
-        -- ===== v0.3 class blocks (class-expert drafts in plans\v0.3\class-blocks\, placed by the route-writer) =====
+        -- ===== v0.3 class blocks (class-expert drafts, placed by the route-writer) =====
         -- Trainer visits are `train` steps included with cond "level>=N": under that level the step is skipped and
         -- the next visit picks the spells up. Orgrimmar / Barrens class steps carry no coordinates (modern maps).
         votTrain4 = {
@@ -881,7 +880,7 @@ return {
               src = "wiki", seen = "2026-11", confirmed = false },
         },
 
-        -- shared city trainer blocks (Orgrimmar), no spot
+        -- shared city trainer blocks, no spot
         city12 = {
             { id = "war", type = "train", cond = "class=WARRIOR",
               text = "Train Overpower and Shield Bash at your warrior trainer",
@@ -1333,7 +1332,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== Durotar after Razor Hill (plans\v0.3\data\lookups.md) =====
+            -- ===== Durotar after Razor Hill =====
             { title = "Razor Hill", da = "Razor Hill", steps = {
                 { id = "dur-bind-razorhill", type = "sethearth", inn = "Razor Hill", npc = 6928, map = 1411, x = 51.5, y = 41.6,
                   text = "Talk to the innkeeper and make Razor Hill your home", da = "Tal med kroværten og gør Razor Hill til dit hjem",
@@ -1582,7 +1581,7 @@ return {
                   why = "A Dull Storm Orb may drop here: it starts an 875 XP quest, so right-click it if it does.",
                   text = "Kill 12 savages and 8 storm witches in the east canyon for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                -- capped item farm (the user's exception to the grind rule, OK 2026-11-26): the harpies are on the route,
+                -- capped item farm: the harpies are on the route,
                 -- the orb's quest is handed in to Rezlak with Securing the Lines (no extra travel); drop rate not known,
                 -- so the cap is time, not kills, and the kills give XP anyway
                 { id = "dur-farm-277661", type = "objective", item = 277661, count = 1, map = 1411, x = 52.3, y = 27.3, r = 30,
@@ -1685,7 +1684,7 @@ return {
                   src = "own" },
             } },
 
-            -- ===== The Barrens (plans\v0.3\data\lookups.md; coordinates from the Classic quest pages) =====
+            -- ===== The Barrens (coordinates from the Classic quest pages) =====
             { title = "Far Watch and the Crossroads", da = "Far Watch og Crossroads", steps = {
                 { id = "bar-ti-840", type = "turnin", quest = 840, xp = 460, npc = 3337,
                   qname = "Conscript of the Horde",
@@ -2229,7 +2228,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== run 3: Serena, then Stonetalon (map 1442) from the Barrens border (plans\v0.3\data\lookups.md) =====
+            -- ===== run 3: Serena, then Stonetalon (map 1442) from the Barrens border =====
             -- Stonetalon spots only from Classic quest / NPC pages (the zone was remade in Cataclysm).
             -- class trip (about level 18): Camp Taurajo flies straight to Orgrimmar, and the hearthstone (Crossroads)
             -- brings the player back for Serena, so the trip costs one flight
@@ -2460,7 +2459,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
-            -- ===== routes-20: Ratchet and Northwatch, then north to Splintertree Post (plans\v0.3\routes-20\plan.md) =====
+            -- ===== routes-20: Ratchet and Northwatch, then north to Splintertree Post =====
             { title = "Ratchet and Northwatch Hold", da = "Ratchet og Northwatch Hold", steps = {
                 { id = "bar2-hearth", type = "hearth", map = 1413, x = 52.0, y = 30.0,
                   text = "Use your hearthstone to go to the Crossroads (or walk east on the road)", da = "Brug din hearthstone til Crossroads (eller gå østpå ad vejen)",
@@ -2535,7 +2534,7 @@ return {
                   qname = "Ashenvale Outrunners",
                   text = "Turn in {quest} to Kuray'bin", da = "Aflever {quest} til Kuray'bin",
                   src = "cmangos", seen = "2026-11", confirmed = false },
-                -- End of the 1-20 route: about level 19.5-20 solo by the routes-20 estimate (plans\v0.3\routes-20\plan.md).
+                -- End of the 1-20 route: about level 19.5-20 solo by the routes-20 estimate.
                 -- The Warsong Reports (all over Ashenvale) and Splintertree's level 20+ quests belong to the 20-30 route.
                 { id = "ash-end", type = "note",
                   text = "Go on to the 20-30 route at Splintertree (this one ends at about 20; it trains you first)",

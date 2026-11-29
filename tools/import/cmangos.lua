@@ -4,7 +4,7 @@
 -- COPYRIGHT.md: Blizzard material is not theirs to license). The dump is parsed as TEXT only (never loaded into a
 -- database, never run). Only numbers are kept: creature spawns (entry, map, world x, y) and the quest relations
 -- (which creature / game object starts or ends which quest). Used by tools\import\questie-audit.lua as the
--- second source; its output stays local (plans\).
+-- second source; its output stays local.
 --
 -- Also the creature rows' respawn time (spawntimesecsmin), for the spawn spot arrow (tools\import\spots.lua).
 -- World coordinates are turned into zone map percent with a per-map linear fit (x% = a + b * worldY,

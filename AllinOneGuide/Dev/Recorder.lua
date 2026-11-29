@@ -17,7 +17,7 @@ local Co, U, L = ns.Compat, ns.U, ns.L
 local Rec = { on = false, CAP = 2000, POS = 5, ITEMS = 8, NPC_AGE = 30, PAGE = 3000, GRID = 2, CLEAR_WAIT = 10 }
 ns.Recorder = Rec
 
--- events the recorder listens to (all checked in the 1.60.1 UI source, plans\v0.2\api-16001-v0.2.md)
+-- events the recorder listens to (all checked in the 1.60.1 UI source)
 Rec.EVENTS = { "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GOSSIP_SHOW", "QUEST_ACCEPTED",
     "QUEST_TURNED_IN", "LOOT_OPENED", "MERCHANT_SHOW", "TRAINER_SHOW", "LOADING_SCREEN_ENABLED",
     "PLAYER_ENTERING_WORLD" }

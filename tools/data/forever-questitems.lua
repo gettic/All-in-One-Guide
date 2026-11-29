@@ -7,7 +7,7 @@
 -- again: false when one named mob drops it (a single unique source) or the quest hands it out.
 -- Left out (unclear): 247857 (second Nibbled-On Book; foreverdb: source unknown, no quest named),
 -- 279935 (91775 hand-out item: not on foreverdb), and the item ids of the other Forever quests in
--- plans\forever-new-quests\report.md section C (not looked up yet).
+-- the new-quests report, section C (not looked up yet).
 return {
     -- Elwynn, the Paxton book chain
     { item = 247834, q = 91741, r = "start", kind = "drop", again = true, from = "https://foreverdb.net/item/247834" },

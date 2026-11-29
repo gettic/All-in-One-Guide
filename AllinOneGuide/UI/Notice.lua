@@ -8,7 +8,8 @@
 --   ns.Notice.Remove(id), .Top(), .Later(id), .HideChar(id), .HideKind(kind), .Cut(text)
 --   bus: NoticeChanged
 local _, ns = ...
-local N = { list = {}, later = {}, MAX_EN = 30, MAX_DA = 42 }
+-- MAX_EN / MAX_DA: the one-line cut (small mode, `oneLine` notices); WRAP_MAX: lines a notice may wrap to otherwise (2 for most; 3 only for a long quest name in a narrow window)
+local N = { list = {}, later = {}, MAX_EN = 30, MAX_DA = 42, WRAP_MAX = 3 }
 ns.Notice = N
 
 local DANGER = "danger"
@@ -107,11 +108,13 @@ end
 
 -- "Why am I seeing this?": which part sent it and its off switch (lines for the hover tooltip).
 local SOURCE = { reminders = "STEPS", logfull = "QUESTS", undo = "STEPS", lang = "OTHER", selftest = "SELFTEST", conflicts = "LINK",
-    questitems = "QUESTS", questgiver = "NPC" }
+    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS" }
 function N.Why(n)
     local L = ns.L
     local part = SOURCE[n.source or ""] or SOURCE[n.id] or SOURCE[n.kind] or "OTHER"
     local lines = { L.NOTICE_WHY, ns.U.Fill(L.NOTICE_FROM, { part = L["FEAT_" .. part] or L.FEAT_OTHER }) }
+    -- v0.3: a notice's own reason line (quest giver check / lost quest: what the guide worked out)
+    if type(n.why) == "string" and n.why ~= "" then table.insert(lines, 2, n.why) end
     if n.kind ~= DANGER then
         local how = n.source == "reminders" and n.id == "useitem"
             and ns.U.Fill(L.MENU_REMINDER, { level = L.REMINDER_OFF }) or L.NOTICE_HIDE_KIND

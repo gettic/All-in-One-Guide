@@ -125,7 +125,18 @@ function Lo.Number(n, decimals)
     return out
 end
 
--- v0.2.9 (the user: "change yards to meters, im in the eu"): a distance (the game's yards; all maths stays in
+-- A whole number in the game's own format (BreakUpLargeNumbers, 16001: LocalizationDocumentation.lua:42: "1,250");
+-- Lo.Number when it's missing or fails.
+function Lo.BigNumber(n)
+    n = math.floor((tonumber(n) or 0) + 0.5)
+    local f = rawget(_G, "BreakUpLargeNumbers")
+    if type(f) == "function" then
+        local ok, s = pcall(f, n)
+        if ok and type(s) == "string" and s ~= "" then return s end
+    end
+    return Lo.Number(n)
+end
+-- v0.2.9: a distance (the game's yards; all maths stays in
 -- yards) as the player reads it. Setting distUnit "meters" (default): "35 m", from 1000 m "1.2 km"; "yards": "35 yd".
 Lo.METERS_PER_YARD = 0.9144
 function Lo.Distance(yards)

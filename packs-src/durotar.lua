@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0) and CMaNGOS classic-db (GPL-3.0), see CREDITS.txt
 -- v0.1 demo route: Valley of Trials to Razor Hill (Horde, orc and troll start). Our own route and words.
--- Facts are single wiki look-ups (log: plans\v0.1\data\lookups.md), all confirmed = false until checked on Forever.
+-- Facts are single wiki look-ups, all confirmed = false until checked on Forever.
 return {
     id = "demo-durotar",
     file = "Durotar",

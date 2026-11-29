@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.2.10-beta.4.
+Made for WoW Forever (interface 16001). Version: 0.2.10-beta.5.
 
 ## What you get
 
@@ -44,7 +44,8 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Map pins | Pins for the current step only (an any-order group's other open stops too, at most 12) on the world map and the minimap, in the same colours as the step icons. Minimap pins follow you smoothly as you move. Click one to point the arrow there. Each kind can be turned off in the menu. |
 | Guide window | One window with the zone, the current step, the next steps, info chips and a progress bar, in a black and red look with rounded corners. See [The guide window](#the-guide-window). |
 | Target button | An extra button that targets the mob your step names (English game only). See [Target button](#target-button). |
-| Quest giver check | If a quest NPC doesn't offer a quest the guide wants, the guide skips it for now. See [Quest giver check](#quest-giver-check). |
+| Quest giver check | Quests your race or class can't take are left out of the route up front. If a quest NPC doesn't offer a quest the guide wants, the guide skips it for now. See [Quest giver check](#quest-giver-check). |
+| Lost quests | When a route quest leaves your quest log, the guide goes back for it or skips it by itself. See [Lost quests](#lost-quests). |
 | Time left | A chip shows how long the rest of the guide should take. It learns your own pace. |
 | "On the way" goals | Kill and loot goals you can do while walking show under the current step. See [On the way goals](#on-the-way-goals). |
 | NPC talk helper | In an NPC's quest list, quests your route takes get a small tag and the rest can be faded. See [NPC talk helper](#npc-talk-helper). |
@@ -91,10 +92,22 @@ How it behaves:
 ### Quest giver check
 
 - Setting: Settings > Steps > "Skip quests not offered yet" (on by default).
-- When you talk to a quest NPC and a quest the guide wants isn't in their list, the guide skips that quest and its follow-ups for now and shows a short notice. It brings the quest back when it may be ready.
+- Quests your race or class can't take, or that another quest you did closed, are left out of the route up front.
+- When you talk to a quest NPC and a quest the guide wants isn't in their list, the guide skips that quest and its follow-ups for now. A short "Undo" line shows for 10 seconds (right-click it: Report this). Hover it to see why (level, a quest first, or the data). A one-quest window that opens straight away is checked too. It brings the quest back when it may be ready.
+- Notice lines in the guide window wrap onto a second or third line, so the whole quest name and reason show. The key fact comes first, for example "Quest not available yet: <quest>".
 - The guide knows the levels of most route quests (CMaNGOS data), so grey quests of an overlevelled character are never marked "not offered yet".
 - The notice's menu has "Show it again", and "Report" fills in a report draft that you send yourself.
 - The quest comes back by itself when the NPC offers it later, after a level up (only if you are near), or after a hand-in that may unlock it.
+
+### Lost quests
+
+- Setting: Settings > Steps > "Handle lost quests" (on by default).
+- When a route quest leaves your quest log (it vanished, failed, or you abandoned it), the guide decides by itself:
+  - near its quest giver, it goes back for it;
+  - far away and little XP, it skips it;
+  - far away and a lot of XP, it asks once ("Lost quest, 1,250 XP: <quest>" with **Go back** and **Skip it**), and skips by itself after 15 more steps or in another zone.
+- A quest you abandon yourself is left out. Take it again and it is back.
+- Every choice has a 10-second Undo.
 
 ### On the way goals
 

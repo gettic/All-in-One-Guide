@@ -8,7 +8,7 @@
 --                              [--previous <folder with the last release's compiled Routes\*.lua>]
 --   WARN lines are route lint (v0.2): they never fail the run.
 --   NPC check (PC.NpcCheck): talk steps (PC.TALK) more than 50 yd from the NPC's nearest spawn on that map are
---   errors, more than 15 yd or no spawn data are warnings. Spawns: plans\tools\data\npc-spawns.lua (local only; rerun
+-- errors, more than 15 yd or no spawn data are warnings. Spawns: the local spawn data (local only; rerun
 --   tools\import\questie-spawns.lua after the packs change); map sizes: tools\data\mapsizes.lua (estimates).
 --   Smart arrow step rules (tools\connectors.lua CC.StepCheck, with packs-src\connectors\): a `via` names real
 --   connectors; a spot inside a connector room needs a room with an exit; a via detour > 1.5 x without why warns.
@@ -365,7 +365,7 @@ function PC.Check(pack, opts)
             if not Fm.TYPES[s.type] then Err(where, "unknown type '" .. tostring(s.type) .. "'") end
             if (s.type == "accept" or s.type == "turnin") and not s.quest then Err(where, "needs quest") end
             if s.type == "objective" and not s.quest and not s.item then Err(where, "needs quest or item") end
-            -- capped item farm (the user's grind exception, 2026-11-25): an optional item objective without a
+            -- capped item farm: an optional item objective without a
             -- quest keeps you killing on the route until a quest-starting drop is in your bags. It ends on loot,
             -- needs a why (what the item starts and its XP) and a cap of a few minutes (estMin, which marks the step as a farm), never a grind gap.
             if s.type == "objective" and not s.quest and s.item and s.estMin ~= nil then
@@ -585,8 +585,7 @@ PC.TALK = { accept = true, turnin = true, train = true, learn = true, sethearth 
 PC.NPC_WARN, PC.NPC_FAIL = 15, 50   -- yards
 
 local Spawns, MapSizes
--- The spawn data made by tools\import\questie-spawns.lua: a local copy only (plans\tools\data\npc-spawns.lua,
--- never published while the QuestieDB licence ruling is open), else tools\data\npc-spawns.lua; false when
+-- The spawn data made by tools\import\questie-spawns.lua: a local copy only (never published), else tools\data\npc-spawns.lua; false when
 -- neither is there (then the check is skipped quietly).
 PC.SPAWN_FILES = { "../plans/tools/data/npc-spawns.lua", "data/npc-spawns.lua" }
 function PC.Spawns()

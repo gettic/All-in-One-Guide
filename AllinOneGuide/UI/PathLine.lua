@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Path line (2026-11-25, plans\path-line\plan.md): the arrow's way as a dotted trail on the world map and the
+-- Path line (2026-11-25): the arrow's way as a dotted trail on the world map and the
 -- minimap: player -> the smart arrow's door / cave / gate points still ahead -> the goal (the whole route; a
 -- straight line when there is no route; while Engine\HuntPath.lua leads round a step's loop, the loop from its
 -- current point round to it again). Display only: no mouse on any dot, nothing clicks or moves for you.
@@ -13,7 +13,7 @@
 -- MINI_MAX dots, pooled (no new textures after the first draw). Updates: like the minimap pins, every frame
 -- only while moving / zooming / a rotating minimap ("follow"), a 0.25 s check when still ("watch"), nothing at
 -- all when there is nothing to show. Secret or missing position / facing = no trail (never a guessed one).
--- Minimap (v0.3, the user's wish): the way to a goal is a solid line (pooled Line regions, MINI_LINES, cut at the
+-- Minimap (v0.3): the way to a goal is a solid line (pooled Line regions, MINI_LINES, cut at the
 -- shape's rim per quarter), the hunt loop stays dotted, so the two are easy to tell apart. Dots and lines are
 -- updated in place (never hidden and shown again while the trail stays the same); dots have a fixed draw order
 -- per leg (sublevel) and exact duplicates (a closed loop's last dot on its first) are drawn once: two dots on one

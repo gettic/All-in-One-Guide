@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Pack-addon loader (v0.2.5 C3, plans\v0.2.5-code\plan.md; tos T27 / T28 in plans\roadmap-1-60\tos.md).
+-- Pack-addon loader (v0.2.5 C3).
 -- The routes live in LoadOnDemand guide pack addons (AllinOneGuide_Alliance, AllinOneGuide_Horde). Data\KnownPacks.lua
 -- (written by tools\build.lua) says which pack is in which folder, so nothing has to load to know that.
 -- Rules: only the folders this character needs load (the ones holding its open guides, else its faction's one for

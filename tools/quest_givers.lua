@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Writes AllinOneGuide\Data\QuestGivers.lua for the 3D view (plans\3d-models\plan.md part A): for the shipped
+-- Writes AllinOneGuide\Data\QuestGivers.lua for the 3D view (part A): for the shipped
 -- packs' steps that name no NPC of their own,
 --   QuestGivers[quest] = { starter, ender }: an accept step without an NPC shows the quest's starter, a turn-in
 --     step its ender. A creature id (> 0), a game object entry as a NEGATIVE number (a poster, a chest: shown by

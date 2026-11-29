@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- The target button (the one window, Part B): one secure button above the window that targets the mob the current
--- step names, when the player presses it. The tos check (plans\guide-window-look\tos-target.md) allows it with
+-- step names, when the player presses it. The tos check allows it with
 -- these conditions, all kept here and checked by the self-test:
 --   1. the macro is exactly one line "/targetexact <name>" (no other command, no cycling, one name)
 --   2. the name is cleaned (no ; [ ] or line breaks, at most TB.MAX characters)
@@ -16,8 +16,7 @@
 -- /targetexact: Forever's UI source (1.60.1) Blizzard_ChatFrameBase\Shared\SlashCommands.lua; type "macro" +
 -- "macrotext": Blizzard_FrameXML\SecureTemplates.lua SECURE_ACTIONS.macro.
 -- Named AllinOneGuideTargetButton so a key binding can click it (Bindings.xml).
--- Moon marker (plans\target-moon\plan.md, tos plans\target-moon\tos.md; the user: "bouth solo and grupe on by
--- default"): an optional fixed second line "/tm [exists,harm,nodead] ~N" (",nogroup" when "mark in groups" is
+-- Moon marker (on by default solo and in groups): an optional fixed second line "/tm [exists,harm,nodead] ~N" (",nogroup" when "mark in groups" is
 -- off). Blizzard's /tm "~N" never puts N on a unit that has any marker; N on a new unit takes it off the old one.
 -- The addon never calls SetRaidTarget / GetRaidTargetIndex itself. "Tagged by someone else": read only, the
 -- player's own target, UnitIsTapDenied through Co.IsTrue; never picks another mob by itself.
@@ -78,7 +77,7 @@ function TB.NameFor(step)
     local id = tonumber(step.targetNpc)
     if not id and step.type == "objective" then id = tonumber(step.npc) end
     if id then return TB.Clean(names[id] or TB.QuestMobName(id)) end
-    -- v0.2.8 (the user: "for step 4 ... there is no marking button!"): an objective step that names no mob gets the
+    -- v0.2.8: an objective step that names no mob gets the
     -- quest's own mob from static data (Data\QuestMobs.lua, generated from cmangos): one name, the first kill
     -- objective not done yet, else the first mob. Still one "/targetexact" line (condition 1), no cycling.
     local mobs = ns.ModelView and ns.ModelView.MobsFor and ns.ModelView.MobsFor(step)
@@ -197,8 +196,8 @@ function TB.Look()
     b.key:SetText(Co.BindingKey("CLICK " .. TB.NAME .. ":LeftButton") or "")
 end
 
--- Its spot in the row above the window: always the first (beta.8, the user: the item button goes "to the other side
--- of target"); the item button follows it (StepButton.SpotIndex / FollowTarget).
+-- Its spot in the row above the window: always the first (beta.8); the item button goes to the other side of the target,
+-- so it follows (StepButton.SpotIndex / FollowTarget).
 function TB.Spot() return 1 end
 
 -- Secure part: macro text, place, shown. Only ever called through the combat queue (condition 5).
@@ -254,7 +253,7 @@ function TB.Update(replace)
     TB.Look()
 end
 
--- The only allowed 2nd line (tos plans\target-moon\tos.md): "/tm [exists,harm,nodead] ~N" or with ",nogroup",
+-- The only allowed 2nd line: "/tm [exists,harm,nodead] ~N" or with ",nogroup",
 -- N 1-8, "~" required, nothing else (no 3rd line: a line break left in it fails).
 function TB.GoodMarkLine(s)
     if type(s) ~= "string" then return false end

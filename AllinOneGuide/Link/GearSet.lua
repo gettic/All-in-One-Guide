@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Link with Gear Set (the user's other addon, folder "GearSet"), base part (v0.1.1, T124 / T125):
+-- Link with Gear Set, base part (v0.1.1, T124 / T125):
 --   * checked at PLAYER_LOGIN only (Gear Set is in the .toc's OptionalDeps, so it has loaded by then)
 --   * the "Link with Gear Set" setting shows in the title menu only when Gear Set is loaded
 --   * missing Gear Set = nothing shows, nothing breaks; the state is in the self-test info

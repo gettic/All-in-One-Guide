@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Step line on tooltips (plans\tooltip-step\plan.md, tos plans\tooltip-step\tos.md). When the game tooltip shows
+-- Step line on tooltips. When the game tooltip shows
 -- a mob, NPC or world object that the guide wants right now, we add one line (at most two) at its bottom:
 -- "Step: Kobold Vermin slain 4/10", "On the way: ...", "Step: Accept <quest>".
 -- Display only (tos D): a hit is never used for anything else (no arrow, sound, marking or step change).
@@ -62,7 +62,7 @@ local function AddStep(idx, top, step, where)
     end
     for _, i in ipairs(list) do
         local text, kind = qs.text[i], qs.kind[i]
-        -- loot goals have no mob to match by name (the user's answer: left out for now)
+        -- loot goals have no mob to match by name
         if type(text) == "string" and #text >= TT.MIN_NAME and kind ~= "item" and (qs.need[i] or 0) > 0 then
             idx.names[#idx.names + 1] = { key = text:lower(), e = e, i = i, kind = kind }
         end
