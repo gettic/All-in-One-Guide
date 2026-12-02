@@ -572,5 +572,8 @@ ns.Bus.On("SettingsChanged", QG, function(_, key)
     if key == "questGiverCheck" then
         QG.ResetHidden()
         Changed()
+        -- steps ahead may apply again (or not) without the current step changing: the window redraws its next rows
+        local g = ns.Engine.Focused and ns.Engine.Focused()
+        if g then ns.Bus.Fire("StepChanged", g) end
     end
 end, FEATURE, 40)

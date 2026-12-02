@@ -143,11 +143,78 @@ function Guide:Skipped(step)
         if self:Held(q) then return true end
         -- v0.3 C8: a lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua)
         if ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return true end
+        -- v0.3 B1: a quest from before the "start at my level" spot that was never taken (and its follow-ups)
+        if self.save.startAt and self:BeforeStart(q) then return true end
     end
     return false
 end
 
--- Why a step is passed over: "skip", "notdoing", "na", "notoffered", "lost" or nil.
+-- v0.3 B1 "Start at my level" (Engine\StartAt.lua): save.startAt = { step = id, level = n }. The step's index
+-- (renames followed), cached per save entry and step count.
+function Guide:StartIndex()
+    local st = self.save.startAt
+    if type(st) ~= "table" or type(st.step) ~= "string" then return nil end
+    local n = self:Count()
+    if self.startFor ~= st or self.startCount ~= n then
+        self.startFor, self.startCount = st, n
+        self.startIdx = self:IndexOf(self:Resolve(st.step))
+    end
+    return self.startIdx
+end
+
+-- A quest the player skipped by starting at their level: every accept step of it lies before the start spot, and
+-- it isn't in the log or done; or it follows (through `pre`) such a quest. Its steps are passed over, so a hand-in
+-- ahead of the spot never sends the guide back to an accept far behind it (the CheckQuest walk back).
+function Guide:BeforeStart(q, depth)
+    local si = self:StartIndex()
+    if not si or type(q) ~= "number" then return false end
+    if GS.InLog(q) or GS.IsDone(q) then return false end
+    local list = self:AcceptsOf()[q]
+    if list and #list > 0 and list[#list] < si then return true end
+    depth = depth or 0
+    -- a quest this route never takes (taken in an earlier pack of the chain) that isn't in the log: its hand-in
+    -- can't be done (comes back once it is in the log)
+    if depth == 0 and not (list and #list > 0) then return true end
+    if depth > 10 then return false end
+    for _, p in ipairs(self:PreMap()[q] or {}) do
+        if self:BeforeStart(p, depth + 1) then return true end
+    end
+    -- the game's own pre-quests (Data\QuestReq.lua): one of `pre` passed over, or every one of `any`. A pre-quest
+    -- this route never takes counts as passed over when the game says it isn't done (Co.CanQuestFlagged).
+    local r = type(ns.QuestReq) == "table" and ns.QuestReq[q]
+    if type(r) == "table" then
+        local function Gone(p)
+            if self:BeforeStart(p, depth + 1) then return true end
+            local acc = self:AcceptsOf()[p]
+            return not (acc and #acc > 0) and ns.Compat.CanQuestFlagged() and not GS.InLog(p) and not GS.IsDone(p)
+        end
+        for _, p in ipairs(type(r.pre) == "table" and r.pre or {}) do
+            if Gone(p) then return true end
+        end
+        if type(r.any) == "table" and #r.any > 0 then
+            for _, p in ipairs(r.any) do
+                if not Gone(p) then return false end
+            end
+            return true
+        end
+    end
+    return false
+end
+
+-- Route quests in the log when the guide starts at the player's level: their steps behind the start spot ride
+-- along as background goals (backQuests; rebuilt on Load, since backQuests isn't saved).
+function Guide:StartBack()
+    if not self:StartIndex() then return end
+    local set = self:RouteQuests()
+    for q in pairs(GS.quests or {}) do
+        if set[q] then
+            self.backQuests = self.backQuests or {}
+            self.backQuests[q] = true
+        end
+    end
+end
+
+-- Why a step is passed over: "skip", "notdoing", "na", "notoffered", "lost", "start" or nil.
 function Guide:SkipReason(step)
     if self.save.skips[step.id] == true then return "skip" end
     local q = step.quest
@@ -155,6 +222,7 @@ function Guide:SkipReason(step)
     if q and ns.QuestData and ns.QuestData.NotAvailable(q) then return "na" end
     if q and self:Held(q) then return "notoffered" end
     if q and ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return "lost" end
+    if q and self.save.startAt and self:BeforeStart(q) then return "start" end
     return nil
 end
 
@@ -240,13 +308,15 @@ function Guide:Snapshot()
     local U = ns.U
     return { pos = self.pos, pinned = self.pinned, pinDone = self.pinDone, skips = U.Copy(self.save.skips),
         notDoing = self.save.notDoing and U.Copy(self.save.notDoing) or nil,
-        done = self.save.done and U.Copy(self.save.done) or nil }
+        done = self.save.done and U.Copy(self.save.done) or nil,
+        startAt = self.save.startAt and U.Copy(self.save.startAt) or nil }   -- v0.3 B1
 end
 
 function Guide:Restore(snap)
     local from = self.pos
     self.pos, self.pinned, self.pinDone = snap.pos, snap.pinned, snap.pinDone
     self.save.skips, self.save.notDoing, self.save.done = snap.skips, snap.notDoing, snap.done
+    self.save.startAt = snap.startAt
     self:Rewind(from)   -- an Undo back to an earlier step: the goals of that step (beta.11 fix)
     if type(from) == "number" and self.pos > from then self:ScanLevel(from, self.pos - 1) end   -- level fix
     self:Store()
@@ -747,6 +817,8 @@ function Guide:Load()
         end
         -- background goals left behind before the saved position
         self:ScanBehind(i)
+        -- v0.3 B1: started at the player's level: route quests in the log come along from behind the start spot
+        if self.save.startAt then self:StartBack() end
     elseif self.save.finished then
         -- (messy-play fix) a finished route stays finished after /reload, also when it was finished by picking the
         -- last step and pressing Next (no current step is saved then)
@@ -852,12 +924,17 @@ function Guide:Refresh()
     -- quest giver check: a quest brought back (BringBack) and now accepted: its objective / turn-in steps behind
     -- the current step ride along as background goals
     if self.backQuests then
+        local a
         for q in pairs(self.backQuests) do
             if GS.InLog(q) then
                 self.backQuests[q] = nil
-                for i = 1, math.min(self.pos - 1, self:Count()) do
-                    local s = self:Step(i)
-                    if s and s.quest == q and s.type ~= "accept" and self:IsStop(s, i) then AddBg(self, i) end
+                -- (v0.3 B1: from the Scan arrays, so a start far into a route doesn't decode every step behind it)
+                a = a or self:Scan()
+                for i = 1, math.min(self.pos - 1, a.count) do
+                    if a.quest[i] == q and a.type[i] ~= "accept" then
+                        local s = self:Step(i)
+                        if s and self:IsStop(s, i) then AddBg(self, i) end
+                    end
                 end
             elseif GS.IsDone(q) then
                 self.backQuests[q] = nil

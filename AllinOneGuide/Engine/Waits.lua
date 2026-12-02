@@ -7,6 +7,8 @@
 --     step while it runs, until it's turned in, abandoned or out of time.
 --   * escort / event / respawn (`waitMin` minutes): while that step is current, "wait up to" counts down from when it
 --     came up (this session); at 0 it says so and the step stays (the player decides).
+--   * ride steps (B2, Engine\Ride.lua): "go to the dock" / "wait here ... about every N min" + the time waited
+--     (counts up while waiting) / "on the boat"; kind "ride".
 -- Light: no OnUpdate; a 1 s ticker runs only while something counts, and stops when nothing does.
 --   ns.Waits.Running() -> list of { quest, left (s), limit (s), source = "game" | "ours" } (soonest first)
 --   .ForStep(step) -> { kind, left (s) | nil, limit (s) } | nil    .Line() -> text, kind | nil   .Time(seconds) -> "m:ss"
@@ -77,7 +79,20 @@ local function Prune()
     end
 end
 
+-- B2 ride step: { kind = "ride", phase (far / dock / board), since, every (minutes), ride (boat / zeppelin / tram),
+-- count (waiting at the dock: the time waited counts up) }
+local function RideWait(step)
+    local R = ns.Ride
+    if not R then return nil end
+    local phase = R.Phase(step) or "far"
+    if phase == "done" then return nil end
+    local leg = R.Leg(step)
+    return { kind = "ride", phase = phase, since = R.Since(step), every = leg and tonumber(leg.every) or nil,
+        ride = R.Kind(step), count = phase == "dock" }
+end
+
 function WT.ForStep(step)
+    if type(step) == "table" and step.type == "ride" then return RideWait(step) end
     if not (step and step.waits) then return nil end
     if step.waits == "timed" then
         return { kind = "timed", limit = (step.timeLimit or 0) * 60 }
@@ -104,6 +119,17 @@ function WT.Parts()
     if w.kind == "timed" then
         return { label = ns.U.Fill(L.WAITS_TIMED_LIMIT, { n = math.floor(w.limit / 60) }), kind = "timedInfo" }
     end
+    if w.kind == "ride" then
+        local up = w.ride:upper()
+        if w.phase == "board" then return { label = L["RIDE_ON_" .. up] or L.RIDE_ON_BOAT, kind = "ride" } end
+        if w.phase ~= "dock" then return { label = L["RIDE_GO_" .. up] or L.RIDE_GO_BOAT, kind = "ride" } end
+        local label = L["RIDE_WAIT_" .. up] or L.RIDE_WAIT_BOAT
+        -- "about every N min": whole minutes, never 0
+        if w.every and w.every > 0 then
+            label = ns.U.Fill(L.RIDE_EVERY, { wait = label, n = math.max(1, math.floor(w.every + 0.5)) })
+        end
+        return { label = label, time = WT.Time(w.since and (Co.Now() - w.since) or 0), kind = "ride" }
+    end
     local up = w.kind:upper()
     if w.left <= 0 then return { label = L["WAITS_OVER_" .. up] or L.WAITS_OVER_EVENT, kind = w.kind, over = true } end
     return { label = L["WAITS_UPTO_" .. up] or L.WAITS_UPTO_EVENT, time = WT.Time(w.left), kind = w.kind }
@@ -120,6 +146,7 @@ end
 local function Counting()
     if #WT.Running() > 0 then return true end
     local w = WT.ForStep(ns.Engine.Current())
+    if w and w.count then return true end   -- B2: waiting at the dock (the time waited counts up)
     return w ~= nil and w.left ~= nil and w.left > 0
 end
 

@@ -26,7 +26,7 @@ return {
     levels = { 40, 50 },
     conditions = "faction=Alliance",
     joins = { pack = "normal-alliance-50-60", step = "a5-start" },
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-alliance-40-50.lua at the matching GitHub tag",
@@ -1013,7 +1013,7 @@ return {
                 { id = "stv-ti-608", type = "turnin", quest = 608, npc = 2487, map = 1434, x = 27.2, y = 77.0, xp = 4850, override = "not inlog=608",
                   qname = "The Bloodsail Buccaneers",
                   text = "Go back to Seahorn and turn in {quest}", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "stv-boat", type = "note",
+                { id = "stv-boat", type = "ride", leg = "booty-bay>ratchet",
                   why = "Over to Kalimdor: Tanaris and Feralas hold most of the quests for the next levels",
                   text = "Take the boat from the Booty Bay docks to Ratchet",
                   src = "own" },
@@ -1226,7 +1226,7 @@ return {
                   text = "Accept {quest} from Jer'kai (for Darnassus later)",
                   src = "questie", seen = "2026-11", confirmed = false },
                 -- the dock spot isn't looked up yet, so no arrow here
-                { id = "fer-boat1", type = "note",
+                { id = "fer-boat1", type = "ride", leg = "feralas-coast>feathermoon",
                   text = "Follow the road west to the sea, then cross to Feathermoon on the boat at the dock",
                   src = "own" },
             } },
@@ -1325,7 +1325,7 @@ return {
             } },
 
             { title = "Mainland loop A", steps = {
-                { id = "fer-boat2", type = "note",
+                { id = "fer-boat2", type = "ride", leg = "feathermoon>feralas-coast",
                   text = "Take the boat back to the mainland dock",
                   src = "own" },
                 { id = "fer-obj-3520", type = "objective", quest = 3520, npc = 8612, map = 1444, x = 46.3, y = 48.8, r = 60,
@@ -1397,7 +1397,7 @@ return {
             } },
 
             { title = "Zorbin's camp", steps = {
-                { id = "fer-boat3", type = "note",
+                { id = "fer-boat3", type = "ride", leg = "feathermoon>feralas-coast",
                   text = "Take the boat to the mainland again",
                   src = "own" },
                 { id = "fer-acc-7003", type = "accept", quest = 7003, npc = 14637, map = 1444, x = 44.8, y = 43.4, cond = "level>=45",
@@ -1488,7 +1488,7 @@ return {
                   qname = "Wandering Shay",
                   text = "Turn in {quest} to Rockbiter",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "fer-boat4", type = "note",
+                { id = "fer-boat4", type = "ride", leg = "feralas-coast>feathermoon",
                   why = "Back to Feathermoon: five quests end there, and the flight on leaves from there",
                   text = "Ride south to the dock and take the boat to Feathermoon",
                   src = "own" },
@@ -1967,7 +1967,7 @@ return {
                   why = "Back to the Eastern Kingdoms: the last quests to 50 are in the Hinterlands and Searing Gorge",
                   text = "Fly from Gadgetzan to Ratchet",
                   src = "own" },
-                { id = "ek-boat", type = "note",
+                { id = "ek-boat", type = "ride", leg = "ratchet>booty-bay",
                   text = "Take the boat from the Ratchet docks to Booty Bay",
                   src = "own" },
                 { id = "ek-ti-2874", type = "turnin", quest = 2874, npc = 2501, map = 1434, x = 27.8, y = 77.1, xp = 3900,

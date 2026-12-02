@@ -124,6 +124,8 @@ function E.Restore()
             ns.Errors.Call("engine", E.FirstPick)
         end
         ns.Errors.Call("engine", E.OfferUpgrade)
+        -- v0.3 B1: the one-click "Start at my level" offer (nothing opens or moves before the click)
+        if ns.StartAt then ns.Errors.Call("startat", ns.StartAt.Check, "login") end
     end
 end
 
@@ -138,6 +140,7 @@ function E.OnPacksChanged(_, ok)
     end
     if missing then Reopen() end
     if not E.Focused() and not ns.Test.quietFirstRun then ns.Errors.Call("engine", E.FirstPick) end
+    if ns.StartAt and not ns.Test.quietFirstRun then ns.Errors.Call("startat", ns.StartAt.Check, "packs") end
 end
 ns.Bus.On("PacksChanged", E, E.OnPacksChanged, "engine")
 
@@ -260,7 +263,11 @@ function E.FirstPick()
             ns.Print(ns.U.Fill(ns.L.PACKS_NONE, { title = PL.Title(folder) }))
         end
     else
-        ns.Print(ns.U.Fill(ns.L.GUIDE_NONE, { list = (E.GuideList()) }))
+        -- v0.3 B1: a character past its start area gets the "Start at my level" offer instead (Engine\StartAt.lua)
+        local SA = ns.StartAt
+        local ok, offered = true, false
+        if SA then ok, offered = ns.Errors.Call("startat", SA.Check, "firstpick") end
+        if not (ok and offered) then ns.Print(ns.U.Fill(ns.L.GUIDE_NONE, { list = (E.GuideList()) })) end
     end
 end
 
@@ -367,7 +374,12 @@ end
 -- { pack, route, step, title, state } (state = the PackLoader pack state: "loaded", "ready", "missing" ...) or nil.
 function E.NextOf(g)
     if not g then return nil end
-    local packId = g.key:match("^([^/]+)/")
+    return E.JoinOf(g.key:match("^([^/]+)/"))
+end
+
+-- v0.3 B1: the same answer for a pack id (Engine\StartAt.lua follows a character's chain of packs with it).
+function E.JoinOf(packId)
+    if type(packId) ~= "string" then return nil end
     local h = P.Header(packId)
     local known = type(ns.KnownPacks) == "table" and type(ns.KnownPacks.packs) == "table" and ns.KnownPacks.packs or {}
     local joins = (h and h.joins) or (known[packId] and known[packId].joins)
@@ -511,6 +523,8 @@ local function Wipe(t) for k in pairs(t) do t[k] = nil end return t end
 local idsBuf, wantBuf, itemsBuf, visBuf = {}, {}, {}, {}
 
 function E.AfterRefresh()
+    -- B2: the ride step's phase (to the dock / waiting / on board), display only; no ticker of its own
+    if ns.Ride then ns.Errors.Call("ride", ns.Ride.Update) end
     local g = E.Focused()
     if not g then return end
     local top = g:Top()
@@ -686,6 +700,15 @@ local function Act(method, ...)
     local wasDone = cur and top:Done(cur)
     local ok = top[method](top, ...)
     if ok then
+        -- v0.3 B1: the player picks a step before the "start at my level" spot: the earlier part works normally again
+        -- (only the player's own pick; a Back press or the guide's own jumps keep it; Undo puts it back)
+        if method == "SetCurrent" and top.save.startAt then
+            local si = top:StartIndex()
+            if si and top.pos < si then
+                top.save.startAt = nil
+                top:Store()
+            end
+        end
         if method ~= "Back" then PushUndo({ guide = top, snap = before }) end
         if method == "Skip" or method == "NotDoing" or (method == "Next" and cur and not wasDone
             and not ST.Get(cur.type).manualDone) then
@@ -748,6 +771,13 @@ function E.Undo()
             if QG and QG.ShowAgain(q) then any = true end
         end
         return any
+    end
+    if u.kind == "startat" then
+        -- v0.3 B1: back to the guide / step from before "Start here" (Engine\StartAt.lua)
+        undoToken = undoToken + 1
+        if ns.Notice then ns.Notice.Remove("undo") end
+        local ok, done = ns.Errors.Call("startat", ns.StartAt.Undo, u)
+        return ok and done == true
     end
     if u.kind == "chain" then
         -- v0.2.5: back to the finished guide (the joined guide stays saved, with its progress)

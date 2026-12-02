@@ -7,7 +7,9 @@
 -- file must pass the T29 scan (plain data only, packlib ScanOutput). Same source, same bytes (LF line ends).
 -- Also builds the smart arrow's connectors (packs-src\connectors\ -> AllinOneGuide\Routes\Connectors.lua,
 -- tools\connectors.lua) and writes each step's connector room (`room`) into its row. The spawn spots
--- (packs-src\spots\ -> AllinOneGuide\Routes\Spots.lua, tools\import\spots.lua) too.
+-- (packs-src\spots\ -> AllinOneGuide\Routes\Spots.lua, tools\import\spots.lua) too. And the travel table (B3:
+-- packs-src\travel\travel.lua -> AllinOneGuide\Routes\Travel.lua, tools\import\travel.lua), whose flight masters
+-- fill the taxi `node` of fly / getfp steps that name none.
 -- Run (from the repository folder; tools\build.ps1 does this):
 --   luajit tools/build.lua [--check] [--out <folder>] [--all] [--addon AllinOneGuide] [--words <file>] [packs-src/x.lua ...]
 --   --check: write nothing, fail when a generated file differs from its source (or is missing).
@@ -104,6 +106,11 @@ end
 local shippedHeaders = {}   -- { id, folder, header, routes } of every pack built (KnownPacks, the chain check)
 -- smart arrow connectors (packs-src\connectors\): the step rules in the checker, and step.room in the rows
 local connectors = PC.Connectors()
+-- B3 travel table (packs-src\travel\travel.lua, tools\import\travel.lua): fills the taxi node of fly / getfp steps
+-- that name none (the user's answer, 2026-11-30: "Build fills them in"), and is compiled into Routes\Travel.lua
+local TR = assert(loadfile(toolsDir .. "/import/travel.lua"))("--lib", toolsDir)
+local travel = PC.Travel()
+local nodesFilled, nodesMissed = 0, 0
 for _, f in ipairs(opts.files) do
     local pack, err = L.LoadData(f)
     if not pack then
@@ -113,6 +120,22 @@ for _, f in ipairs(opts.files) do
         local errs, _, routes = PC.Check(pack, { ns = ns, exploits = exploits, words = words, name = f,
             connectors = connectors })
         if connectors then PC.CC().SetRooms(routes, connectors) end
+        if travel and routes then
+            local filled, miss = TR.FillNodes(routes, travel, PC.MapSizes(), pack.faction)
+            nodesFilled, nodesMissed = nodesFilled + filled, nodesMissed + #miss
+            for _, m in ipairs(miss) do print("WARN travel " .. f .. ": " .. m) end
+            -- B2: a `ride` step without its own spot stands at its leg's dock (map / x / y / r from the table)
+            local legs = {}
+            for _, l in ipairs(travel.legs or {}) do legs[l.id] = l end
+            for _, r in ipairs(routes) do
+                for _, s in ipairs(r.steps) do
+                    local l = s.type == "ride" and s.leg and legs[s.leg]
+                    if l and s.map == nil and s.x == nil and s.y == nil then
+                        s.map, s.x, s.y, s.r = l.dock[1], l.dock[2], l.dock[3], s.r or l.dock[4]
+                    end
+                end
+            end
+        end
         local src = f:match("([^/\\]+)$")
         local outName = L.OutName(pack)
         -- one CREDITS.txt entry per source site, not per page (tools\credits.lua).
@@ -202,6 +225,21 @@ do
         -- spots are per mob and map (shared by every pack), so they stay in the main addon
         Out(mainOut .. "/Routes/Spots.lua", SP.Compile(files))
     end
+end
+-- travel table -> <out>\Travel.lua (checked first; --check compares)
+if travel then
+    local terrs = TR.Check(travel, assert(L.LoadData(toolsDir .. "/data/maps.lua")))
+    for _, e in ipairs(terrs) do print("ERROR " .. e) end
+    if #terrs > 0 then
+        failed = failed + 1
+    else
+        Out(mainOut .. "/Routes/Travel.lua", TR.Compile(travel))
+    end
+    if not toc:find("Routes\\Travel.lua", 1, true) then print("NOTE add 'Routes\\Travel.lua' to the main .toc") end
+    print(("travel: taxi node filled on %d fly / getfp step(s), %d without a flight master nearby"):format(nodesFilled, nodesMissed))
+else
+    print("ERROR packs-src/travel/travel.lua is missing or broken: run tools/import/travel.lua")
+    failed = failed + 1
 end
 -- text style lint of the addon's own texts (tools\textlint.lua; v0.1.1): any error fails the build
 local TL = assert(loadfile(toolsDir .. "/textlint.lua"))("--lib", toolsDir)

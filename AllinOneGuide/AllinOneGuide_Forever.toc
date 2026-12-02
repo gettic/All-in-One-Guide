@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window and a waypoint arrow.
 ## Author: gettic
-## Version: 0.2.10-beta.5
+## Version: 0.2.10-beta.6
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -59,6 +59,7 @@ Packs\Loader.lua
 Engine\Guide.lua
 Engine\Engine.lua
 Engine\Waits.lua
+Engine\Ride.lua
 Engine\Reminders.lua
 Engine\Waypoint.lua
 Engine\SmartRoute.lua
@@ -67,10 +68,12 @@ Engine\Spots.lua
 Engine\BagQuests.lua
 Engine\QuestGiver.lua
 Engine\LostQuest.lua
+Engine\StartAt.lua
 Engine\FirstAid.lua
 Link\GearSet.lua
 Routes\Connectors.lua
 Routes\Spots.lua
+Routes\Travel.lua
 Theme\Theme.lua
 Theme\Dark.lua
 Theme\Media.lua

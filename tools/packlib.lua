@@ -130,8 +130,9 @@ end
 -- `<step id>.<entry id>`, type objective (useitem with useItem), the entry's whileUntil or the default (filled
 -- in by Lib.Expand: the first later objective step of the same quest that covers it = hand-over, else its
 -- turn-in), extra key onWay = <step id>. Not on fly / hearth steps (you can't fight in the air; the
--- hearthstone is instant). ("until" is a Lua keyword, so the entry uses the step field name whileUntil.)
-Lib.ONWAY_NO = { fly = true, hearth = true }
+-- hearthstone is instant; B2: nor on a boat / zeppelin / tram ride). ("until" is a Lua keyword, so the entry uses
+-- the step field name whileUntil.)
+Lib.ONWAY_NO = { fly = true, hearth = true, ride = true }
 Lib.ONWAY_COPY = { quest = true, obj = true, any = true, item = true, count = true, useItem = true, text = true,
     da = true, cond = true, flags = true, src = true, seen = true, confirmed = true, qname = true, whileUntil = true }
 

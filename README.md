@@ -14,6 +14,7 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Normal routes | Alliance and Horde 1-20, 20-30, 30-40, 40-50 and 50-60, one after the other |
 | Demo routes | Elwynn Forest (Alliance) and Durotar (Horde), about 1-6 |
 
+- Alliance 20-30 reaches about level 30 for night elves too (a Darkshore and Wetlands prospector chain, Redridge quests). New Duskwood quests for everyone.
 - First pass: in places your level may run a bit behind the route. Version 0.3.0 goes over every route.
 - Routes avoid grinding. A short, optional "keep killing until it drops" step appears only when the item starts a quest chain.
 - When a route ends, an end card shows the level you reached and a **Play next** button. It opens the route that goes on from there, at the right step. The Guides page has the same card. Click it yourself; nothing opens by itself.
@@ -55,7 +56,10 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Mob areas | On kill and collect steps the arrow leads you to the nearest spot where the mobs spawn and you haven't cleared yet. See [Mob areas](#mob-areas). |
 | Ghost | Walking as a ghost doesn't tick travel steps. |
 | Full quest log | Shows which quests the route doesn't need. |
-| Travel steps | Fly, hearthstone, get a flight path, set your hearthstone, learn, train, use an item, notes, and grind as a last resort. |
+| Travel steps | Fly, hearthstone, get a flight path, set your hearthstone, learn, train, use an item, notes, and grind as a last resort. A hearthstone step also ticks when you are bound at the innkeeper, not only by the inn's name. |
+| Boat, zeppelin and tram | Each trip is its own step with its own icon. The arrow leads to the dock (end of the pier, zeppelin tower, tram platform). The window then says to wait there, how often it leaves ("about every N min") and how long you have waited. On board the arrow hides, and the step ticks when you arrive, by the ride or any other way (a flight, the hearthstone). |
+| Start at my level | A character past the start of its route, with no guide open (or an untouched one), gets an offer on the guide window's notice line: start the route where someone following it from level 1 would be at your level. Nothing opens or moves until you click **Start here**. **Don't ask again** turns the offer off. The Guides page has the same card, and `/aog start` does it too. `/aog undo` goes back. Earlier quests below your level are left out and never pull the guide back. |
+| Travel table | The guide knows every flight master, inn, boat, zeppelin and the Deeprun Tram. Flight paths you already have are ticked off by themselves. The arrow knows the Undercity and Thunder Bluff lifts, the Ironforge gate and tram, and the Darnassus portal. |
 
 ### The guide window
 
@@ -84,7 +88,7 @@ How it behaves:
 - English game only. Setting: Settings > Guide window > "Target button" (on by default), and its own key binding.
 - A button above the window, on the left (the item button is to its right). When you press it, it targets the mob the step names (`/targetexact`).
 - Its tooltip says "Click to target it (when it's in range)".
-- It also puts a raid marker on the mob it targets (the moon by default). It never covers another marker, and pressing again moves the marker to the next mob. Settings > Guide window: "Marker on the target" picks any of the 8 markers or off, and "Mark in groups" (on by default) allows it in a group.
+- It also puts a raid marker on the mob it targets (the moon by default); the marker icon is not drawn on the button itself. It never covers another marker, and pressing again moves the marker to the next mob. Settings > Guide window: "Marker on the target" picks any of the 8 markers or off, and "Mark in groups" (on by default) allows it in a group.
 - If your target is already tagged by someone else (no XP or loot), the window says so under the step.
 - It never targets by itself and only changes outside fights.
 - Mob names come from CMaNGOS data (GPL).
@@ -283,7 +287,8 @@ If you also run Questie, TomTom, Guidelime or Mapster, one quiet hint says so, o
 | `/aog help` | Show the main commands (`/aog help all` shows every one) |
 | `/aog guide` | List the guides. `/aog guide elwynn`, `/aog guide durotar` or a full guide id such as `/aog guide normal-horde-20-30` opens one |
 | `/aog skip` | Skip the current step (it is remembered) |
-| `/aog undo` | Take back your last skips |
+| `/aog start` | Start the route at a spot that fits your level |
+| `/aog undo` | Take back your last skips, or the start at your level |
 | `/aog back` | Go back one step |
 | `/aog way 45.2 61.8` | Point the arrow at a spot (same as `/way`) |
 | `/aog hub` | Open the guide menu (same as `/aog`) |
@@ -367,6 +372,8 @@ Quest facts (ids, coordinates, levels) in the routes come in part from the [Warc
 [CMaNGOS classic-db](https://github.com/cmangos/classic-db), GPL-3.0: some NPC positions, quest giver and turn-in ids, creature spawn areas (grid-snapped), city gate object positions (smart arrow), quest item ids and loot / vendor sources, and model display ids were checked against or derived from this database. Game facts in it come from World of Warcraft, (c) Blizzard Entertainment; they are not covered by our GPL licence and are used only as reference facts in a free, non-commercial addon. Not affiliated with or endorsed by CMaNGOS or Blizzard.
 
 [ForeverDB](https://foreverdb.net/): some quest ids, levels, XP, prerequisites, NPC ids and quest item ids for quests only on WoW Forever, used as reference facts. ForeverDB states no licence for its data; no texts were copied. Not affiliated with ForeverDB or Blizzard.
+
+[Shortest Path Forever](https://github.com/cjber/shortest-path-forever) (Cillian Berragan), GPL-3.0-or-later: the travel data (flight masters, inns, boats, zeppelins, tram and lifts). [InFlight](https://github.com/LudiusMaximus/InFlight), MIT: flight times. Flight masters and innkeepers also come from QuestieDB.
 
 [wago.tools](https://wago.tools): the game object model file ids of the 3D view were read from its export of the game's data. Game data is (c) Blizzard Entertainment. Not affiliated with wago.tools or Blizzard.
 

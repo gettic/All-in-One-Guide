@@ -11,7 +11,10 @@
 local argv = { ... }
 local CC = {}
 
-CC.KINDS = { door = true, cave = true, ramp = true, bridge = true, gate = true, tram = true, path = true, stairs = true }
+-- lift / portal (B3, 2026-11-30): the addon reads unknown kinds as "path" and says VIA_KIND_PATH until
+-- VIA_KIND_LIFT / VIA_KIND_PORTAL are in the locale
+CC.KINDS = { door = true, cave = true, ramp = true, bridge = true, gate = true, tram = true, path = true, stairs = true,
+    lift = true, portal = true }
 -- where a point may come from: our own estimate / recording, or a bare position fact from CMaNGOS classic-db
 -- (GPL; a door / gate game object, or a cave's size from its dwellers' spawn area, grid-snapped; never paths
 -- or waypoints: plans ruling 2026-11-25), or a position measured on Shortest Path Forever's baked walking grid

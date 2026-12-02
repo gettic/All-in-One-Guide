@@ -37,7 +37,7 @@ return {
     levels = { 50, 60 },
     conditions = "faction=Alliance",
     startInn = "Gadgetzan",
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-alliance-50-60.lua at the matching GitHub tag",
@@ -133,7 +133,7 @@ return {
                 { id = "fel-ti-8461", type = "turnin", quest = 8461, override = "not inlog=8461", npc = 15395, map = 1448, x = 64.8, y = 8.1, xp = 5650, qname = "Deadwood of the North", text = "Turn in {quest} to Nafien", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "fel-acc-8465", type = "accept", quest = 8465, override = "not done=8461", pre = { 8461 }, npc = 15395, map = 1448, x = 64.8, y = 8.1, qname = "Speak to Salfa", text = "Accept {quest} from Nafien", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "ws-fly", type = "fly", map = 1439, x = 36.3, y = 45.6, why = "To the Eastern Kingdoms now: Winterspring waits for the second Kalimdor pass, when none of it needs a higher level", text = "Ride back south to Talonbranch Glade and fly to Auberdine in Darkshore", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "ws-boat", type = "goto", map = 1437, x = 5, y = 63, r = 40, text = "Take the boat from Auberdine to Menethil Harbor", src = "own" },
+                { id = "ws-boat", type = "ride", leg = "auberdine>menethil", text = "Take the boat from Auberdine to Menethil Harbor", src = "own" },
             } },
 
             -- Round 5: Ironforge and Searing Gorge on the way to the Burning Steppes (Menethil > Ironforge > Thorium
@@ -366,7 +366,7 @@ return {
                 { id = "a5r6-ti-6389", type = "turnin", quest = 6389, npc = 11616, map = 1422, x = 43.4, y = 84.8, xp = 5650, override = "not inlog=6389", why = "Chillwind Camp is the flight out: Dumah and Arbington stand there", qname = "A Plague Upon Thee", text = "Ride to Chillwind Camp and turn in {quest} to Nathaniel Dumah", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "a5r6-ti-5537", type = "turnin", quest = 5537, npc = 11056, map = 1422, x = 42.7, y = 83.8, xp = 4500, override = "not inlog=5537", qname = "Skeletal Fragments", text = "Turn in {quest} to Alchemist Arbington", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "epl-fly", type = "fly", map = 1437, x = 9.5, y = 59.7, why = "Back to Kalimdor: Azshara, Winterspring, Mount Hyjal and Silithus hold the quests for the last levels", text = "Fly from Chillwind Camp to Menethil Harbor", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "epl-boat", type = "goto", map = 1439, x = 32.4, y = 43.8, r = 40, why = "Back to Darkshore by boat: Auberdine has the flight to Azshara", text = "Take the boat from Menethil Harbor to Auberdine", src = "own" },
+                { id = "epl-boat", type = "ride", leg = "menethil>auberdine", why = "Back to Darkshore by boat: Auberdine has the flight to Azshara", text = "Take the boat from Menethil Harbor to Auberdine", src = "own" },
                 { id = "a5r4-fly-rut", type = "fly", map = 1438, x = 58.4, y = 94.0, why = "Darnassus once: four quests from this and the 40-50 route end there", text = "Fly from Auberdine to Rut'theran Village", src = "own" },
                 { id = "a5r4-ti-3661", type = "turnin", quest = 3661, npc = 7916, map = 1438, x = 55.5, y = 92.1, xp = 4200, override = "not inlog=3661", qname = "Favored of Elune?", text = "Turn in {quest} to Erelas Ambersky", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "a5r7-acc-978", type = "accept", quest = 978, cond = "level>=52", npc = 7916, map = 1438, x = 55.5, y = 92.1, pre = { 3661 }, override = "not done=3661", qname = "Moontouched Wildkin", text = "Accept {quest} from Erelas (the feathers are in Winterspring; you come back here at the end)", src = "questie", seen = "2026-11", confirmed = false },

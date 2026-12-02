@@ -22,6 +22,8 @@ Md.FILES = {
     emblems = { w = 256, h = 64 },
     -- one-window look (art agent, 2026-11-26): 9-slices, tiles, target
     round = { w = 256, h = 64 },
+    -- ride step (B2, art agent 2026-11-30): boat / zeppelin / tram glyphs + tile symbols
+    glyphs3 = { w = 256, h = 32 },
 }
 
 -- glyphs.tga slot numbers ("Art files")
@@ -50,12 +52,15 @@ Md.SLOTS = {
     ["glyph.btn.resize"] = 4,
     -- icon review 2026-11-28: 32 px talk bubble and "i" (3D view, last fallback)
     ["glyph.step.talk"] = 5, ["glyph.step.info"] = 6,
+    -- glyphs3.tga (B2 ride step; MANIFEST "glyphs3.tga cells"): 32 px glyphs, 3D view last fallback only
+    ["glyph.step.boat"] = 0, ["glyph.step.zeppelin"] = 1, ["glyph.step.tram"] = 2,
 }
 -- Slots that live in another grid file than glyphs.tga: key -> file; Md.GRIDS: file -> rows (8 cells a row).
 Md.SLOT_FILE = { ["glyph.btn.grip"] = "glyphs2", ["glyph.btn.attach"] = "glyphs2", ["glyph.btn.detach"] = "glyphs2",
     ["glyph.btn.search"] = "glyphs2", ["glyph.btn.resize"] = "glyphs2", ["glyph.step.talk"] = "glyphs2",
-    ["glyph.step.info"] = "glyphs2" }
-Md.GRIDS = { glyphs = 8, glyphs2 = 1 }
+    ["glyph.step.info"] = "glyphs2",
+    ["glyph.step.boat"] = "glyphs3", ["glyph.step.zeppelin"] = "glyphs3", ["glyph.step.tram"] = "glyphs3" }
+Md.GRIDS = { glyphs = 8, glyphs2 = 1, glyphs3 = 1 }
 -- Whole-file textures.
 Md.WHOLE = { ["tex.arrow"] = "arrow", ["tex.arrived"] = "arrived", ["tex.logo"] = "logo_64",
     ["tex.minimap"] = "minimap" }
@@ -80,6 +85,10 @@ Md.REGIONS = {
     -- icon review #6: the get-flight-path and set-hearth tile symbols (glyphs.tga slot 63, its top 16 px quadrants)
     ["tile.getfp"] = { "glyphs", 0.875, 0.9375, 0.875, 0.9375 },
     ["tile.sethearth"] = { "glyphs", 0.9375, 1.0, 0.875, 0.9375 },
+    -- B2 ride step: 16 px row tile symbols (glyphs3.tga cell 3 quadrants)
+    ["tile.boat"] = { "glyphs3", 0.375, 0.4375, 0, 0.5 },
+    ["tile.zeppelin"] = { "glyphs3", 0.4375, 0.5, 0, 0.5 },
+    ["tile.tram"] = { "glyphs3", 0.375, 0.4375, 0.5, 1 },
 }
 -- 9-slice corner sizes in texture coordinates (du, dv) for the round.tga pieces.
 Md.SLICE = {

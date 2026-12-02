@@ -332,10 +332,15 @@ local function NoticeLine(f)
     K.Fill(n.btn, "BACKGROUND", "barTrack"):SetAllPoints()
     n.btn.text = K.Text(n.btn, "small", "accentText", "CENTER")
     n.btn.text:SetPoint("CENTER")
-    n.btn:SetScript("OnClick", function()
+    n.btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    n.btn:SetScript("OnClick", function(_, button)
         local cur = UI.notice
-        if cur and cur.button and cur.button.fn then ns.Errors.Call("ui", cur.button.fn) end
+        if not cur then return end
+        if button == "RightButton" then ns.Menu.Open(n, ns.Notice.MenuItems(cur))
+        elseif cur.button and cur.button.fn then ns.Errors.Call("ui", cur.button.fn) end
     end)
+    n.btn:SetScript("OnEnter", function() local h = n:GetScript("OnEnter") if h then h(n) end end)
+    n.btn:SetScript("OnLeave", K.HideTooltip)
     n.text:SetPoint("RIGHT", n.btn, "LEFT", -UI.NOTICE_GAP, 0)   -- (a fixed gap: long names never touch the button)
     n:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     n:SetScript("OnClick", function(self, button)
@@ -987,10 +992,11 @@ end
 -- the tile kind it stands for. The words come from the locale (VERB_<KIND> = "Turn in|Hand in"), longest first;
 -- no verb found = the text as it is and the tile of the step's type.
 UI.VERB_KINDS = { "turnin", "accept", "loot", "kill", "use", "goto", "note", "talk", "train", "fly", "hearth",
-    "grind", "level" }
+    "grind", "level", "boat", "zeppelin", "tram" }
 -- (ui look check 2026-11-28) step types with their own tile whose text starts with a shared word ("Reach level" is
 -- both a level and a grind step): the step's own kind wins, so the verb and tile follow tile.grind / tile.level
-UI.VERB_OWN_TYPE = { grind = true, level = true }
+-- (B2: a ride step keeps its boat / zeppelin / tram tile whatever its text starts with)
+UI.VERB_OWN_TYPE = { grind = true, level = true, boat = true, zeppelin = true, tram = true }
 local function OwnKind(step, kind)
     local own = step and K.TileKind(step)
     if own and UI.VERB_OWN_TYPE[own] then return own end
@@ -1504,11 +1510,12 @@ local function DrawNotice(forceOne)
         local sh = tx:GetStringHeight() or 0
         local fsz = Th.FontSize("goal")
         for k = 2, max do if sh > fsz * (k - 0.4) then lines = k end end
-        -- (also from the one-line width: a wrapped height can lag a frame; 0.92 leaves room for word breaks)
+        -- (also from the one-line width against the real free width: a wrapped height can lag a frame; a text that
+        -- fits on one line takes one row)
         local room = tx:GetWidth() or 0
         local one = tx.GetUnboundedStringWidth and tx:GetUnboundedStringWidth() or tx:GetStringWidth() or 0
-        if room > 0 then lines = math.max(lines, math.min(max, math.ceil(one / (room * 0.92)))) end
-        UI.noticeNeed = room > 0 and math.ceil(one / (room * 0.92)) or lines
+        if room > 0 then lines = math.max(lines, math.min(max, math.ceil(one / room - 0.001))) end
+        UI.noticeNeed = room > 0 and math.ceil(one / room - 0.001) or lines
     else
         if tx.SetWordWrap then tx:SetWordWrap(false) end
         if tx.SetMaxLines then tx:SetMaxLines(1) end
@@ -1523,7 +1530,12 @@ end
 -- The info chips (route, level / XP, time left) from the model; a chip that doesn't fit the row hides.
 function UI.ChipTexts(m)
     local out = {}
-    out.range = { text = m.title, tip = m.title, lines = { L().TIP_RANGE } }
+    -- (the chip drops the faction word: the full title stays in the tooltip)
+    local short = m.title
+    if type(short) == "string" then
+        short = short:gsub("^" .. (L().FACTION_ALLIANCE or "Alliance") .. " ", ""):gsub("^" .. (L().FACTION_HORDE or "Horde") .. " ", "")
+    end
+    out.range = { text = short, tip = m.title, lines = { L().TIP_RANGE } }
     local lv = ns.Engine.ctx and ns.Engine.ctx.level
     local GS = ns.GameState
     if type(lv) == "number" then
@@ -1533,7 +1545,7 @@ function UI.ChipTexts(m)
         else
             t = ns.U.Fill(L().CHIP_LEVEL, { level = lv })
         end
-        out.level = { text = t, tip = t,
+        out.level = { text = t, tip = t, short = ns.U.Fill(L().CHIP_LEVEL, { level = lv }),
             lines = GS.xp and GS.xpMax and GS.xpMax > 0 and { ns.U.Fill(L().UNDER_XP, { have = GS.xp, need = GS.xpMax }) } or nil }
     end
     local ok, time = ns.Errors.Call("pace", function() return ns.Pace and ns.Pace.Text(m.top) end)
@@ -1549,11 +1561,33 @@ local function DrawChips(m)
     local row = UI.chips
     local room = (row:GetWidth() or 0)
     if room <= 0 then room = UI.Width() - 2 * (Pad() - 2) end
-    local x, gap = 0, Th.Size("chipGap")
+    local gap = Th.Size("chipGap")
+    -- if it doesn't fit, the level chip loses its XP part before the time chip hides
+    local function Layout(noXp)
+        local x, hidden = 0, {}
+        for _, c in ipairs(row.list) do
+            local d = data[c.key]
+            if d and d.text then
+                local txt = (noXp and c.key == "level" and d.short) or d.text
+                c.text:SetText(txt)
+                local w = math.ceil((c.text:GetStringWidth() or 30) + 8)
+                if c.key == "range" then w = math.min(w, math.floor(room * 0.4)) end
+                if x + w > room + 0.5 then hidden[c.key] = true else x = x + w + gap end
+            end
+        end
+        return hidden
+    end
+    local hid = Layout(false)
+    local noXp = false
+    if hid.time and data.level and data.level.short then
+        local h2 = Layout(true)
+        if not h2.time then noXp = true else Layout(false) end
+    end
+    local x = 0
     for _, c in ipairs(row.list) do
         local d = data[c.key]
         if d and d.text then
-            c.text:SetText(d.text)
+            c.text:SetText((noXp and c.key == "level" and d.short) or d.text)
             local w = math.ceil((c.text:GetStringWidth() or 30) + 8)
             if c.key == "range" then w = math.min(w, math.floor(room * 0.4)) end
             if x + w > room + 0.5 then
@@ -1686,7 +1720,8 @@ function UI.Refresh()
             UI.Layout()
         end
         DrawState(m)
-        DrawNotice(true)   -- (the end / state card keeps a one-line notice: its layout has one line for it)
+        -- (no guide open: the offer wraps to 2 lines so the zone name shows; the end card keeps one line)
+        DrawNotice(m.state == "finished")
         if ns.ModelView and ns.ModelView.frame then ns.Errors.Call("model", ns.ModelView.Update) end
         if ns.Waypoint then ns.Waypoint.Clear("step") elseif ns.Arrow then ns.Arrow.SetTarget(nil) end
         return
@@ -2383,7 +2418,9 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "side goals", fn = function(h)
             if type(g.text) ~= "string" or g.text == "" then h.Problem("side goals: line " .. i .. " has no text") end
             local ln = row.lines and row.lines[i]
             -- (the kind tile, or the item's picture in its place: messy-play fix)
-            if ln and g.kind and not g.done and not ln.pin:IsShown() and not (ln.icon and ln.icon:IsShown()) then
+            -- (a line the small window leaves out, text hidden, needs no icon: messy-play fix, 2026-11-29)
+            if ln and g.kind and not g.done and not ln.pin:IsShown() and not (ln.icon and ln.icon:IsShown())
+                and not (ln.text and not ln.text:IsShown()) then
                 h.Problem("side goals: line " .. i .. " has no icon")
             end
         end

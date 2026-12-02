@@ -45,7 +45,8 @@ Questie and QuestieDB (https://github.com/Questie/Questie), GPL-3.0, by
 the Questie contributors. Used: quest givers, turn-ins, levels, chains,
 objectives and NPC spots, as facts for the routes and their tests;
 quest requirements (level, races, classes, pre-quests, exclusive quests)
-for the quest giver check (Data\QuestReq.lua, numbers only).
+for the quest giver check (Data\QuestReq.lua, numbers only); flight
+master and innkeeper NPC ids and spots (Routes\Travel.lua, numbers only).
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GPL-3.0.
 Some NPC positions, quest giver/turn-in ids, creature spawn areas
@@ -68,7 +69,40 @@ Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
 GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
 walking grid (the floors, heights and steps of the Deathknell start crypt)
 for the smart arrow's stairs points; read with its own decoder, no code or
-files copied. Marked "spf" in the connector sources.
+files copied. Marked "spf" in the connector sources. Also used (2026-11-30):
+the taxi nodes, boat, zeppelin and Deeprun Tram routes, docks and
+timetables, lift and portal spots and zone regions of its v1.41.0 data
+(Data\Taxi.lua, Routes.lua, Transports.lua, Portals.lua, Zones.lua; its
+inputs: WoW Forever client tables via wago.tools as facts, CMaNGOS
+classic-db), as bare numbers in Routes\Travel.lua and the smart arrow's
+city connectors; names and path points dropped. Converted and changed by
+gettic, 2026-11-30.
+
+InFlight (https://github.com/LudiusMaximus/InFlight), MIT. Used: the
+measured flight times (seconds) in Routes\Travel.lua, as shipped in
+Shortest Path Forever's Data\Taxi.lua. Its licence:
+
+  MIT License
+
+  Copyright (c) 2009-2024 TotalPackage, 2022 Deranjata, 2025-2026 LudiusMaximus
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 
 Data from ForeverDB.net (https://foreverdb.net): some quest ids, levels,
 XP, prerequisites, NPC ids and quest-item ids for WoW Forever-only quests,

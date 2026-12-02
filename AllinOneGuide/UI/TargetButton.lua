@@ -147,18 +147,6 @@ local function Build()
     Th.Glyph(b.wait, "state.wait")
     b.wait:SetVertexColor(Th.Color("wait"))
     b.wait:Hide()
-    -- the marker the press puts on (the game's own marker icon), bottom right; hidden when the marker is off
-    -- (ui look check: 16 px with a thin dark outline for contrast, the same icon in black 2 px bigger behind it;
-    -- centre 9 px in from the corner keeps both inside the ring)
-    b.markShadow = b:CreateTexture(nil, "OVERLAY", nil, 1)
-    b.markShadow:SetSize(18, 18)
-    b.markShadow:SetPoint("CENTER", b, "BOTTOMRIGHT", -9, 9)
-    b.markShadow:SetVertexColor(0, 0, 0, 0.85)
-    b.markShadow:Hide()
-    b.mark = b:CreateTexture(nil, "OVERLAY", nil, 2)
-    b.mark:SetSize(16, 16)
-    b.mark:SetPoint("CENTER", b, "BOTTOMRIGHT", -9, 9)   -- inside the ring
-    b.mark:Hide()
     -- look only: the crosshair turns white on hover
     b:SetScript("OnEnter", function(self)
         self.icon:SetVertexColor(Th.Color("white"))
@@ -206,15 +194,6 @@ local function Apply(name)
     local macro = TB.Macro(name)
     TB.name = macro and TB.Clean(name) or nil
     TB.mark = macro and macro:find("\n/tm ", 1, true) and TB.Marker() or 0
-    if TB.mark > 0 then
-        b.mark:SetTexture(TB.MARK_ICON .. TB.mark)
-        b.markShadow:SetTexture(TB.MARK_ICON .. TB.mark)
-        b.mark:Show()
-        b.markShadow:Show()
-    else
-        b.mark:Hide()
-        b.markShadow:Hide()
-    end
     if macro then
         b:SetAttribute("macrotext", macro)
         local x, y, s = ns.StepButton.Spot(TB.Spot())

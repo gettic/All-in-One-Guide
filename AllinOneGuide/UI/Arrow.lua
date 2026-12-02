@@ -21,6 +21,8 @@ function A.HiddenWhy()
     if not (ns.Settings.Get("arrow") and not ns.safeMode and ns.UI.IsShown()) then return "off" end
     if ns.Hooks and ns.Hooks.mapOpen then return "map" end
     if A.source ~= "corpse" and Co.OnTaxi() then return "taxi" end
+    -- B2: on board a boat / zeppelin / tram of the step's ride (nothing to steer; display only, tos condition 1)
+    if (A.source == "step" or A.source == nil) and ns.Ride and ns.Ride.OnBoard(A.target) then return "ride" end
     return nil
 end
 local function Wanted() return A.HiddenWhy() == nil end
@@ -529,6 +531,8 @@ ns.Bus.On("LookChanged", A, function() A.ApplyLook() A.Update() end, "ui", 75)
 -- v0.2 M3: hide while the world map is open and on a flight
 ns.Bus.On("WorldMapShown", A, function() A.Update() end, "ui", 75)
 ns.Bus.On("WorldMapHidden", A, function() A.Update() end, "ui", 75)
+-- B2: the ride step's phase changed (on board hides the arrow, off board shows it again)
+ns.Bus.On("RideChanged", A, function() A.Update() end, "ui", 75)
 ns.Events.On("PLAYER_CONTROL_LOST", A, function() A.Update() end, "ui")
 ns.Events.On("PLAYER_CONTROL_GAINED", A, function() A.Update() end, "ui")
 

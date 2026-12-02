@@ -23,6 +23,11 @@ return {
           inside = "sw-city", link = { "sw-cathedral-door-in" }, src = "own", confirmed = false },
         { id = "sw-cathedral-door-in", map = 1453, x = 52.0, y = 43.5, r = 4, kind = "door", hint = "VIA_CATHEDRAL_DOOR",
           inside = "sw-cathedral", src = "own", confirmed = false },
+        -- Deeprun Tram, Dwarven District station (B3, 2026-11-30): the city spot from Shortest Path Forever v1.41.0
+        -- (cjber, GPL-3.0-or-later) Data\Transports.lua, turned into map percent by tools\import\travel.lua;
+        -- linked to Ironforge's station (ironforge.lua)
+        { id = "sw-tram", map = 1453, x = 69.6, y = 30.3, r = 6, kind = "tram", inside = "sw-city",
+          link = { "sw-cathedral-sq" }, src = "spf", confirmed = false },
     },
     rooms = {
         { id = "sw-city", map = 1453, indoor = false, subzone = "Stormwind City",

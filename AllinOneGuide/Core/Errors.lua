@@ -28,7 +28,8 @@ local PLAIN = { ui = "WINDOW", notice = "WINDOW", theme = "WINDOW", engine = "ST
     huntpath = "ARROW",
     settings = "WINDOW", minimap = "WINDOW", hub = "WINDOW", report = "WINDOW", recorder = "OTHER",
     nowwin = "WINDOW", npchelper = "NPC", tooltipstep = "TOOLTIP", model = "MODEL", questgiver = "NPC", lostquest = "LOSTQUEST", spots = "ARROW",
-    pace = "WINDOW", targetbutton = "WINDOW", gather = "GATHER" }
+    pace = "WINDOW", targetbutton = "WINDOW", gather = "GATHER", startat = "STEPS",
+    ride = "RIDE" }
 E.PLAIN = PLAIN
 function E.PlainName(feature)
     local L = ns.L

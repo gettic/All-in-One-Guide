@@ -23,9 +23,11 @@ return {
     conditions = "faction=Horde",
     entry = "race=Scourge",
     joins = { pack = "normal-horde", step = "bar-acc-844" },   -- where the player goes on (read by v0.3 pack chaining)
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     -- route fix 2026-11-25: Beren's Peril (needs 16, the player is about 13 there) goes to a later route
     retiredSteps = { "spf-acc-516", "spf-obj-516", "spf-ti-516",
+        -- B2 ride step (2026-12-02): the ride itself leads up the zeppelin tower
+        "zep-uc-tower",
         -- fix run: the Undercity 16 trainer row (most undead are about 14 there; the shared route's og3 trip trains 16)
         "uc-trn-uc16.war", "uc-trn-uc16.pal", "uc-trn-uc16.rog", "uc-trn-uc16.pri", "uc-trn-uc16.mag", "uc-trn-uc16.wlk",
         -- route test fix (fact fixture, 2026-11-27): on Forever Ivar the Foul needs Return to Quinn (Again) (QuestieDB),
@@ -1650,10 +1652,8 @@ return {
             } },
 
             { title = "The zeppelin to Orgrimmar", da = "Zeppelineren til Orgrimmar", steps = {
-                { id = "zep-uc-tower", type = "note",
-                  text = "Leave the Undercity and go up the zeppelin tower outside the ruins", da = "Forlad Undercity og gå op i zeppelintårnet uden for ruinerne",
-                  src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "zep-uc-og", type = "note",
+                -- B2 (2026-12-02): the ride step leads up the tower itself, so the old "go up the tower" note is retired
+                { id = "zep-uc-og", type = "ride", leg = "undercity>orgrimmar",
                   text = "Get on the zeppelin to Orgrimmar (not the one to Grom'gol)", da = "Tag zeppelineren til Orgrimmar (ikke den til Grom'gol)",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "zep-og-fp", type = "getfp",

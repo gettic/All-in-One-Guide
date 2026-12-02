@@ -381,6 +381,9 @@ function PC.Check(pack, opts)
             if s.type == "grind" and not s.level then Err(where, "needs level") end
             if s.type == "grind" and not s.why then Err(where, "grind step without why") end
             if s.type == "fly" and not (s.map and s.x and s.y) then Err(where, "needs map, x, y") end
+            -- format 3 (B2): a ride names its leg (the build fills the dock spot from it)
+            if s.type == "ride" and type(s.leg) ~= "string" then Err(where, "needs leg") end
+            if s.type == "ride" and (tonumber(pack.formatVersion) or 1) < 3 then Err(where, "ride needs formatVersion = 3") end
             if s.minLevel ~= nil and (type(s.minLevel) ~= "number" or s.minLevel < 1) then Err(where, "bad minLevel") end
             -- v0.2.5 waits: escort / event / respawn need "wait up to" minutes, timed needs the quest's timer
             for _, e in ipairs(PC.WaitsProblems(s, Fm)) do Err(where, e) end
@@ -568,6 +571,12 @@ function PC.Check(pack, opts)
         exploits = opts.exploits })
     for _, e in ipairs(perr) do errs[#errs + 1] = (opts.name or "?") .. ": " .. e end
     report.paths = pwarn
+    -- B3 / B2: a `ride` step names a known leg, stands at its dock, and fits the pack's side
+    if opts.travel ~= false then
+        for _, e in ipairs(PC.RideCheck(routes, opts.travel or PC.Travel(), pack.faction, opts.mapSizes)) do
+            errs[#errs + 1] = (opts.name or "?") .. ": " .. e
+        end
+    end
     report.lint = PC.Lint(pack, routes, opts)
     -- NPC points against the NPC's real spawns (far off = error, a bit off or no data = warning)
     report.npc = {}
@@ -577,6 +586,74 @@ function PC.Check(pack, opts)
         report.npc = nwarn
     end
     return errs, report, routes
+end
+
+-- ------------------------------------------------------------------ travel table (B3) and the `ride` step (B2)
+-- packs-src\travel\travel.lua (made by tools\import\travel.lua); false when it is missing (rules skipped).
+local TravelData
+PC.TRAVEL_FILE = "packs-src/travel/travel.lua"
+function PC.Travel()
+    if TravelData == nil then
+        TravelData = PC.Lib().LoadData(PC.TRAVEL_FILE) or false
+    end
+    return TravelData
+end
+-- Errors for `ride` steps: `leg` must be a leg of the travel table, the step's map / x / y within the leg's dock
+-- radius (when the step has a spot), and the leg's faction "both" or the pack's.
+function PC.RideCheck(routes, travel, faction, sizes)
+    local errs = {}
+    if not travel then return errs end
+    sizes = sizes or PC.MapSizes()
+    local legs = {}
+    for _, l in ipairs(travel.legs or {}) do legs[l.id] = l end
+    for _, r in ipairs(routes) do
+        for i, s in ipairs(r.steps) do
+            if s.type == "ride" then
+                local where = r.id .. " #" .. i .. " " .. tostring(s.id) .. ": "
+                local l = s.leg and legs[s.leg]
+                -- B2: a ride is one fixed leg in the route's order, never one of an any-order group
+                if s.anyOrder then errs[#errs + 1] = where .. "ride: not inside an anyOrder group" end
+                if not l then
+                    errs[#errs + 1] = where .. "ride: leg '" .. tostring(s.leg) .. "' is not in packs-src\\travel\\travel.lua"
+                else
+                    if l.faction ~= "both" and faction ~= "Neutral" and l.faction ~= faction then
+                        errs[#errs + 1] = where .. "ride: leg " .. l.id .. " is " .. l.faction .. " only"
+                    end
+                    if s.map and s.x and s.y then
+                        local d, size = l.dock, sizes[s.map]
+                        if s.map ~= d[1] then
+                            errs[#errs + 1] = where .. ("ride: the step is on map %d, the dock of %s on %d"):format(s.map, l.id, d[1])
+                        elseif size then
+                            local dx, dy = (s.x - d[2]) * size[1] / 100, (s.y - d[3]) * size[2] / 100
+                            local yd = math.sqrt(dx * dx + dy * dy)
+                            if yd > (d[4] or 25) then
+                                errs[#errs + 1] = where .. ("ride: %d yd from the dock of %s (at most %d)"):format(math.floor(yd), l.id, d[4] or 25)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return errs
+end
+
+-- B2 migration help (WARN): a note / goto whose text says boat / zeppelin / tram / ferry is a leg the `ride` step
+-- does better (arrow to the dock, wait line, ticks on arrival).
+PC.RIDE_WORDS = { "boat", "zeppelin", "tram", "ferry" }
+function PC.RideLint(r, W)
+    for i, s in ipairs(r.steps) do
+        if (s.type == "note" or s.type == "goto") and type(s.text) == "string" then
+            local t = s.text:lower()
+            for _, w in ipairs(PC.RIDE_WORDS) do
+                if t:find("take the [%a' ]-" .. w .. "%f[%A]") then
+                    W(r.id .. " #" .. i .. " " .. tostring(s.id), ("a %s leg as a %s step: use type = \"ride\", leg = \"<from>><to>\"")
+                        :format(w, s.type))
+                    break
+                end
+            end
+        end
+    end
 end
 
 -- ------------------------------------------------------------------ NPC distance check
@@ -746,6 +823,7 @@ function PC.Lint(pack, routes, opts)
     for _, r in ipairs(routes) do
         OnWayLint(r, W)
         PC.WaitsLint(r, knownWaits, W)
+        PC.RideLint(r, W)
         local accepted, inLog, logN = {}, {}, 0
         local level, bound = startLevel, pack.startInn ~= nil
         local nodes = {}

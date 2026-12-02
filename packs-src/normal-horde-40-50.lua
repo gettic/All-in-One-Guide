@@ -43,7 +43,7 @@ return {
     levels = { 40, 50 },
     conditions = "faction=Horde",
     joins = { pack = "normal-horde-50-60", step = "h5-start" },
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-horde-40-50.lua at the matching GitHub tag",
@@ -98,7 +98,7 @@ return {
                 { id = "tn1-ti-8365", type = "turnin", quest = 8365, npc = 15165, map = 1446, x = 66.6, y = 22.3, xp = 3900, qname = "Pirate Hats Ahoy!", text = "Turn in {quest} to Haughty Modiste", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "tn1-ti-2873", type = "turnin", quest = 2873, npc = 7881, map = 1446, x = 67.1, y = 24, xp = 3900, qname = "Stoley's Shipment", text = "Turn in {quest} to Stoley", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "tn1-acc-2874", type = "accept", quest = 2874, npc = 7881, map = 1446, x = 67.1, y = 24, qname = "Deliver to MacKinley", text = "Accept {quest} from Stoley (MacKinley is in Booty Bay, later)", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "tn1-boat", type = "goto", map = 2548, x = 78.6, y = 54, r = 30, why = "The Riverglades next: their quests fit 40-44, and the boat leaves from this port", text = "Take the boat from Steamwheedle Port over the sea to Powderfuse Port in the Riverglades", src = "wiki", seen = "2026-11", confirmed = false },
+                { id = "tn1-boat", type = "ride", leg = "steamwheedle>powderfuse", why = "The Riverglades next: their quests fit 40-44, and the boat leaves from this port", text = "Take the boat from Steamwheedle Port over the sea to Powderfuse Port in the Riverglades", src = "wiki", seen = "2026-11", confirmed = false },
             } },
 
             -- ===== Stretch 1: the Riverglades (about 40.5 to 43.5)
@@ -278,7 +278,7 @@ return {
                 { id = "bb-ti-95770", type = "turnin", quest = 95770, npc = 2519, map = 1434, x = 32.3, y = 27.7, xp = 3150, qname = "Locating the Lost City", text = "Turn in {quest} to Kin'weelay", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "bb-ti-589", override = "not inlog=589", type = "turnin", quest = 589, npc = 2519, map = 1434, x = 32.3, y = 27.7, xp = 3900, qname = "The Singing Crystals", text = "Turn in {quest} to Kin'weelay", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "bb-acc-1261", override = "not done=1240", type = "accept", quest = 1261, from = "object", map = 1434, x = 32.2, y = 27.6, qname = "Marg Speaks", text = "Take {quest} from the bubbling cauldron in the camp (the crabs are in Dustwallow, next)", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "bb-zep", type = "goto", map = 1454, x = 45.1, y = 63.9, r = 40, why = "Kalimdor again: Dustwallow, Feralas and Tanaris hold the 45-48 quests", text = "Take the zeppelin from the tower at Grom'gol to Orgrimmar", src = "own" },
+                { id = "bb-zep", type = "ride", leg = "gromgol>orgrimmar", why = "Kalimdor again: Dustwallow, Feralas and Tanaris hold the 45-48 quests", text = "Take the zeppelin from the tower at Grom'gol to Orgrimmar", src = "own" },
             } },
 
             -- ===== Stretch 4: Orgrimmar, then Dustwallow Marsh (about 45 to 45.5)
@@ -489,7 +489,7 @@ return {
                 { id = "og2-acc-649", type = "accept", quest = 649, npc = 6986, map = 1454, x = 59.5, y = 36.6, qname = "Ripple Recovery", text = "Accept {quest} from Dran Droffers in the Drag", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "og2-ti-649", type = "turnin", quest = 649, npc = 6987, map = 1454, x = 59.7, y = 36.9, xp = 440, qname = "Ripple Recovery", text = "Turn in {quest} to Malton Droffers next to him", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "og2-acc-650", type = "accept", quest = 650, npc = 6987, map = 1454, x = 59.7, y = 36.9, qname = "Ripple Recovery", text = "Accept {quest} from Malton Droffers (hand it in in the Hinterlands)", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "og2-zep", type = "goto", map = 1411, x = 50.8, y = 13.6, r = 15, text = "Go to the zeppelin tower outside the north gate, ride it to Tirisfal Glades", src = "own" },
+                { id = "og2-zep", type = "ride", leg = "orgrimmar>undercity", text = "Go to the zeppelin tower outside the north gate, ride it to Tirisfal Glades", src = "own" },
                 { id = "og2-uc", type = "goto", map = 1458, x = 63.3, y = 48.6, r = 20, text = "Go into the Undercity", src = "own" },
                 { id = "og2-acc-2995", type = "accept", quest = 2995, npc = 7825, map = 1458, x = 73.1, y = 32.8, qname = "Lines of Communication", text = "Accept {quest} from Oran Snakewrithe in the Rogues' Quarter (the records are in the Hinterlands)", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "og2-fly-tm", type = "fly", map = 1424, x = 60.1, y = 18.6, text = "Fly from the Undercity to Tarren Mill", src = "questie", seen = "2026-11", confirmed = false },

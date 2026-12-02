@@ -147,6 +147,9 @@ ST.Register("sethearth", {
     Done = function(step, guide)
         if ByHand(step, guide) then return true end
         local bind = GS.bind
+        -- B3 (user's answer 1): the innkeeper's NPC id remembered at the bind (GameState, CONFIRM_BINDER) is the
+        -- step's innkeeper, or stands at the step's spot; the `inn` text stays the fallback
+        if GS.BindNpcHere and GS.BindNpcHere(step) then return true end
         if step.inn and bind == step.inn then return true end
         if not guide then return false end
         guide.marks = guide.marks or {}
@@ -156,6 +159,26 @@ ST.Register("sethearth", {
             return false
         end
         return bind ~= nil and bind ~= seen
+    end,
+})
+
+-- ------------------------------------------------------------------ format 3 (B2)
+-- A boat / zeppelin / tram leg (`leg` = a ns.Travel.Leg id). The row's spot is the dock (the arrow leads there);
+-- the step is done on arrival within the leg's `to` radius by any way (the ride, a flight, a portal, the
+-- hearthstone), latched like goto; never while dead or on a flight; Next ticks it too. No leg: by hand only.
+-- The phase (to the dock / waiting / on board) is Engine\Ride.lua's, display only.
+ST.Register("ride", {
+    events = { "Position", "ZoneChanged", "PauseChanged", "DeadChanged" }, text = "STEP_RIDE", driver = "ride",
+    travel = true, position = true, manualDone = true,
+    Done = function(step, guide)
+        if ByHand(step, guide) then return true end
+        if guide and guide.reached[step.id] then return true end
+        local to = ns.Ride and ns.Ride.To(step)
+        if not to or GS.dead or GS.taxi then return false end
+        local d = Geo.PlayerDistance(to.map, to.x, to.y)
+        if not (d and d <= to.r) then return false end
+        if guide then guide.reached[step.id] = true end
+        return true
     end,
 })
 

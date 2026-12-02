@@ -35,6 +35,7 @@ ns.Locale.Add("enUS", {
     HELP_RESETPOS = "reset the guide window and arrow positions",
     HELP_LANG = "language: en, da or auto (used after a reload)",
     HELP_GUIDE = "open a guide by name (no name: list the guides)",
+    HELP_START = "start the route at your level",
     HELP_SELFTEST = "check that the addon works (short report to copy)",
 
     -- language (the language names "English" / "Dansk" are never translated)
@@ -67,6 +68,22 @@ ns.Locale.Add("enUS", {
     PLAY_NEXT = "Play next",
     PLAY_NEXT_BLURB = "Your route is finished: this one goes on from there",
     PLAY_NEXT_COMBAT = "the next route opens when the fight is over. Click Play next again then.",
+    -- v0.3 B1 "Start at my level": {level} = the character's level, {zone} = the zone of the first quest,
+    -- {place} = the route's section there (a town or hub), {guide} = the route's title, {old} = the open route's title
+    STARTAT_OFFER = "Level {level}: start at {zone}?",
+    STARTAT_OFFER_WHY = "{guide}, from {place}. Earlier quests below your level are left out.",
+    STARTAT_OFFER_CHAT = "you're level {level}. Click Start here in the guide window to start at {zone}, or type /aog start.",
+    STARTAT_BUTTON = "Start here",
+    STARTAT_NO = "Don't ask again",
+    STARTAT_UNDO = "Started at {zone}",
+    STARTAT_CHAT = "{guide} now starts at {zone}, for level {level}. Type /aog undo to go back.",
+    STARTAT_COMBAT = "you can start at your level when the fight is over. Click Start here again then.",
+    STARTAT_NONE = "there's no better starting spot for level {level}.",
+    STARTAT_CARD = "Start at my level",
+    STARTAT_CARD_LINE = "Level {level}: {zone}",
+    STARTAT_BLURB = "Leaves out the quests below your level",
+    DIALOG_STARTAT = "Start {guide} at {zone}?\nYour progress in {old} is kept.",
+    DIALOG_STARTAT_SAME = "Jump ahead in {guide} to {zone}?\nWhat you've done so far is kept.",
     -- v0.2.5 end card / missing pack card (the window)
     END_DONE = "{guide} finished!",
     END_LEVEL = "Level {level} reached.",
@@ -90,6 +107,18 @@ ns.Locale.Add("enUS", {
     WAITS_OVER_ESCORT = "Still taken? Skip it for now",
     WAITS_OVER_EVENT = "Not here yet? Skip it for now",
     WAITS_OVER_RESPAWN = "Still gone? Skip it for now",
+    -- B2 ride step (boat / zeppelin / tram): the waits line by phase (Engine\Ride.lua)
+    RIDE_GO_BOAT = "Go to the end of the pier",
+    RIDE_GO_ZEPPELIN = "Go up the zeppelin tower",
+    RIDE_GO_TRAM = "Go to the tram platform",
+    RIDE_WAIT_BOAT = "Wait here for the boat",
+    RIDE_WAIT_ZEPPELIN = "Wait here for the zeppelin",
+    RIDE_WAIT_TRAM = "Wait here for the tram",
+    RIDE_EVERY = "{wait} · about every {n} min",   -- {wait} = RIDE_WAIT_*; the time waited follows
+    RIDE_ON_BOAT = "On the boat: ticks when you arrive",
+    RIDE_ON_ZEPPELIN = "On the zeppelin: ticks when you arrive",
+    RIDE_ON_TRAM = "On the tram: ticks when you arrive",
+    FEAT_RIDE = "boat and zeppelin steps",
     GUIDE_LIST = "guides you can open: {list}. Type /aog guide <name>.",
     GUIDE_UNKNOWN = "there is no guide called \"{word}\". Guides you can open: {list}.",
     DIALOG_ROUTE = "A longer route for your start is installed: {guide}. Switch to it? Your progress comes along.",
@@ -159,6 +188,7 @@ ns.Locale.Add("enUS", {
     STEP_HEARTH = "Use your hearthstone",
     STEP_GETFP = "Get the flight path here",
     STEP_SETHEARTH = "Set your hearthstone here",
+    STEP_RIDE = "Take the boat, zeppelin or tram",   -- format 3 (B2)
     STEP_NA = "Not on WoW Forever: skipped",
     GOAL_XP = "XP to level {level}",              -- goal line under a level / grind step
     OPTIONAL_LINE = "Optional: {text}",           -- an optional step shown as a background goal
@@ -231,6 +261,7 @@ ns.Locale.Add("enUS", {
     NOTICE_WHY = "Why am I seeing this?",
     NOTICE_FROM = "From: {part}",               -- {part} = one of the FEAT_ names
     NOTICE_OFF = "Turn it off: {how}",
+    NOTICE_RIGHT = "Right-click: Later / {first}",
     MENU_ARROW_SCALE = "Arrow size: {n}%",
     MENU_ARROW_ALPHA = "Arrow opacity: {n}%",
     MENU_ARROW_CLICK = "Click through the arrow",
@@ -270,6 +301,8 @@ ns.Locale.Add("enUS", {
     VIA_KIND_GATE = "Through the gate",
     VIA_KIND_TRAM = "Take the tram",
     VIA_KIND_PATH = "Follow the path",
+    VIA_KIND_LIFT = "Take the lift",               -- B3 connectors (Undercity, Thunder Bluff, ...)
+    VIA_KIND_PORTAL = "Through the portal",
     HUNT_HINT = "Kill as you go: spot {i} of {n}",
     HUNT_COMBAT = "Arrow waits until the fight ends",
     -- spawn spots (Engine\Spots.lua): {n} = spots not cleared yet; {min} = minutes, always an estimate ("~")
@@ -682,6 +715,7 @@ ns.Locale.Add("enUS", {
     FEAT_LOSTQUEST = "lost quests",
     REPORT_HOW_LOST = "lost",
     NPC_WHY_LOST = "lost quest",
+    NPC_WHY_START = "below your start spot",
 
     -- Tooltip step line (UI\TooltipStep.lua): one line at the bottom of a mob / NPC / object tooltip.
     -- {text} = the game's objective text with its count ("Kobold Vermin slain 4/10") or our step text
@@ -747,6 +781,10 @@ ns.Locale.Add("enUS", {
     VERB_HEARTH = "Hearth to|Hearth|Set your hearthstone",
     VERB_GRIND = "Grind",                       -- (a grind / level step's "Reach level" keeps the step's own kind)
     VERB_LEVEL = "Level up",
+    -- B2 ride step: the first word is the next-row tag ("BOAT"); the others colour a step text's start
+    VERB_BOAT = "Boat|Take the boat|Take the ferry",
+    VERB_ZEPPELIN = "Zeppelin|Take the zeppelin",
+    VERB_TRAM = "Tram|Take the Deeprun Tram|Take the tram",
     TAG_NOTE = "Note",                          -- next step's tag when its text has no verb (shown in capitals)
     CHIP_LEVEL = "Level {level}",
     CHIP_LEVEL_XP = "Level {level} · {pct} % XP",

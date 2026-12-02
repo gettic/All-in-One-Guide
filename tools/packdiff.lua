@@ -21,7 +21,7 @@ PD.Lib = Lib
 -- fields compared for the changelog (in this order)
 PD.FIELDS = { "type", "quest", "npc", "map", "x", "y", "r", "text", "da", "cond", "flags", "src", "level", "item",
     "count", "obj", "useItem", "node", "inn", "pre", "xp", "why", "minLevel", "override", "whileUntil", "leadsTo",
-    "anyOrder", "dungeon" }
+    "anyOrder", "dungeon", "leg" }
 
 local function Same(a, b)
     if type(a) ~= type(b) then return false end

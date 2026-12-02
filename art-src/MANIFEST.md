@@ -16,8 +16,9 @@ All files: TGA, 32-bit BGRA, straight alpha, uncompressed (type 2), bottom-left 
 | `glyphs2.tga` | 256x32 | 32 KB | `build_window_art.py` | NOW window + main window buttons: grip, attach, detach, search, resize (cells below); cell 7: the title-bar logo (full colour) | NOW + main window, Dark (Blizzard theme fallback) |
 | `emblems.tga` | 256x64 | 64 KB | `build_window_art.py` | guide emblems (shields) on the main window's Guides cards (regions below) | main window, all themes |
 | `round.tga` | 256x64 | 64 KB | `build_round.py` | rounded window look (4e): window panel / border / shadow 9-slices, small rounded 9-slice, target crosshair, rounded button frame, tile icons (regions below) | one-window look, Dark |
+| `glyphs3.tga` | 256x32 | 32 KB | `build_glyphs3.py` | ride step (B2): boat / zeppelin / tram 32 px glyphs (cells 0-2) and their 16 px row tiles (cell 3); cells 4-7 free (cells below) | ride step, Dark (Blizzard theme fallback) |
 
-**Total raw texture memory: 660 KB** (old budget 600 KB: `round.tga` (64 KB, asked for by the guide-window-look build plan) goes 60 KB over it; zipped it adds only ~6 KB).
+**Total raw texture memory: 692 KB** (old budget 600 KB: `round.tga` (64 KB, asked for by the guide-window-look build plan) goes 60 KB over it; zipped it adds only ~6 KB. `glyphs3.tga` (32 KB, ride step B2, 2026-11-30) adds 32 KB raw, under 2 KB zipped).
 
 Note for the `.toc`: the build plan says `IconTexture: ...\media\logo`, but the file is `logo_64` (no `logo.tga` exists). Point `IconTexture` at `Interface\AddOns\AllinOneGuide\media\logo_64`.
 
@@ -67,6 +68,18 @@ One row of 8 cells, 32x32 each; cell `i`: l = `i/8`, r = `(i+1)/8`, **t = 0, b =
 | 7 | (logo) | the title-bar logo, full colour, see "Title-bar logo" below (not a slot) | | | | | |
 
 The lock in the NOW strip reuses `glyph.btn.lock` / `glyph.btn.unlock` (`glyphs.tga` slots 26 / 27).
+
+## glyphs3.tga cells
+
+256x32, one row of 8 cells, 32x32 each, like `glyphs2.tga`; cell `i`: l = `i/8`, r = `(i+1)/8`, t = 0, b = 1. Added 2026-11-30 for the B2 `ride` step (user's pick: three icons, direction A "plain silhouettes"). Our own drawings; one shape per vehicle, the 32 px glyph is the 16 px tile symbol drawn at 0.90 scale with the glyphs.tga rim. Suggested tint for all three: tile `#6C7FE0` (indigo) with a white symbol, verb text `#9AA8F2`.
+
+| Cell | Key | Picture | l | r | t | b | Shown |
+|---|---|---|---|---|---|---|---|
+| 0 | `glyph.step.boat` | sailing ship, side view (main sail + jib, hull) | 0.000 | 0.125 | 0.000 | 1.000 | 32 px, 3D view last fallback only |
+| 1 | `glyph.step.zeppelin` | airship, side view (envelope, tail fins, gondola on struts) | 0.125 | 0.250 | 0.000 | 1.000 | same |
+| 2 | `glyph.step.tram` | tram car, front view on a rail | 0.250 | 0.375 | 0.000 | 1.000 | same |
+| 3 | (tile symbols) | four 16x16 tile-symbol cells in round.tga style (white, no rim, drawn on `tile.base`): `tile.boat` top left (0.375, 0.4375, 0.0, 0.5), `tile.zeppelin` top right (0.4375, 0.5, 0.0, 0.5), `tile.tram` bottom left (0.375, 0.4375, 0.5, 1.0), bottom right empty | 0.375 | 0.500 | 0.000 | 1.000 | 12-16 px |
+| 4-7 | (free) | empty | | | | | |
 
 ## Title-bar logo (glyphs2.tga cell 7)
 

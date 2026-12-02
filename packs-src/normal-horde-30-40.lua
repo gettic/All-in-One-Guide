@@ -49,7 +49,7 @@ return {
     conditions = "faction=Horde",
     startInn = "Freewind Post",   -- the 20-30 route binds the hearthstone at Freewind Post (tn-bind)
     joins = { pack = "normal-horde-40-50", step = "h4-start" },
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-horde-30-40.lua at the matching GitHub tag",
@@ -224,7 +224,7 @@ return {
                 { id = "rt3-acc-1180", type = "accept", quest = 1180, npc = 3391, map = 1413, x = 62.7, y = 36.2, qname = "Goblin Sponsorship", text = "Accept {quest} from Gazlowe", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "rt3-ti-1111", type = "turnin", quest = 1111, override = "not inlog=1111", npc = 3453, map = 1413, x = 63.4, y = 38.5, xp = 1400, qname = "Wharfmaster Dizzywig", text = "Turn in {quest} to Dizzywig on the dock", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "rt3-acc-1112", type = "accept", quest = 1112, cond = "level>=30", override = "not done=1111", npc = 3453, map = 1413, x = 63.4, y = 38.5, qname = "Parts for Kravel", text = "Accept {quest} from Dizzywig (Kravel is on the flats, at the end)", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "sf3-boat", type = "goto", map = 1434, x = 25.9, y = 73.1, r = 30, text = "Take the boat from the Ratchet dock to Booty Bay", src = "own" },
+                { id = "sf3-boat", type = "ride", leg = "ratchet>booty-bay", text = "Take the boat from the Ratchet dock to Booty Bay", src = "own" },
             } },
             { title = "Booty Bay", steps = {
                 { id = "bb-fp", type = "getfp", map = 1434, x = 26.9, y = 77.1, text = "Talk to the wind rider master in Booty Bay to learn the flight path", src = "own" },
@@ -330,11 +330,12 @@ return {
                 { id = "stl-ti-79980", type = "turnin", quest = 79980, from = "object", obj = { 424012 }, override = "not inlog=79980", map = 1442, x = 39.6, y = 49.9, xp = 195, qname = "Scramble", text = "Turn in {quest} at the mound of dirt just north", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "stl-acc-79974", type = "accept", quest = 79974, from = "object", obj = { 424012 }, pre = { 79980 }, override = "not done=79980", map = 1442, x = 39.6, y = 49.9, qname = "Wet Job", text = "Accept {quest} from the mound (it ends at the Loch Modan dam, on the walk to the Badlands)", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "stl-fly-og", type = "fly", override = "not inlog=79974", why = "Orgrimmar again: its zeppelin goes to Tirisfal, on to Tarren Mill", map = 1454, x = 45.1, y = 63.9, text = "Fly from Sun Rock to Orgrimmar", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "stl-zep", type = "goto", override = "not inlog=79974", map = 1411, x = 50.8, y = 13.6, r = 15, text = "Go to the zeppelin tower outside the north gate", src = "own" },
+                { id = "stl-zep", type = "ride", leg = "orgrimmar>undercity", override = "not inlog=79974", text = "Take the zeppelin from the tower outside Orgrimmar to Tirisfal Glades", src = "own" },
             } },
             -- ===== Stretch 5: the zeppelin from Grom'gol, the Undercity, Hillsbrad and Alterac (about 34 to 35)
             { title = "Tarren Mill and Alterac", steps = {
-                { id = "hb3-zep", type = "goto", map = 1420, x = 61.8, y = 59.2, r = 30, text = "Ride the zeppelin to the Tirisfal tower", src = "own" },
+                -- B2: one ride per zeppelin; with Wet Job (79974) in the log you came on the Orgrimmar one (stl-zep)
+                { id = "hb3-zep", type = "ride", leg = "gromgol>undercity", override = "inlog=79974", text = "Ride the zeppelin to the Tirisfal tower", src = "own" },
                 { id = "hb3-acc-1164", type = "accept", quest = 1164, npc = 4486, map = 1458, x = 63.8, y = 49.5, qname = "To Steal From Thieves", text = "Go into the Undercity, accept {quest} from Genavie Callow (the Dabyrie farm is in Arathi)", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "hb3-fly", type = "fly", map = 1424, x = 60.1, y = 18.6, why = "Tarren Mill again: its 33-36 quests open now", text = "Fly from the Undercity to Tarren Mill", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "hb3-acc-552", type = "accept", quest = 552, npc = 2429, map = 1424, x = 63.9, y = 19.7, qname = "Helcular's Revenge", text = "Accept {quest} from Novice Thaivand", src = "questie", seen = "2026-11", confirmed = false },
@@ -672,7 +673,7 @@ return {
                 { id = "sf4-fly-tm-uc", type = "fly", override = "not done=79976", why = "The Undercity as before: Genavie and the zeppelin to Kalimdor", map = 1420, x = 60.7, y = 58.8, text = "Go back west to Tarren Mill and fly to the Undercity", src = "own" },
                 { id = "sf4-fly-uc", type = "fly", override = "done=79976", map = 1420, x = 60.7, y = 58.8, why = "The Undercity again: Genavie takes the Dabyrie heads, and the zeppelin to Kalimdor leaves from Tirisfal", text = "Fly from Rog'mar to the Undercity", src = "own" },
                 { id = "sf4-ti-1164", type = "turnin", quest = 1164, npc = 4486, map = 1458, x = 63.8, y = 49.5, xp = 2800, why = "The Undercity again: Genavie takes the Dabyrie heads", qname = "To Steal From Thieves", text = "Turn in {quest} to Genavie Callow in the Undercity", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "sf4-zep", type = "goto", map = 1411, x = 50.8, y = 13.5, r = 30, why = "Back to Kalimdor: the goblin quests end in Thousand Needles and on the Shimmering Flats", text = "Take the zeppelin from the Tirisfal tower to Orgrimmar", src = "own" },
+                { id = "sf4-zep", type = "ride", leg = "undercity>orgrimmar", why = "Back to Kalimdor: the goblin quests end in Thousand Needles and on the Shimmering Flats", text = "Take the zeppelin from the Tirisfal tower to Orgrimmar", src = "own" },
                 { id = "sf4-ti-1436", type = "turnin", quest = 1436, override = "not inlog=1436", npc = 5640, map = 1454, x = 22.6, y = 52.6, xp = 2650, why = "Orgrimmar again: Keldran takes the last Ghost Walker report, on the way from the zeppelin", qname = "Alliance Relations", text = "Turn in {quest} to Keldran in the Valley of Spirits", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sf4-trn", include = "cityTrain" },
                 { id = "sf4-fly", type = "fly", map = 1441, x = 45.1, y = 49.1, why = "Back to Thousand Needles: the goblin quests from Booty Bay, Ratchet and the Badlands end there", text = "Fly from Orgrimmar to Freewind Post", src = "questie", seen = "2026-11", confirmed = false },

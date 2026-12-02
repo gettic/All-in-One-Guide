@@ -195,6 +195,17 @@ ns.Theme.Register("Dark", {
     ["color.verb.level"] = "=tile.level",
     ["color.tile.getfp"] = "=verb.fly",
     ["color.tile.sethearth"] = "=verb.hearth",
+    -- B2 ride step (user's pick 2026-11-30): one indigo for all three kinds, white symbol
+    ["color.verb.ride"] = { "#9AA8F2", 1 },     -- ~7:1 on #0A0A0B
+    ["color.tile.ride"] = { "#6C7FE0", 1 },
+    ["color.tile.boat"] = "=tile.ride",
+    ["color.tile.zeppelin"] = "=tile.ride",
+    ["color.tile.tram"] = "=tile.ride",
+    ["color.icon.ride"] = "=tile.ride",          -- 3D-view plate / badge tint for the glyphs
+    -- (the verb words "Take the boat" ... are their tile kind's: one ride colour for all three)
+    ["color.verb.boat"] = "=verb.ride",
+    ["color.verb.zeppelin"] = "=verb.ride",
+    ["color.verb.tram"] = "=verb.ride",
     ["color.tile.open"] = { "#8A8F98", 1 },
     ["color.tileDark"] = { "#2A1F00", 1 },    -- symbol on the light (yellow / orange) tiles
 
@@ -331,6 +342,9 @@ ns.Theme.Register("Dark", {
     ["slot.badge.hearth"] = "glyph.step.hearth",
     ["slot.badge.getfp"] = "glyph.step.getfp",
     ["slot.badge.sethearth"] = "glyph.step.sethearth",
+    ["slot.badge.boat"] = "glyph.step.boat",
+    ["slot.badge.zeppelin"] = "glyph.step.zeppelin",
+    ["slot.badge.tram"] = "glyph.step.tram",
     ["slot.notice.hearth"] = "glyph.notice.hearth",
     ["slot.notice.flight"] = "glyph.notice.flight",
     ["slot.notice.useitem"] = "glyph.notice.useitem",
@@ -383,6 +397,9 @@ ns.Theme.Register("Dark", {
     ["slot.tile.grind"] = "tile.grind",
     ["slot.tile.getfp"] = "tile.getfp",
     ["slot.tile.sethearth"] = "tile.sethearth",
+    ["slot.tile.boat"] = "tile.boat",
+    ["slot.tile.zeppelin"] = "tile.zeppelin",
+    ["slot.tile.tram"] = "tile.tram",
 
     -- motion (seconds; 0 with reduced motion)
     ["motion.flash"] = 0.7,

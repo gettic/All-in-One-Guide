@@ -108,7 +108,7 @@ end
 
 -- "Why am I seeing this?": which part sent it and its off switch (lines for the hover tooltip).
 local SOURCE = { reminders = "STEPS", logfull = "QUESTS", undo = "STEPS", lang = "OTHER", selftest = "SELFTEST", conflicts = "LINK",
-    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS" }
+    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS", startat = "STEPS" }
 function N.Why(n)
     local L = ns.L
     local part = SOURCE[n.source or ""] or SOURCE[n.id] or SOURCE[n.kind] or "OTHER"
@@ -119,6 +119,7 @@ function N.Why(n)
         local how = n.source == "reminders" and n.id == "useitem"
             and ns.U.Fill(L.MENU_REMINDER, { level = L.REMINDER_OFF }) or L.NOTICE_HIDE_KIND
         lines[#lines + 1] = ns.U.Fill(L.NOTICE_OFF, { how = how })
+        lines[#lines + 1] = ns.U.Fill(L.NOTICE_RIGHT, { first = (type(n.menu) == "table" and n.menu[1] and n.menu[1].text) or L.NOTICE_HIDE_CHAR })
     end
     return lines
 end

@@ -62,7 +62,9 @@ return {
     neverUseDa = { "officiel", "godkendt af blizzard", "udnyt fejl", "donér", "doner til", "garanteret", "hurtigste" },
     -- pack step texts (English) start with one of these (warning); v0.2 step kinds added
     firstWords = { "Accept", "Turn in", "Kill", "Loot", "Collect", "Pick up", "Go", "Follow", "Leave", "Reach",
-        "Use", "Fly", "Learn", "Train", "Set", "Talk to", "Get", "Cross" },
+        "Use", "Fly", "Learn", "Train", "Set", "Talk to", "Get", "Cross",
+        -- B2 ride steps (the window's VERB_BOAT / VERB_ZEPPELIN / VERB_TRAM)
+        "Take the boat", "Take the ferry", "Take the zeppelin", "Take the Deeprun Tram", "Take the tram" },
     -- kill / collect steps say how many and where, unless they name one target ("Kill the big scorpid")
     countVerbs = { "Kill", "Loot", "Collect", "Pick up" },
     placeWords = { "in", "at", "near", "around", "from", "by", "inside", "outside", "on", "as you go", "along" },

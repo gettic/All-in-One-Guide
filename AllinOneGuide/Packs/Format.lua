@@ -6,14 +6,18 @@
 local _, ns = ...
 -- Format 2 (v0.2) adds step types, the `optional` flag and extra keys; rows look the same, so a v0.1 reader
 -- shows the new types as manual steps (packs using them write formatVersion = 2, minFormat = 1).
-local Fm = { VERSION = 2 }
+-- Format 3 (v0.3, B2) adds the `ride` step (boat / zeppelin / tram) and its `leg` key (a `ns.Travel.Leg` id);
+-- packs using it write formatVersion = 3, minFormat = 1, so an older reader shows the ride as a manual step.
+local Fm = { VERSION = 3 }
 ns.Format = Fm
 
 Fm.FIELDS = { "id", "type", "quest", "npc", "map", "x", "y", "r", "text", "da", "flags", "cond", "src", "extra" }
 Fm.TYPES = { accept = true, turnin = true, objective = true, ["goto"] = true, level = true,
     -- format 2
     learn = true, fly = true, getfp = true, sethearth = true, hearth = true, useitem = true, train = true, note = true,
-    grind = true }
+    grind = true,
+    -- format 3
+    ride = true }
 Fm.FLAGS = { elite = true, group = true, deadly = true, ahStep = true, tradeStep = true, extra = true, future = true,
     noAutoAccept = true, walk = true, leaveArea = true, grind = true,
     optional = true }   -- format 2
@@ -39,7 +43,9 @@ Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "st
     path = "path", pathSrc = "string", pathOpen = "bool", pathR = "number",
     -- v0.2.5 waits: what the quest makes you wait for (escort / timed / event / respawn), "wait up to N min",
     -- the quest's own timer in minutes (timed)
-    waits = "string", waitMin = "number", timeLimit = "number" }
+    waits = "string", waitMin = "number", timeLimit = "number",
+    -- format 3 (B2): the travel-table leg a `ride` step takes ("menethil>auberdine"; ns.Travel.Leg)
+    leg = "string" }
 -- the `waits` words (packcheck; the window's countdown)
 Fm.WAITS = { escort = true, timed = true, event = true, respawn = true }
 Fm.DEFAULT_RADIUS = 10

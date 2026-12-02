@@ -115,6 +115,26 @@ shows the new types as plain manual steps and ignores the new keys.
 | `waitMin` (v0.2.5) | `escort` / `event` / `respawn`: wait up to this many minutes (1-60, needed) |
 | `timeLimit` (v0.2.5) | `timed`: the quest's own timer in minutes (1-180, needed); packcheck warns on a hearth / fly / ride leg while it runs and when the steps' `estMin` from accept to turn-in add up to more. `tools\data\quest-waits.lua` lists the known timed quests (CMaNGOS LimitTime) and escorts: a route step for one without `waits` gets a warning |
 
+### Format 3 (v0.3, B2): the `ride` step
+
+A boat, zeppelin or tram leg. The writer names only the leg; packs using it write `formatVersion = 3, minFormat = 1`
+(an older reader shows it as a plain step with its text and "next").
+
+```lua
+{ id = "wet2-boat", type = "ride", leg = "menethil>auberdine", text = "Take the boat from Menethil to Auberdine", src = "own" },
+```
+
+| Type | Done when | Needs |
+|---|---|---|
+| `ride` | arrival within the leg's `to` radius by any way (the ride, a flight, a portal, the hearthstone), or "next"; never while dead or on a flight | `leg` (an id of `ns.Travel.Leg`, `packs-src\travel\travel.lua`: `"<from>><to>"`, e.g. `orgrimmar>undercity`, `stormwind>ironforge`) |
+
+- `map` / `x` / `y` / `r` are the dock (where the arrow leads and the player waits); the build fills them from the
+  leg when the step has none. The addon reads the destination, kind (boat / zeppelin / tram) and "about every N min"
+  from the travel table at runtime.
+- The window: "Go to the end of the pier" > "Wait here for the boat · about every 5 min" + the time waited > "On the
+  boat: ticks when you arrive" (the arrow hides on board). Display only; the phase never ticks or skips the step.
+- `travel = true`: auto-skipped when the step it leads to is done, like `goto` / `fly`. No `onWay`, no `anyOrder`.
+
 Header extras: `startInn` (the hearthstone is already set at the start), `knownNodes` (taxi nodes known at the start),
 `xpModel = true` (warn when the XP model doesn't reach a `minLevel`), `phase` (the WoW Forever content phase the
 pack is written for, a number; it is copied into the compiled header, `tools\packdiff.lua` reports a change, the
@@ -249,6 +269,11 @@ no `why`, a level step more than 3 levels up with few hand-ins between, a grind 
 `sethearth` (or `startInn`), `fly` to a `node` before its `getfp` (or `knownNodes`), an unknown map id, the same
 `dungeon` more than 2 visits in a row, and with `--previous <folder>` an id from the last release that is gone
 without `retiredSteps` / `renamedSteps`.
+
+Ride steps (format 3, B2): a `leg` that isn't in `packs-src\travel\travel.lua`, a leg of the other faction, a step
+spot on another map or further than the dock radius from the leg's dock, a `ride` with `anyOrder` and an `onWay` on a
+`ride` are errors; a `note` / `goto` whose text says "take the ... boat / zeppelin / tram / ferry" is a `WARN`
+(migration help: use a `ride` step).
 
 ### Text style lint (`tools\textlint.lua`, from v0.1.1)
 

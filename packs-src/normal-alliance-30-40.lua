@@ -30,7 +30,7 @@ return {
     levels = { 29, 40 },
     conditions = "faction=Alliance",
     joins = { pack = "normal-alliance-40-50", step = "a4-start" },
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-alliance-30-40.lua at the matching GitHub tag",
@@ -403,7 +403,7 @@ return {
                 { id = "if3-train", type = "train",
                   text = "Train your new ranks at your class trainer",
                   src = "own" },
-                { id = "if3-tram", type = "note",
+                { id = "if3-tram", type = "ride", leg = "ironforge>stormwind",
                   text = "Take the Deeprun Tram to Stormwind",
                   src = "own" },
                 { id = "sw3-ti-563", type = "turnin", quest = 563, npc = 2439, map = 1453, x = 75.8, y = 36.7, xp = 3200,
@@ -491,7 +491,7 @@ return {
 
             -- Warriors only: the Berserker Stance quest is on Fray Island in the Barrens, one boat ride from Booty Bay.
             { title = "Warriors: the Fray Island trip", steps = {
-                { id = "war3-boat", type = "note", cond = "class=WARRIOR",
+                { id = "war3-boat", type = "ride", leg = "booty-bay>ratchet", cond = "class=WARRIOR",
                   why = "Warriors only: Berserker Stance comes from Klannoc Macleod on Fray Island, a boat ride away",
                   text = "Take the boat from the Booty Bay dock to Ratchet",
                   src = "own" },
@@ -521,7 +521,7 @@ return {
                   qname = "The Windwatcher",
                   text = "Accept {quest} from Klannoc (it ends in Alterac, on the way later)",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "war3-back", type = "note", cond = "class=WARRIOR",
+                { id = "war3-back", type = "ride", leg = "ratchet>booty-bay", cond = "class=WARRIOR",
                   text = "Take the boat from Ratchet back to Booty Bay",
                   src = "own" },
             } },
@@ -793,7 +793,7 @@ return {
                 { id = "dw3-ti-1301", type = "turnin", quest = 1301, npc = 5082, map = 1437, x = 10.8, y = 60.4, xp = 690, qname = "James Hyal", text = "Turn in {quest} to Vincent Hyal in the inn", src = "questie", seen = "2026-11", confirmed = false, override = "not inlog=1301" },
                 { id = "dw3-acc-1302", type = "accept", quest = 1302, pre = { 1301 }, npc = 5082, map = 1437, x = 10.8, y = 60.4, qname = "James Hyal", text = "Accept {quest} from Vincent (for Theramore)", src = "questie", seen = "2026-11", confirmed = false, override = "not done=1301" },
                 { id = "dw3-acc-1132", type = "accept", quest = 1132, npc = 4455, map = 1437, x = 10, y = 58, qname = "Fiora Longears", text = "Accept {quest} from Red Jack Flint on the docks (for Theramore)", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "dw3-boat", type = "note", why = "The only Dustwallow trip: its quests fill the gap before Arathi's 35-39 quests", text = "Take the boat from the Menethil docks to Theramore Isle", src = "own" },
+                { id = "dw3-boat", type = "ride", leg = "menethil>theramore", why = "The only Dustwallow trip: its quests fill the gap before Arathi's 35-39 quests", text = "Take the boat from the Menethil docks to Theramore Isle", src = "own" },
             } },
 
             { title = "Theramore", steps = {

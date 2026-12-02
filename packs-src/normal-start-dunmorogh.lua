@@ -22,7 +22,7 @@ return {
     conditions = "faction=Alliance",
     entry = "race=Dwarf,Gnome",
     joins = { pack = "normal-alliance", step = "wfl-cls-pal-linen" },   -- where the player goes on (read by v0.3 pack chaining)
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     -- audit fix: the letter block was split by race; these rows could never show (other race), so they are gone
     retiredSteps = { "cv-cls-letter.acc-3106", "cv-cls-letter.ti-3106", "cv-cls-letter.acc-3107", "cv-cls-letter.ti-3107",
         "cv-cls-letter.acc-3108", "cv-cls-letter.ti-3108", "cv-cls-letter.acc-3109", "cv-cls-letter.ti-3109",
@@ -1280,7 +1280,7 @@ return {
                 { include = "difTrain10", id = "dif2-trn-if10", cond = "level>=10" },
                 { include = "difPriRace10", id = "dif2-cls-pri-race10", cond = "class=PRIEST and level>=10" },
                 { include = "difWlkVoid1", id = "dif2-cls-wlk-void1", cond = "class=WARLOCK and level>=10" },
-                { id = "dif2-tram", type = "note",
+                { id = "dif2-tram", type = "ride", leg = "ironforge>stormwind",
                   text = "Use the Deeprun Tram in Tinker Town to ride to Stormwind", da = "Brug Deeprun-sporvognen i Tinker Town til at køre til Stormwind",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 -- class: gnome warlock's hand-in in the Mage Quarter, on the way out of Stormwind

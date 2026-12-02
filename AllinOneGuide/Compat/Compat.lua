@@ -754,6 +754,8 @@ function Co.QuestComplete(questID) local f = F.QuestIsComplete return f ~= nil a
 function Co.QuestReady(questID) local f = F.QuestReady return f ~= nil and Co.IsTrue(f(questID)) end
 function Co.OnQuest(questID) local f = F.QuestOnQuest return f ~= nil and Co.IsTrue(f(questID)) end
 function Co.QuestFlagged(questID) local f = F.QuestFlagged return f ~= nil and Co.IsTrue(f(questID)) end
+-- v0.3 B1: the game can tell whether a quest was ever done (else "not done" means "unknown")
+function Co.CanQuestFlagged() return F.QuestFlagged ~= nil end
 function Co.QuestFailed(questID) local f = F.QuestFailed return f ~= nil and Co.IsTrue(f(questID)) end
 -- v0.3 C8: the quest the player is about to abandon (set by the game's own quest log); nil when unknown / secret
 function Co.AbandonQuestId()

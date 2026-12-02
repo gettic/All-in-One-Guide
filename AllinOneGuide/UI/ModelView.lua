@@ -22,6 +22,7 @@ local Th, K, Co = ns.Theme, ns.UIKit, ns.Compat
 local MV = {
     NAME = "AllinOneGuideModel", POSITIONS = { "now", "left", "right", "below", "free" },
     ZOOM_MAX = 0.8, ZOOM_STEP = 0.1, TURN = 0.02, CHECK_AFTER = 0.5, CLEAR_AFTER = 30, DOUBLE = 0.35,
+    CARD_INSET = 3,   -- the "No 3D model" text keeps this far inside the view on each side
     -- beta.13: every new
     -- model starts turned FACING radians (45 degrees) toward the window's text; positive = toward the screen's
     -- right (SetRotation / SetFacing turn counter-clockwise seen from above; 0 looks at the camera)
@@ -87,6 +88,19 @@ function MV.TargetFor(step)
     if svc then
         return { npc = svc, display = ns.ModelIds and ns.ModelIds[svc], key = "n" .. svc, source = "service",
             fallback = kind, thenUnit = true }
+    end
+    -- B2 ride (tos condition 3): the dock NPC's model when the travel table has one, else our boat / zeppelin /
+    -- tram glyph (last fallback). No transport model files: nothing is loaded by file id.
+    if step.type == "ride" then
+        local R = ns.Ride
+        local leg = R and R.Leg(step)
+        local dock = leg and PosInt(leg.npc)
+        if dock then
+            return { npc = dock, display = ns.ModelIds and ns.ModelIds[dock], key = "n" .. dock, source = "service",
+                fallback = kind }
+        end
+        local rk = R and R.Kind(step) or "boat"
+        return { picture = true, kind = rk, key = "k" .. rk, source = "step" }
     end
     local II = ns.ItemIcons
     local item = II and II.Ids and II.Ids(step)[1]
@@ -363,6 +377,13 @@ local function Build()
     card.badge.disc:SetPoint("CENTER", card, "CENTER", 0, 10)
     card.text = K.Text(card, "goal", "modelText", "CENTER")
     card.text:SetPoint("TOP", card.badge.disc, "BOTTOM", 0, -6)
+    -- (fix 2026-12-02: the text had no width and stuck out of the narrow docked view past the window's edge; it
+    -- now keeps inside the view, MV.CARD_INSET from each side, wrapped to at most 2 lines)
+    card.text:SetPoint("LEFT", card, "LEFT", MV.CARD_INSET, 0)
+    card.text:SetPoint("RIGHT", card, "RIGHT", -MV.CARD_INSET, 0)
+    if card.text.SetJustifyH then card.text:SetJustifyH("CENTER") end
+    if card.text.SetWordWrap then card.text:SetWordWrap(true) end
+    if card.text.SetMaxLines then card.text:SetMaxLines(2) end
     card.text:SetText(L().MODEL_NONE)
     card:Hide()
     f.card = card
@@ -642,7 +663,9 @@ MV.PIC_GLYPH = { accept = "glyph.step.accept", turnin = "glyph.step.turnin", kil
     loot = "glyph.step.collect", use = "glyph.step.useitem", ["goto"] = "glyph.step.goto", train = "glyph.step.train",
     fly = "glyph.step.fly", hearth = "glyph.step.hearth", note = "glyph.step.note", done = "glyph.step.done",
     -- (icon review #6: these kinds have their own row tiles now; the 3D view keeps their existing 32 px glyphs)
-    level = "glyph.step.level", grind = "glyph.step.grind", getfp = "glyph.step.getfp", sethearth = "glyph.step.sethearth" }
+    level = "glyph.step.level", grind = "glyph.step.grind", getfp = "glyph.step.getfp", sethearth = "glyph.step.sethearth",
+    -- B2 ride step (glyphs3.tga)
+    boat = "glyph.step.boat", zeppelin = "glyph.step.zeppelin", tram = "glyph.step.tram" }
 MV.PIC_GLYPH_MAX, MV.PIC_GLYPH_SHARE, MV.PLATE_CORNER, MV.PIC_TILE_MAX = 32, 0.62, 8, 32
 -- v0.2.8: accept / turn-in steps show the game's own yellow quest marker,
 -- by atlas name only (never copied), the first one this client has (C_Texture.GetAtlasInfo via ns.Atlas.Has):

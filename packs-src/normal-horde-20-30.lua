@@ -33,7 +33,8 @@ return {
     conditions = "faction=Horde",
     startInn = "The Crossroads",   -- the 1-20 route binds the hearthstone at the Crossroads (bar-bind)
     joins = { pack = "normal-horde-30-40", step = "h3-start" },   -- v0.2.5: where the player goes on after h2-end
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
+    retiredSteps = { "zp-go-tower" },   -- B2 ride step (2026-12-02): the ride itself leads to the zeppelin tower
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-horde-20-30.lua at the matching GitHub tag",
@@ -833,10 +834,8 @@ return {
 
             -- ===== Stretch 6: the zeppelin, Silverpine and Hillsbrad (about 26.5 to 28)
             { title = "To Silverpine", steps = {
-                { id = "zp-go-tower", type = "goto", map = 1411, x = 50.8, y = 13.5, r = 15,
-                  text = "Go out of Orgrimmar to the zeppelin tower north of the gate",
-                  src = "questie", seen = "2026-11", confirmed = false },
-                { id = "zp-ride", type = "goto", map = 1420, x = 61.8, y = 59.2, r = 30,
+                -- B2 (2026-12-02): the ride step leads to the tower itself, so the old walk to the tower is retired
+                { id = "zp-ride", type = "ride", leg = "orgrimmar>undercity",
                   text = "Get on the zeppelin to the Undercity and get off at the Tirisfal tower",
                   src = "questie", seen = "2026-11", confirmed = false },
                 -- Forsaken paladin: Danitha's Fenris Keep chain (needs 18, goes on in Silverpine on this pass)

@@ -228,6 +228,9 @@ local TILE = {
     -- icon review #6 (2026-11-28): own tiles instead of borrowing note / kill / fly / hearth
     level = { "tile.level", "tile.level", "white" }, grind = { "tile.grind", "tile.grind", "white" },
     getfp = { "tile.getfp", "tile.getfp", "tileDark" }, sethearth = { "tile.sethearth", "tile.sethearth", "white" },
+    -- B2 ride step: one tile per kind of ride (indigo, white symbol)
+    boat = { "tile.boat", "tile.boat", "white" }, zeppelin = { "tile.zeppelin", "tile.zeppelin", "white" },
+    tram = { "tile.tram", "tile.tram", "white" },
 }
 K.TILE = TILE
 
@@ -272,6 +275,8 @@ local TYPE_KIND = { accept = "accept", turnin = "turnin", ["goto"] = "goto", lev
     sethearth = "sethearth" }
 function K.TileKind(step)
     if step.type == "objective" then return step.item and "loot" or "kill" end
+    -- a ride: the tile of its leg's kind (boat / zeppelin / tram; boat when unknown)
+    if step.type == "ride" then return ns.Ride and ns.Ride.Kind(step) or "boat" end
     return TYPE_KIND[step.type] or "note"
 end
 
@@ -771,6 +776,10 @@ local BADGE = {
     hearth = { "badge.hearth", "icon.hearth", "white" },
     getfp = { "badge.getfp", "icon.getfp", "white" },
     sethearth = { "badge.sethearth", "icon.sethearth", "white" },
+    -- B2 ride step: by its leg's kind (glyphs3.tga)
+    boat = { "badge.boat", "icon.ride", "white" },
+    zeppelin = { "badge.zeppelin", "icon.ride", "white" },
+    tram = { "badge.tram", "icon.ride", "white" },
 }
 K.BADGE = BADGE
 
@@ -797,6 +806,7 @@ end
 -- The badge kind of a step: objective steps for items show the sack.
 function K.BadgeKind(step)
     if step.type == "objective" and step.item then return "collect" end
+    if step.type == "ride" then return K.TileKind(step) end
     if BADGE[step.type] then return step.type end
     return "manual"
 end

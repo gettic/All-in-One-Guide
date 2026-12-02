@@ -42,7 +42,7 @@ return {
     faction = "Horde",
     levels = { 50, 60 },
     conditions = "faction=Horde",
-    formatVersion = 2, minFormat = 1,
+    formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
     source = "packs-src/normal-horde-50-60.lua at the matching GitHub tag",
@@ -85,7 +85,7 @@ return {
                 { id = "uc-acc-4293", type = "accept", quest = 4293, npc = 10136, map = 1458, x = 47.4, y = 73.4, qname = "A Sample of Slime...", text = "Accept {quest} from Chemist Fuely in the Apothecarium", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc-acc-4294", type = "accept", quest = 4294, npc = 10136, map = 1458, x = 47.4, y = 73.4, qname = "... and a Batch of Ooze", text = "Accept {quest} from Chemist Fuely too", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc-acc-3568", type = "accept", quest = 3568, npc = 8390, map = 1458, x = 48.7, y = 71.4, qname = "Seeping Corruption", text = "Accept {quest} from Chemist Cuely", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "uc-zep", type = "goto", map = 1411, x = 50.8, y = 13.6, r = 30, why = "To Kalimdor: Azshara, Un'Goro, Felwood and Winterspring hold the 50-56 quests", text = "Ride the Undercity zeppelin over to Orgrimmar", src = "own" },
+                { id = "uc-zep", type = "ride", leg = "undercity>orgrimmar", why = "To Kalimdor: Azshara, Un'Goro, Felwood and Winterspring hold the 50-56 quests", text = "Ride the Undercity zeppelin over to Orgrimmar", src = "own" },
             } },
 
             { title = "Orgrimmar", steps = {
@@ -332,7 +332,7 @@ return {
             { title = "The Undercity", steps = {
                 { id = "uc2-fly", type = "fly", map = 1454, x = 45.2, y = 63.8, why = "Orgrimmar: the claw hand-in and the zeppelin", text = "Fly from Everlook to Orgrimmar", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc2-ti-4300", type = "turnin", quest = 4300, override = "not inlog=4300", npc = 8659, map = 1454, x = 55.5, y = 34.1, xp = 5100, qname = "Bone-Bladed Weapons", text = "Turn in {quest} to Jes'rimon", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "uc2-zep", type = "goto", map = 1420, x = 60.7, y = 58.8, r = 30, why = "Back to the Eastern Kingdoms: the Plaguelands quests fit 53-56, Mount Hyjal and Silithus need 54 and come last", text = "Ride the Orgrimmar zeppelin over to the Undercity", src = "own" },
+                { id = "uc2-zep", type = "ride", leg = "orgrimmar>undercity", why = "Back to the Eastern Kingdoms: the Plaguelands quests fit 53-56, Mount Hyjal and Silithus need 54 and come last", text = "Ride the Orgrimmar zeppelin over to the Undercity", src = "own" },
                 { id = "uc2-ti-4293", type = "turnin", quest = 4293, override = "not inlog=4293", npc = 10136, map = 1458, x = 47.4, y = 73.4, xp = 5100, why = "The Undercity: the apothecaries' hand-ins", qname = "A Sample of Slime...", text = "Turn in {quest} to Chemist Fuely in the Apothecarium", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc2-ti-4294", type = "turnin", quest = 4294, override = "not inlog=4294", npc = 10136, map = 1458, x = 47.4, y = 73.4, xp = 5800, qname = "... and a Batch of Ooze", text = "Turn in {quest} to Chemist Fuely", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc2-acc-4642", type = "accept", quest = 4642, override = "not done=4293 or not done=4294", pre = { 4293, 4294 }, npc = 10136, map = 1458, x = 47.4, y = 73.4, qname = "Melding of Influences", text = "Accept {quest} from Chemist Fuely", src = "questie", seen = "2026-11", confirmed = false },
@@ -555,7 +555,7 @@ return {
 
             -- ===== Stretch 10: back to Kalimdor for the 54+ quests
             { title = "Back to Kalimdor", steps = {
-                { id = "kal-zep", type = "goto", map = 1411, x = 50.8, y = 13.6, r = 30, why = "Last continent switch: Felwood, Winterspring, Mount Hyjal and Silithus hold the quests for the last levels", text = "Ride the zeppelin from the tower at Grom'gol over to Orgrimmar", src = "own" },
+                { id = "kal-zep", type = "ride", leg = "gromgol>orgrimmar", why = "Last continent switch: Felwood, Winterspring, Mount Hyjal and Silithus hold the quests for the last levels", text = "Ride the zeppelin from the tower at Grom'gol over to Orgrimmar", src = "own" },
                 { id = "kal-acc-8276", type = "accept", quest = 8276, cond = "level>=54", npc = 15188, map = 1454, x = 47.6, y = 65.8, why = "Orgrimmar: the Silithus quest and the flight south", qname = "Taking Back Silithus", text = "Accept {quest} from Cenarion Emissary Blackhoof in the Valley of Spirits", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "kal-acc-1018", type = "accept", quest = 1018, cond = "level>=54", npc = 10880, map = 1454, x = 37.7, y = 75.2, qname = "The New Frontier", text = "Accept {quest} from Warcaller Gorlach in the Valley of Spirits", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "kal-fly-az", type = "fly", map = 1447, x = 22, y = 49.6, why = "Valormok again: Jediga takes both payments, a short flight from Orgrimmar", text = "Fly from Orgrimmar to Valormok in Azshara", src = "questie", seen = "2026-11", confirmed = false },

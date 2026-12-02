@@ -84,8 +84,19 @@ function HG.List()
         end
         found.playNext, found.planned, found.active = true, nil, false
     end
+    -- v0.3 B1: the "Start at my level" card (Engine\StartAt.lua): a better spot for this level ahead of where you are
+    local SA = ns.StartAt
+    local okSa, sa = true, nil
+    if SA then okSa, sa = ns.Errors.Call("startat", SA.CardSpot) end
+    if okSa and type(sa) == "table" then
+        local h = P.Header(sa.pack) or {}
+        out[#out + 1] = { id = "startat:" .. sa.key, startAt = true, title = L().STARTAT_CARD, faction = h.faction, guide = sa.guide,
+            line = ns.U.Fill(L().STARTAT_CARD_LINE, { level = sa.level, zone = sa.zone, guide = sa.guide }),
+            blurb = L().STARTAT_BLURB }
+    end
     table.sort(out, function(x, y)
         if (x.playNext or false) ~= (y.playNext or false) then return x.playNext == true end
+        if (x.startAt or false) ~= (y.startAt or false) then return x.startAt == true end
         if (x.planned or false) ~= (y.planned or false) then return not x.planned end
         if (x.fits or false) ~= (y.fits or false) then return x.fits == true end
         return tostring(x.title) < tostring(y.title)
@@ -105,7 +116,7 @@ local function Shown(c)
     if (f == "alliance" or f == "horde") and Side(c) ~= f and Side(c) ~= "both" then return false end
     local q = HG.query
     if q ~= "" then
-        local hay = (tostring(c.title) .. " " .. tostring(c.blurb or "")):lower()
+        local hay = (tostring(c.title) .. " " .. tostring(c.blurb or "") .. " " .. tostring(c.guide or "")):lower()
         if not hay:find(q, 1, true) then return false end
     end
     return true
@@ -133,6 +144,12 @@ end
 function HG.PlayNext()
     local g, why = E.Chain()
     if not g and why == "queued" then ns.Print(L().PLAY_NEXT_COMBAT) end
+    HG.Layout()
+end
+
+-- "Start here" on the "Start at my level" card (v0.3 B1; a click only: asks first when the open guide has progress)
+function HG.StartHere()
+    if ns.StartAt then ns.Errors.Call("startat", ns.StartAt.Click, false, "card") end
     HG.Layout()
 end
 
@@ -178,7 +195,8 @@ local function MakeCard(parent)
     c.blurb = K.Text(c, "goal", "text.dim")
     c.blurb:SetPoint("TOPLEFT", c.line, "BOTTOMLEFT", 0, -2)
     c.button = K.Button(c, "", function(self)
-        if self.chain then HG.PlayNext()
+        if self.startAt then HG.StartHere()
+        elseif self.chain then HG.PlayNext()
         elseif self.id then HG.Switch(self.id)
         elseif self.folder then HG.TurnOn(self.folder) end
     end, { feature = "hub" })
@@ -193,7 +211,7 @@ end
 
 local function Fill(card, c)
     card.data = c
-    card.button.folder, card.button.chain = nil, nil
+    card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil
     local side = Side(c)
     Th.Glyph(card.emblem, c.planned and "emblem.soon" or ("emblem." .. (side == "both" and "neutral" or side)))
     card.title:SetText(c.title or c.id)
@@ -257,6 +275,18 @@ local function Fill(card, c)
         card.button:Show()
         card:SetAlpha(1)
     end
+    -- v0.3 B1: the "Start at my level" card: its own line and blurb, one primary button
+    if c.startAt then
+        card.line:SetText(c.line or "")
+        card.state:Hide()
+        card.tag:SetText(c.guide or "")
+        card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.tag:GetStringWidth() or 0)), 0)
+        card.button.id, card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil, true
+        card.button:SetLabel(L().STARTAT_BUTTON)
+        card.button:SetPrimary(true)
+        card.button:Show()
+        card:SetAlpha(1)
+    end
     card.blurb:SetText(c.playNext and L().PLAY_NEXT_BLURB or c.blurb or "")
     for _, t in ipairs(card.edges) do
         t:SetColorTexture(Th.Color(c.active and "cardEdge" or "cardBorder"))
@@ -271,11 +301,15 @@ function HG.Layout()
     local counts = { all = 0, alliance = 0, horde = 0, soon = 0 }
     local installed, planned = 0, 0
     for _, c in ipairs(list) do
-        counts.all = counts.all + 1
         local s = Side(c)
+        if c.startAt then
+            s = nil   -- (the "Start at my level" card isn't a guide of its own: not counted)
+        else
+            counts.all = counts.all + 1
+            if c.planned then counts.soon = counts.soon + 1 planned = planned + 1 else installed = installed + 1 end
+        end
         if s == "alliance" or s == "both" then counts.alliance = counts.alliance + 1 end
         if s == "horde" or s == "both" then counts.horde = counts.horde + 1 end
-        if c.planned then counts.soon = counts.soon + 1 planned = planned + 1 else installed = installed + 1 end
     end
     -- v0.2.5: nothing planned any more (every route ships) = no "Coming soon" chip and no "coming" count
     HG.soonShown = planned > 0
@@ -379,7 +413,7 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
     local active, installed = 0, 0
     for _, c in ipairs(list) do
         if c.active then active = active + 1 end
-        if not c.planned and not c.pack then installed = installed + 1 end   -- (c.pack: an unloaded pack addon's pack)
+        if not c.planned and not c.pack and not c.startAt then installed = installed + 1 end   -- (c.pack: an unloaded pack addon's pack; c.startAt: the level card)
         if c.planned and P.Header(c.id) then h.Problem("guides: " .. c.id .. " is installed and planned") end
     end
     local packs = 0

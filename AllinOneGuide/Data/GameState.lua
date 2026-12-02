@@ -128,6 +128,42 @@ local function SetPause(loading, taxi)
     if was ~= GS.Paused() then ns.Bus.Fire("PauseChanged", GS.Paused()) end
 end
 
+-- ------------------------------------------------------------------ the bind innkeeper (B3, user's answer 1)
+-- The innkeeper's NPC id of the last bind seen (CONFIRM_BINDER, then HEARTHSTONE_BOUND within BINDER_WINDOW s),
+-- saved per character (module `hearth`: npc, bind = the bind location's name then). A bind made without the dialog
+-- seen (another inn, another addon's load) changes the name, so the id is no longer trusted.
+GS.BINDER_WINDOW, GS.BINDER_YARDS = 120, 60
+
+function GS.SetBindNpc(npc)
+    if type(npc) ~= "number" or ns.safeMode or (ns.DB.readOnly and ns.DB.readOnly.char) then return end
+    local m = ns.DB.Module("hearth", "char", 1)
+    m.npc, m.bind = npc, GS.bind
+end
+
+function GS.BindNpc()
+    local mods = ns.DB.char and ns.DB.char.modules
+    local m = type(mods) == "table" and mods.hearth
+    if type(m) ~= "table" or type(m.npc) ~= "number" then return nil end
+    if m.bind ~= nil and GS.bind ~= nil and m.bind ~= GS.bind then return nil end
+    return m.npc
+end
+
+-- The remembered innkeeper is this step's (its npc), or one of his spawns (ns.Travel.Inn) is at the step's spot.
+function GS.BindNpcHere(step)
+    local id = GS.BindNpc()
+    if not id or type(step) ~= "table" then return false end
+    if step.npc then return step.npc == id end
+    if not (step.map and step.x and step.y) then return false end
+    local T = ns.Travel
+    local spots = T and type(T.Inn) == "table" and T.Inn[id]
+    if type(spots) ~= "table" then return false end
+    for i = 1, #spots - 2, 3 do
+        local d = ns.Geo.Distance(spots[i], spots[i + 1] / 100, spots[i + 2] / 100, step.map, step.x, step.y)
+        if d and d <= GS.BINDER_YARDS then return true end
+    end
+    return false
+end
+
 -- ------------------------------------------------------------------ start (PLAYER_LOGIN)
 function GS.Start()
     local E = ns.Events
@@ -182,8 +218,16 @@ function GS.Start()
     E.On("PLAYER_DEAD", GS, Dead, "player")
     E.On("PLAYER_ALIVE", GS, Dead, "player")
     E.On("PLAYER_UNGHOST", GS, Dead, "player")
+    -- B3 (tos B3 condition 2): the innkeeper's NPC id while the bind dialog is up. Only the event and the id are
+    -- read; the addon never confirms the dialog (ConfirmBinder stays the player's click).
+    E.On("CONFIRM_BINDER", GS, function()
+        GS.binder = { npc = Co.UnitNpcId("npc"), at = Co.Now() }
+    end, "hearth")
     E.On("HEARTHSTONE_BOUND", GS, function()
         GS.bind = Co.BindLocation()
+        local b = GS.binder
+        GS.binder = nil
+        if b and b.npc and Co.Now() - (b.at or 0) <= GS.BINDER_WINDOW then GS.SetBindNpc(b.npc) end
         ns.Bus.Fire("BindChanged", GS.bind)
     end, "hearth")
     GS.ReadXP()
