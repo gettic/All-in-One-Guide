@@ -47,10 +47,18 @@ local function Target()
 end
 PL.Target = Target
 
+-- v0.3.1 P3: while the travel pick leads to a flight master / dock first, the trail goes there (not across the sea).
+local function Goal(t)
+    local TP = ns.TravelPick
+    return (t and TP and TP.AimFor(t)) or t
+end
+PL.Goal = Goal
+
 -- The points after the player: the smart route's points still ahead (its last one is the goal), or the goal
 -- alone (smart arrow off, "point straight", no route for this target yet).
 local ahead = {}
 local function Ahead(t)
+    t = Goal(t)
     local SR = ns.SmartRoute
     local st = SR and SR.state
     for k = #ahead, 1, -1 do ahead[k] = nil end
@@ -73,6 +81,7 @@ local function RouteKey(t)
     if t == nil then return NONE, 0 end
     local H = ns.Hunt
     if H and H.Active(t) then return H.RouteKey() end   -- a loop or (v0.3) the spawn spot list
+    t = Goal(t)
     local SR = ns.SmartRoute
     local st = SR and SR.state
     local on = SR and SR.On() and SR.straightFor ~= t and st and st.target == t
@@ -84,12 +93,14 @@ end
 local function Poll(t, pm, px, py)
     local A, SR = ns.Arrow, ns.SmartRoute
     if not SR or (A and A.frame and A.frame:IsShown()) then return end
+    -- v0.3.1 P6: no route work on a flight (the arrow is hidden for it; the route is planned again on landing)
+    if Co.OnTaxi and Co.OnTaxi() then return end
     PL.polls = PL.polls + 1
     if ns.Hunt then
         local ok, _, v = ns.Errors.Call("huntpath", ns.Hunt.Aim, t, pm, px, py, A and A.source)
         if ok and v then return end
     end
-    ns.Errors.Call("smartarrow", SR.Aim, t, pm, px, py)
+    ns.Errors.Call("smartarrow", SR.Aim, Goal(t), pm, px, py)
 end
 
 -- Player + the points ahead (map points), or nil when there is no trail to show.
@@ -254,7 +265,8 @@ function PL.DrawWorld(map)
     -- the legs inside the map, and their length on screen
     local legs, total = {}, 0
     for k = 1, #pts - 1 do
-        if cx[k] and cx[k + 1] then
+        -- v0.3.1 P4: a ride (tram, portal, lift) is no walk: no dots over the land between its ends
+        if cx[k] and cx[k + 1] and not pts[k + 1].ride then
             local t0, t1 = ClipBox(cx[k], cy[k], cx[k + 1], cy[k + 1], 0, 0, w, h)
             if t0 and t1 > t0 then
                 local len = sqrt((cx[k + 1] - cx[k]) ^ 2 + (cy[k + 1] - cy[k]) ^ 2)
@@ -377,6 +389,22 @@ PL.LoopShown = LoopShown
 
 local placedX, placedY = {}, {}   -- this placement's dot spots (exact duplicates are drawn once)
 
+-- v0.3.1 P4: how many of the points ahead the minimap draws to. It stops at a floor change (a walk over or under
+-- itself: the stairs up are drawn, the floor above / below is not, so the two don't tangle; the user's pick
+-- 2026-12-03) and before a ride (tram, portal, lift: the rest is somewhere else).
+local function MiniCount(pts)
+    local f0
+    for k = 1, #pts do
+        local p = pts[k]
+        if p.ride then return k - 1 end
+        if p.floor then
+            if f0 == nil then f0 = p.floor elseif p.floor ~= f0 then return k end
+        end
+    end
+    return #pts
+end
+PL.MiniCount = MiniCount
+
 -- Places the minimap trail (dots or lines) from one set of readings.
 function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     PL.placed = PL.placed + 1
@@ -408,8 +436,9 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     local holder = MiniHolder(mm)
     local corpse = ns.Arrow and ns.Arrow.source == "corpse"
     local loop = LoopShown(t)
+    local npts = loop and #pts or MiniCount(pts)
     if not loop then
-        local lines = PlaceLines(mm, holder, xs, ys, #pts, w, h, corpse)
+        local lines = PlaceLines(mm, holder, xs, ys, npts, w, h, corpse)
         if lines then
             Clear(set)
             return lines
@@ -427,7 +456,7 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     local quarters = Quarters()
     local gap = math.max(1, Th.Size("pathMiniGap"))
     local n, nEnds = 0, 0
-    for k = first, #pts do
+    for k = first, npts do
         local ax, ay, bx, by = xs[k], ys[k], xs[k + 1], ys[k + 1]
         if not (ax and bx) then break end   -- another continent from here on: nothing more to draw
         local t0, t1 = ClipBox(ax, ay, bx, by, -hw, -hh, hw, hh)

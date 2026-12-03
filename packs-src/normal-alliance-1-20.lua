@@ -2072,10 +2072,12 @@ return {
             -- class pass: the road from Westfall to Stormwind runs through Westbrook and Goldshire, where the level 10
             -- trainers and the warrior / warlock / priest / hunter class quests start
             { title = "Through Goldshire", da = "Gennem Goldshire", steps = {
-                { id = "sw-go-goldshire", type = "goto", map = 1429, x = 42.1, y = 65.9, r = 20,
-                  why = "Back through Goldshire: it's on the road to Stormwind, and the level 10 trainers are here",
-                  text = "Follow the road out of Westfall east through Westbrook to Goldshire", da = "Følg vejen ud af Westfall østpå gennem Westbrook til Goldshire",
-                  src = "wiki", seen = "2026-11", confirmed = false },
+                -- the first hearth of the route (bound at eln-bind-goldshire / dsw-bind); the next one (wf2-hearth) is
+                -- well over an hour later
+                { id = "sw-go-goldshire", type = "hearth", map = 1429, x = 43.8, y = 65.9,
+                  why = "Back to Goldshire by hearthstone: it's on the road to Stormwind, and the level 10 trainers are here",
+                  text = "Use your hearthstone to go back to Goldshire",
+                  src = "own" },
                 -- routes-20: a free delivery that rides the walk to Stormwind and on to Loch Modan
                 { id = "sw-acc-1097", type = "accept", quest = 1097, npc = 514,
                   qname = "Elmore's Task",
@@ -2393,10 +2395,13 @@ return {
             } },
 
             { title = "Ironforge and Stormwind", da = "Ironforge og Stormwind", steps = {
+                { id = "lch-fly-if", type = "fly", map = 1455, x = 55.5, y = 47.7,
+                  why = "Back to Ironforge: Thelsamar's flight is quicker than the tunnel walk, and the tram back to Stormwind starts there",
+                  text = "Go back south to Thelsamar and fly to Ironforge",
+                  src = "own" },
                 { id = "if-ti-6391", type = "turnin", cond = "race=Dwarf,Gnome", quest = 6391, npc = 4256, map = 1455, x = 51.0, y = 26.0, xp = 420,
-                  why = "Back to Ironforge: Ride to Ironforge ends here, and the tram back to Stormwind starts here",
                   qname = "Ride to Ironforge",
-                  text = "Go west through the tunnel to Ironforge, turn in {quest} at the Great Forge", da = "Gå mod vest gennem tunnelen til Ironforge, aflever {quest} ved Great Forge",
+                  text = "Turn in {quest} to Golnir Bouldertoe at the Great Forge",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "if-acc-6388", type = "accept", cond = "race=Dwarf,Gnome", quest = 6388, npc = 4256, map = 1455, x = 51.0, y = 26.0, pre = { 6391 },
                   qname = "Gryth Thurden",
@@ -2998,7 +3003,7 @@ return {
                   qname = "The Algaz Gauntlet",
                   text = "Turn in {quest} to Valstag Ironjaw in the keep", da = "Aflever {quest} til Valstag Ironjaw i borgen",
                   src = "cmangos", seen = "2026-11", confirmed = false },
-                { id = "wet-fp", type = "getfp",
+                { id = "wet-fp", type = "getfp", npc = 1571, map = 1437, x = 9.5, y = 59.7,
                   text = "Talk to the gryphon master in Menethil to learn the flight path", da = "Tal med grif-mesteren i Menethil og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "wet-ti-469", type = "turnin", quest = 469, npc = 2094, map = 1437, x = 8.6, y = 55.7, xp = 830,

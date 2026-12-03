@@ -7,7 +7,8 @@
 #   -Check   write nothing; fail when a compiled file is out of date
 #   -Out     a trial build to another folder (packs not in the .toc yet are skipped)
 #   -All     also build the packs not in the .toc yet
-param([switch]$Check, [string]$Words, [string]$Out, [switch]$All, [string]$LuaJit)
+#   -Verbose also list every file written and every warning (default: one line per kind of warning)
+param([switch]$Check, [string]$Words, [string]$Out, [switch]$All, [switch]$Verbose, [string]$LuaJit)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
 if (-not $LuaJit) {
@@ -22,6 +23,7 @@ if ($Check) { $argList += '--check' }
 if ($Words) { $argList += @('--words', $Words) }
 if ($Out) { $argList += @('--out', $Out) }
 if ($All) { $argList += '--all' }
+if ($Verbose) { $argList += '--verbose' }
 Push-Location $repo
 try {
     & $LuaJit @argList

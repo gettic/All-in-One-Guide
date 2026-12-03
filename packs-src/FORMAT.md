@@ -135,6 +135,24 @@ A boat, zeppelin or tram leg. The writer names only the leg; packs using it writ
   boat: ticks when you arrive" (the arrow hides on board). Display only; the phase never ticks or skips the step.
 - `travel = true`: auto-skipped when the step it leads to is done, like `goto` / `fly`. No `onWay`, no `anyOrder`.
 
+`lands` (v0.3.1 P3, any step without a spot of its own, e.g. the `note` "Use Teleport: Moonglade"): "map/x/y" in
+percent, where the step takes you without a walk. The build tools start the next walking leg there (on a class / race
+step the side steps after it chain on from it). Older readers ignore it. Packcheck: an error when it doesn't read as
+`map/x/y` or the step has a spot; WARNs (route-writer help): a `note` / `goto` that says "Fly from / to" or "Use your
+hearthstone" (use a `fly` / `hearth` step), and legs the route walks where the arrow's travel pick (`Engine\TravelPick.lua`
+via `tools\travellib.lua`, the pack's own flight paths only) saves 2+ min or there is no walking way (an island).
+
+Class flights (v0.3.1): `packs-src\travel\legs.lua` `gossip = { { id = "<from>><to>", class, side = "A" | "H", npc,
+map, x, y, to = <landing taxi node>, s = <seconds>, src, seen, confirmed }, ... }` (the druid flights out of
+Nighthaven); the import copies it into `travel.lua`, the build into `ns.Travel.Gossip`. TR.Check: id form, class token,
+side, npc, spot, `to` a node of the same side (or neutral), `s > 0`, src / seen / confirmed. The arrow's travel pick
+offers it only to that class and side, only from the NPC's map (or a teleport landing there), and only points at the
+NPC. A route `fly` step that is such a flight says so in its text ("... the druid flight to ...") and leads to the NPC
+with `via = { { map = 1450, x = 44.2, y = 45.2, hint = "VIA_KIND_GOSSIP" } }` (the table form: packcheck reads a
+string item as a connector id). Packcheck WARN (`PC.FlyReach`): a `fly` step whose landing node
+can't be reached over the flight paths the pack has learnt by then (every hop known, from the flight masters nearest
+the player), unless it is a class flight (that via, or the text says "druid flight" / names the NPC).
+
 Header extras: `startInn` (the hearthstone is already set at the start), `knownNodes` (taxi nodes known at the start),
 `xpModel = true` (warn when the XP model doesn't reach a `minLevel`), `phase` (the WoW Forever content phase the
 pack is written for, a number; it is copied into the compiled header, `tools\packdiff.lua` reports a change, the
@@ -338,13 +356,14 @@ return {
 | `id` | lower-case letters, digits, `-`; unique over all areas (connectors and rooms) |
 | `map`, `x`, `y` | uiMapID and percent (0-100), like steps |
 | `r` | yards that count as "reached" (1-15); default by kind: door / stairs 3, cave / ramp / tram 5, gate / bridge 6, path 10 |
-| `kind` | `door`, `cave`, `ramp`, `bridge`, `gate`, `tram`, `path`, `stairs` |
+| `kind` | `door`, `cave`, `ramp`, `bridge`, `gate`, `tram`, `path`, `stairs`, `lift`, `portal` (lift / portal: radius 5, "Take the lift" / "Through the portal") |
 | `hint` | locale key of the line under the arrow ("Through the abbey door"); must exist in enUS and daDK; without it the kind's text (`VIA_KIND_*`) |
 | `inside` | the room this point is in (nil = outdoors). A door is two points: one inside, one outside, linked. The arrow aims at the middle between them (when both are on one map), so place them on one line straight through the middle of the doorway (cave mouth), about the same distance from it on each side |
 | `link` | walkable neighbours, both ways. An entry may be `{ "id", cost = <yards>, oneWay = true }`; `oneWay` only for a safe drop a normal player walks off, never a jump or trick |
 | `src`, `confirmed` | `"own"` (our own estimate or a tester's `/aog rec` recording), `"spf"` (placed on Shortest Path Forever's baked walking grid, GPL-3.0-or-later: its floors, heights and steps) or `"cmangos"` (a bare position fact from CMaNGOS classic-db: a door / gate game object, or a cave's size from its dwellers' spawns on a 0.5 % grid; never paths or waypoints). Nothing is copied from other addons' waypoint data. `confirmed = true` once checked on Forever |
 | room `poly` | 3+ corners in percent, not crossing itself; `indoor = true` also needs `IsIndoors()` (when the game answers) |
 | room `chain` | `true` for a stairwell whose points inside it are walked in order (linked one to the next): the arrow joins at the nearest leg between two of them instead of aiming straight at any point of the room |
+| room `grid` | `true` for a whole city (v0.3.1 P2): the baked walks lead inside it (from the walking grid), its lifts / portals / tram are where walks leave it; any other room keeps its hand connectors inside. Not with `chain` |
 | room `subzone` | English name for the checker and people only; not shipped |
 
 A whole walled city can be one room with `indoor = false` (its map's corners): you leave it through its gate.
@@ -359,6 +378,53 @@ longer than 1.5x the straight line from the step before, with no `why`, is a war
 hint keys, one-way trick words from `known-exploits.lua`, `src = "own"`) and writes
 `AllinOneGuide\Routes\Connectors.lua` (one `ns.SmartRoute.Register{...}` per area, without `subzone`, `src`,
 `confirmed`); `--check` fails when that file is out of date.
+
+### Baked walks (v0.3.1): `packs-src\walks\<pack id>.lua`
+
+Outdoor legs whose straight line runs into a fence, wall, cliff or water get a **walk**: the points round it. A leg
+is the walk from one step to the next (`tools\walklegs.lua`: every step with a spot ends one; fly / hearth start
+the next at their landing, and so does a step with `lands`; a ride's leg is the walk to its dock and nothing follows it; class / race steps never
+start one). The files are generated by `tools\import\walkbake.lua` from Shortest Path Forever's walking grid
+(GPL-3.0-or-later; a local copy given with `--spf`, unpacked once with `tools\import\spf-unpack.py`; nothing of it is
+stored but the points). The pull keeps the fewest points a player can follow while staying within 12 yd of each
+straight piece. Steps with their own `via` and legs inside one building / cave are left out.
+
+v0.3.1 P2 (several floors): an end on the wrong floor (a roof, the mountain over Ironforge, the floor under a lift)
+is tried on every floor near it; flight / hearth legs start on the flight master's / innkeeper's floor. Legs in a
+`grid` room (a city) are walked on the grid; a walk that needs a lift, portal or tram goes to it and on from its
+other end, with the two connector ids in the walk. Legs into or out of any other room are walked from its way out /
+to its way in (the connectors lead inside). Outdoor legs whose walk is over 1.5x the straight line (or missing) also
+try the lifts. A walk that passes over or under itself gets a floor number on its points (and "Upstairs" /
+"Downstairs" hints). `--report <file>` lists the legs with no walk.
+
+```lua
+return { pack = "<id>", formatVersion = 1, license = "GPL-3.0-or-later", spf = "1.49.2", corridor = 12, steps = {
+    ["<step id>"] = { from = "<step id before>", a = { map, x, y }, b = { map, x, y }, za = <yd>, zb = <yd>,
+        points = { { map, x, y, "VIA_WALK_UP" }, { map, x, y }, "uc-lift-w-bottom", "uc-lift-w-top",
+            { map, x, y, nil, 2 }, ... } },
+} }
+```
+
+`a` / `b` are the leg's two spots (percent, 2 decimals); `za` / `zb` the heights the bake stood them at (for the
+test only, not shipped). A point's hint is stored only where it changes; the arrow carries the last one on (from
+`VIA_WALK_AROUND`). Hints: `VIA_WALK_AROUND`, `VIA_WALK_UP`, `VIA_WALK_DOWN`, `VIA_WALK_SWIM`, `VIA_KIND_GATE`,
+`VIA_WALK_UPSTAIRS`, `VIA_WALK_DOWNSTAIRS`; the 5th field is the floor (1-9). The build (after rooms and ride docks)
+gives a step `walk = { a, points ... }` (row extra key `walk`, same item format as `via`, a floor as `/f<n>` after the
+hint; written short: a point right after another point leaves out its map when it is the same (`x/y`), and a
+`VIA_WALK_*` hint is written `~*`, e.g. `1429/41.2/65.3,41.5/66/~UP,1453/60.1/70.2/f2`; `Fm.DecodeVia` reads both
+forms, `via` stays in the long form; the walks source files keep the long form) only while `a` and `b` still match the route; otherwise packcheck and the build warn "baked walk no longer
+fits its leg" and the step has no walk until walkbake runs again. The build never needs SPF. `CC.WalkCheck`
+(build): items in 0-100, hint keys in enUS, connector ids exist and come as linked pairs, floors 1-9, never with
+`via`. In the addon the arrow joins the walk at its nearest piece (within 50 yd, else as before) and leads along it;
+`via` beats `walk`. In a building it first leads out by the connectors; a walk to a building's way in goes on
+inside by them; in a city the walk leads. A lift / portal in a walk: the arrow holds on its far landing until you
+are on that map (both landings on one map: until you walk 15 yd off the shaft). A walk with floors is joined at the
+first piece in reach and re-planned in walking order (the game gives no height), unless every point within 3 yd of
+you is on one floor (then the nearest piece). v0.3.1 P5 (back to the walk): more than 12 yd off the piece it joins,
+the arrow first leads to the nearest spot on it ("Back to the path"; not in combat), and on a walk it re-plans from
+20 yd off (2 polls, at most every 3 s; in combat 40 yd / 5 s as before). So the bake keeps a piece only when every
+spot on it (every 10 yd, up to 10 yd before its end) also reaches its end within the corridor ("foot-safe"), not
+only its start. Tests: `routing_walk_all` (heavy, needs the SPF copy), `smart_arrow.lua`, `routing_perf.lua`.
 
 ## 9. Hunt paths (v0.3)
 

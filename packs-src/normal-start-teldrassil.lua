@@ -157,6 +157,8 @@ return {
         "https://warcraft.wiki.gg/wiki/Forever_first_aid_recipes",
         "https://warcraft.wiki.gg/wiki/Camping_101:_First_Aid",
     },
+    -- class flights (v0.3.1): the druid flies back by the Nighthaven gossip, no Moonglade flight path needed
+    retiredSteps = { "dar-cls-dru-moon.fp" },
 
     -- Class blocks (class-expert's drafts, placed by the route-writer). Trainer visits are `train` steps with
     -- "level>=N" (passed over under that level; the trainer shows the missed spells on the next visit).
@@ -451,6 +453,8 @@ return {
 
         -- Back to Dolanaar from Darnassus, only for who reached 10 there (params: q = the class quest, acc = the
         -- expanded id of its accept step). Done by itself when the class quest is already in the log or done.
+        -- Walked, not a hearth step: tel-hearth was used about half an hour earlier, so the stone is most likely
+        -- still cooling down; the arrow's travel pick offers it by itself when it is ready.
         back10 = {
             { id = "go", type = "goto", map = 1438, x = 56.2, y = 61.6, r = 30, leadsTo = "{acc}",
               why = "Back to Dolanaar once if 10 came only in Darnassus: your class quest starts there",
@@ -570,20 +574,16 @@ return {
               src = "wiki", seen = "2026-11", confirmed = false },
         },
 
-        -- DRUID: Moonglade trip after Rut'theran's flight path (so the flight back works), then back up to
+        -- DRUID: Moonglade trip (back by the druid flight from Nighthaven to Rut'theran), then back up to
         -- Darnassus for Body and Heart. Whether Teleport: Moonglade comes on accepting Moonglade is not checked.
         rutDruMoon = {
-            { id = "tele", type = "learn",
+            { id = "tele", type = "learn", lands = "1450/56.25/32.48",
               why = "Moonglade and back: the bear chain needs it, and you keep the teleport",
               text = "Use Teleport: Moonglade to go to Moonglade", da = "Brug Teleport: Moonglade for at komme til Moonglade",
               src = "wiki", seen = "2026-11", confirmed = false },
             { id = "ti-5921", type = "turnin", quest = 5921, map = 1450, x = 56.2, y = 30.4, qname = "Moonglade",
               text = "Turn in {quest} to the druid in Nighthaven", da = "Aflever {quest} til druiden i Nighthaven",
               src = "wiki", seen = "2026-11", confirmed = false },
-            { id = "fp", type = "getfp",
-              text = "Learn the Moonglade flight path from the Alliance hippogryph master",
-              da = "Lær flyveruten i Moonglade hos Alliancens hippogrif-mester",
-              src = "own" },
             { id = "acc-5929", type = "accept", quest = 5929, map = 1450, x = 56.2, y = 30.4, pre = { 5921 },
               qname = "Great Bear Spirit",
               text = "Accept {quest} from the druid in Nighthaven", da = "Tag imod {quest} fra druiden i Nighthaven",
@@ -599,9 +599,10 @@ return {
               qname = "Back to Darnassus",
               text = "Accept {quest} from the same druid", da = "Tag imod {quest} fra den samme druide",
               src = "wiki", seen = "2026-11", confirmed = false },
-            { id = "fly", type = "note",
-              text = "Fly from Moonglade to Rut'theran, then take the portal up to Darnassus",
-              da = "Flyv fra Moonglade til Rut'theran, og tag så portalen op til Darnassus",
+            { id = "fly", type = "fly", map = 1438, x = 58.4, y = 94.0,
+              via = { { map = 1450, x = 44.2, y = 45.2, hint = "VIA_KIND_GOSSIP" } },
+              why = "Back to Teldrassil: the bear chain goes on in Darnassus",
+              text = "Talk to Silva Fil'naveth for the druid flight to Rut'theran, then go up to Darnassus",
               src = "own" },
             { id = "ti-5931", type = "turnin", quest = 5931, map = 1457, x = 35.2, y = 8.0, xp = 85,
               why = "Back up to Darnassus once: the bear chain goes on in the Cenarion Enclave",
@@ -647,7 +648,7 @@ return {
         -- Sick > Power over Poison; QuestieDB, GPL). Moonglade by Teleport: Moonglade (a druid spell), back by
         -- hearth or flight. Every step is passed over when the chain was never taken (override).
         dksDruCure1 = {   -- Auberdine, right after the trainer trip
-            { id = "tele1", type = "note", override = "not inlog=6121",
+            { id = "tele1", type = "note", override = "not inlog=6121", lands = "1450/56.25/32.48",
               why = "Moonglade and back once: Lessons Anew ends there",
               text = "Use Teleport: Moonglade",
               src = "own" },
@@ -699,8 +700,8 @@ return {
               text = "Use the cure on sickly deer along the road south for {quest}",
               src = "questie", seen = "2026-11", confirmed = false },
         },
-        dksDruCure4 = {   -- Astranaar, after the trainer trip
-            { id = "tele2", type = "note", override = "not inlog=6124",
+        dksDruCure4 = {   -- Darnassus at the end of the trainer trip (Astranaar when there was no trip)
+            { id = "tele2", type = "note", override = "not inlog=6124", lands = "1450/56.25/32.48",
               why = "Moonglade, then Darnassus: the last two parts end there",
               text = "Use Teleport: Moonglade",
               src = "own" },
@@ -713,8 +714,10 @@ return {
               qname = "Power over Poison",
               text = "Accept {quest} from Dendrite",
               src = "questie", seen = "2026-11", confirmed = false },
-            { id = "fly", type = "note", override = "not inlog=6125",
-              text = "Fly from Moonglade to Rut'theran, then take the portal up to Darnassus",
+            { id = "fly", type = "fly", map = 1438, x = 58.4, y = 94.0, override = "not inlog=6125",
+              via = { { map = 1450, x = 44.2, y = 45.2, hint = "VIA_KIND_GOSSIP" } },
+              why = "Back to Teldrassil: Mathrengyl in Darnassus takes the last part",
+              text = "Talk to Silva Fil'naveth for the druid flight to Rut'theran, then go up to Darnassus",
               src = "own" },
             { id = "ti-6125", type = "turnin", quest = 6125, npc = 4217, map = 1457, x = 35.4, y = 8.4, override = "not inlog=6125",
               why = "Up to Darnassus: Mathrengyl teaches Cure Poison",
@@ -742,7 +745,7 @@ return {
 
         -- ================= Astranaar (map 1440), about 17.5-18: one trainer trip for 16 and 18 =================
         astTrip = {
-            { id = "fly", type = "note",
+            { id = "fly", type = "fly", map = 1439, x = 36.3, y = 45.6,
               why = "One trainer trip from here: your level 16 and 18 spells are in Darnassus",
               text = "Fly from Astranaar to Auberdine",
               src = "own" },
@@ -788,7 +791,8 @@ return {
             { id = "ti-98042", type = "turnin", quest = 98042, npc = 3649, map = 1439, x = 37.4, y = 40.1, xp = 1250, override = "not inlog=98042",
               qname = "It's All Fun and Games Until...", text = "Give the peerless eye to Thundris Windweaver for {quest}",
               src = "questie", seen = "2026-11", confirmed = false },
-            { id = "fly2", type = "note",
+            { id = "fly2", type = "fly", map = 1438, x = 58.4, y = 94.0,
+              why = "Back to Teldrassil once: the trainers and Greywhisker are in Darnassus",
               text = "Fly on from Auberdine to Rut'theran Village",
               src = "own" },
             { id = "up", type = "note",
@@ -804,7 +808,10 @@ return {
               src = "questie", seen = "2026-11", confirmed = false },
             { include = "city16", id = "t16", cond = "level>=16" },
             { include = "city18", id = "t18", cond = "level>=18" },
-            { id = "home", type = "note",
+            -- a druid with the Cure Poison chain (6124 in the log) skips this: dksDruCure4 goes on from Darnassus
+            -- and its hearth2 takes them home, so the hearthstone isn't used twice within its cooldown
+            { id = "home", type = "hearth", map = 1440, x = 36.5, y = 49.5, override = "inlog=6124",
+              why = "Hearth back to Astranaar, where the next route goes on",
               text = "Use your hearthstone to go back to Astranaar", da = "Brug din hearthstone til at komme tilbage til Astranaar",
               src = "own" },
         },
@@ -1513,7 +1520,7 @@ return {
                   qname = "The Bounty of Teldrassil",
                   text = "Accept {quest} from Nessa", da = "Tag imod {quest} fra Nessa",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "dar-fp", type = "getfp",
+                { id = "dar-fp", type = "getfp", npc = 3838, map = 1438, x = 58.4, y = 94.0,
                   text = "Learn the flight path from the hippogryph master Vesprystus", da = "Lær flyveruten hos hippogrif-mesteren Vesprystus",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "dar-ti-6341", type = "turnin", quest = 6341, xp = 210,
@@ -1544,7 +1551,7 @@ return {
                   qname = "Return to Nessa",
                   text = "Accept {quest} from Laird (you take it to Rut'theran on the trainer trip)", da = "Tag imod {quest} fra Laird (du tager den med til Rut'theran på turen til træneren)",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "dks-fp", type = "getfp",
+                { id = "dks-fp", type = "getfp", npc = 3841, map = 1439, x = 36.3, y = 45.6,
                   text = "Talk to the hippogryph master in Auberdine to learn the flight path", da = "Tal med hippogrif-mesteren i Auberdine og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "dks-bind", type = "sethearth", inn = "Auberdine",
@@ -1744,7 +1751,7 @@ return {
             } },
 
             { title = "Trainer trip to Teldrassil", da = "Tur til træneren på Teldrassil", steps = {
-                { id = "dks-fly-rut", type = "note",
+                { id = "dks-fly-rut", type = "fly", map = 1438, x = 58.4, y = 94.0,
                   why = "Back to Teldrassil once: Nessa takes Laird's answer, and the trainers are in Darnassus",
                   text = "Fly from Auberdine to Rut'theran Village", da = "Flyv fra Auberdine til Rut'theran Village",
                   src = "wiki", seen = "2026-11", confirmed = false },
@@ -1754,10 +1761,11 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
                 -- CLASS-BLOCK POINT (about 13-14): level 12 / 14 trainers in Darnassus, druid Bear Form hand-in
                 { include = "dksDarTrip", id = "dks-cls-trip" },
-                { id = "dks-fly-back", type = "note",
+                { id = "dks-fly-back", type = "fly", map = 1439, x = 36.3, y = 45.6,
+                  why = "Back to Darkshore: the second south loop starts at Auberdine",
                   text = "Fly back to Auberdine from Vesprystus", da = "Flyv tilbage til Auberdine fra Vesprystus",
-                  src = "wiki", seen = "2026-11", confirmed = false },                { include = "dksDruCure1", id = "dks-cls-dru-cure1", cond = "class=DRUID" },
-
+                  src = "wiki", seen = "2026-11", confirmed = false },
+                { include = "dksDruCure1", id = "dks-cls-dru-cure1", cond = "class=DRUID" },
             } },
 
             { title = "South of Auberdine again", da = "Syd for Auberdine igen", steps = {
@@ -2211,7 +2219,7 @@ return {
                 { id = "ash-go-astranaar", type = "note",
                   text = "Follow the road east to Astranaar", da = "Følg vejen østpå til Astranaar",
                   src = "own" },
-                { id = "ash-fp", type = "getfp",
+                { id = "ash-fp", type = "getfp", npc = 4267, map = 1440, x = 34.4, y = 48.0,
                   text = "Talk to Daelyshia on the north tip of the island to learn the flight path", da = "Tal med Daelyshia på øens nordspids og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "ash-bind", type = "sethearth", inn = "Astranaar",

@@ -186,6 +186,7 @@ local function ObjLine(e, i)
     if type(need) ~= "number" or need <= 0 then return nil end
     local text = qs.text[i]
     if type(text) ~= "string" or text == "" then text = e.top:Text(e.step) end
+    if not Plain(text) or text == "" then return nil end     -- no usable text: no line (never an error)
     return text .. " " .. Count(have, need), have >= need, text:lower()
 end
 
@@ -195,7 +196,8 @@ local function StepLines(e, out)
     if s.item and not s.quest then
         local need = s.count or 1
         local have = GS.ItemCount(s.item)
-        out[#out + 1] = { e = e, text = e.top:Text(s) .. " " .. Count(have, need), done = have >= need }
+        local text = e.top:Text(s)
+        if Plain(text) then out[#out + 1] = { e = e, text = text .. " " .. Count(have, need), done = have >= need } end
         return
     end
     local qs = s.quest and GS.InLog(s.quest) and GS.Quest(s.quest)

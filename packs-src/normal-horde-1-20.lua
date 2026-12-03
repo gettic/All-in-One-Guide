@@ -793,7 +793,7 @@ return {
               qname = "Curing the Sick",
               text = "Use the cure on sickly gazelles around the Crossroads for {quest}",
               src = "questie", seen = "2026-11", confirmed = false },
-            { id = "tele2", type = "note", override = "not inlog=6129",
+            { id = "tele2", type = "note", override = "not inlog=6129", lands = "1450/56.25/32.48",
               text = "Use Teleport: Moonglade",
               src = "own" },
             { id = "ti-6129", type = "turnin", quest = 6129, npc = 11802, map = 1450, x = 56.2, y = 30.6, override = "not inlog=6129",
@@ -805,9 +805,10 @@ return {
               qname = "Power over Poison",
               text = "Accept {quest} from Dendrite",
               src = "questie", seen = "2026-11", confirmed = false },
-            -- Moonglade's Horde flights: whether one goes to Thunder Bluff is not checked
-            { id = "fly-tb2", type = "note", override = "not inlog=6130",
-              text = "Fly from Moonglade to Thunder Bluff",
+            { id = "fly-tb2", type = "fly", map = 1456, x = 47.0, y = 49.8, override = "not inlog=6130",
+              via = { { map = 1450, x = 44.3, y = 45.9, hint = "VIA_KIND_GOSSIP" } },
+              why = "Back to Thunder Bluff once: Turak takes the last part and teaches Cure Poison",
+              text = "Talk to Bunthen Plainswind in Nighthaven for the druid flight to Thunder Bluff",
               src = "own" },
             { id = "ti-6130", type = "turnin", quest = 6130, npc = 3033, map = 1456, x = 76.5, y = 27.2, override = "not inlog=6130",
               why = "Thunder Bluff: Turak teaches Cure Poison",
@@ -1656,7 +1657,7 @@ return {
                   why = "North to Orgrimmar first: its flight path saves the walk on every later trainer trip",
                   text = "Follow the road north past Skull Rock into Orgrimmar", da = "Følg vejen nordpå forbi Skull Rock ind i Orgrimmar",
                   src = "own" },
-                { id = "og-fp", type = "getfp",
+                { id = "og-fp", type = "getfp", npc = 3310, map = 1454, x = 45.1, y = 63.9,
                   text = "Talk to the wind rider master in Orgrimmar to learn the flight path", da = "Tal med vindrytter-mesteren i Orgrimmar og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "og-ti-829", type = "turnin", quest = 829, xp = 460, npc = 3216,
@@ -1808,9 +1809,23 @@ return {
                 -- Shamans walk back instead: Dustwind Cave, the shrine, the mountain top and Grol'dom Farm lie on the way.
                 -- Undead skip this trip: they trained 12 and 14 in the Undercity just before the zeppelin
                 -- (normal-start-tirisfal.lua); their next trainer trip is og3 (16 and 18).
-                { id = "og2-fly", type = "note", cond = "not race=Scourge",
+                -- Tauren (joined at bar-acc-844, after og-fp) don't know Orgrimmar's flight path: they fly home to
+                -- Thunder Bluff for the same trainers; tauren shamans walk north (their Call of Fire goes on in
+                -- Durotar) and learn Orgrimmar's flight path there
+                { id = "og2-fly", type = "fly", map = 1454, x = 45.1, y = 63.9, cond = "not race=Scourge and not race=Tauren",
                   why = "To Orgrimmar for the trainers: no class trainer stands in the Crossroads",
                   text = "Fly from the Crossroads to Orgrimmar for your class trainer", da = "Flyv fra Crossroads til Orgrimmar efter din klassetræner",
+                  src = "own" },
+                { id = "og2-fly-tb", type = "fly", map = 1456, x = 47.0, y = 49.8, cond = "race=Tauren and not class=SHAMAN",
+                  why = "To Thunder Bluff for the trainers: no class trainer stands in the Crossroads",
+                  text = "Fly from the Crossroads to Thunder Bluff for your class trainer",
+                  src = "own" },
+                { id = "og2-go-sha", type = "goto", map = 1454, x = 45.1, y = 63.9, r = 30, cond = "race=Tauren and class=SHAMAN",
+                  why = "To Orgrimmar on foot: your Call of Fire goes on in Durotar, south of the city",
+                  text = "Go north into Durotar and on to Orgrimmar for your class trainer",
+                  src = "own" },
+                { id = "og2-fp-sha", type = "getfp", map = 1454, x = 45.1, y = 63.9, cond = "race=Tauren and class=SHAMAN",
+                  text = "Talk to the wind rider master to learn the Orgrimmar flight path",
                   src = "own" },
                 { include = "city12", id = "dur-trn-og12", cond = "level>=12 and not race=Scourge" },
                 { include = "city14", id = "dur-trn-og14", cond = "level>=14 and not race=Scourge" },
@@ -2071,7 +2086,7 @@ return {
                   qname = "Ishamuhale",
                   text = "Accept {quest} from Jorn (you do it near Ratchet later)", da = "Tag imod {quest} fra Jorn (du klarer den ved Ratchet senere)",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "bar-fp-taurajo", type = "getfp",
+                { id = "bar-fp-taurajo", type = "getfp", npc = 10378, map = 1413, x = 44.5, y = 59.2,
                   text = "Talk to the wind rider master in Camp Taurajo to learn the flight path", da = "Tal med vindrytter-mesteren i Camp Taurajo og lær flyveruten",
                   src = "own" },
                 { id = "bar-fly-crossroads", type = "fly", map = 1413, x = 52.0, y = 30.0,
@@ -2232,10 +2247,14 @@ return {
             -- Stonetalon spots only from Classic quest / NPC pages (the zone was remade in Cataclysm).
             -- class trip (about level 18): Camp Taurajo flies straight to Orgrimmar, and the hearthstone (Crossroads)
             -- brings the player back for Serena, so the trip costs one flight
-            { title = "Orgrimmar trainers", da = "Trænere i Orgrimmar", steps = {
-                { id = "og3-fly", type = "note",
+            { title = "City trainers", steps = {
+                { id = "og3-fly", type = "fly", map = 1454, x = 45.1, y = 63.9, cond = "not race=Tauren or class=SHAMAN",
                   why = "To Orgrimmar for the 16 and 18 trainers: the hearth back to the Crossroads is next anyway",
                   text = "Fly from Camp Taurajo to Orgrimmar for your class trainer", da = "Flyv fra Camp Taurajo til Orgrimmar efter din klassetræner",
+                  src = "own" },
+                { id = "og3-fly-tb", type = "fly", map = 1456, x = 47.0, y = 49.8, cond = "race=Tauren and not class=SHAMAN",
+                  why = "To Thunder Bluff for the 16 and 18 trainers: the hearth back to the Crossroads is next anyway",
+                  text = "Fly from Camp Taurajo to Thunder Bluff for your class trainer",
                   src = "own" },
                 { include = "city16", id = "dur-trn-og16", cond = "level>=16" },
                 { include = "city18", id = "dur-trn-og18", cond = "level>=18" },
@@ -2245,6 +2264,7 @@ return {
 
             { title = "Serena and the Dry Hills", da = "Serena og Dry Hills", steps = {
                 { id = "bar-hearth-xr", type = "hearth", map = 1413, x = 52.0, y = 30.0,
+                  why = "Hearth back to the Crossroads: Serena's quest and the Dry Hills start there",
                   text = "Use your hearthstone to go back to the Crossroads", da = "Brug din hearthstone til at komme tilbage til Crossroads",
                   src = "own" },
                 { include = "barDruCure4", id = "bar-cls-dru-cure4", cond = "class=DRUID and race=Tauren" },
@@ -2405,7 +2425,7 @@ return {
                 { id = "stm-go-sunrock", type = "note",
                   text = "Follow the road west to Sun Rock Retreat", da = "Følg vejen vestpå til Sun Rock Retreat",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "stm-fp", type = "getfp",
+                { id = "stm-fp", type = "getfp", npc = 4312, map = 1442, x = 45.1, y = 59.8,
                   text = "Talk to the wind rider master at Sun Rock Retreat to learn the flight path", da = "Tal med vindrytter-mesteren i Sun Rock Retreat og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "stm-ti-6401", type = "turnin", quest = 6401, npc = 11864, xp = 1000,

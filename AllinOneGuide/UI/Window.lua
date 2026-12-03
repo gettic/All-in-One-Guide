@@ -2416,7 +2416,8 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "side goals", fn = function(h)
         if g.side then
             n = n + 1
             if type(g.text) ~= "string" or g.text == "" then h.Problem("side goals: line " .. i .. " has no text") end
-            local ln = row.lines and row.lines[i]
+            -- (goal i sits on line i + row.lineOff: a waits countdown line comes first; messy-play fix, 2026-12-03)
+            local ln = row.lines and row.lines[i + (row.lineOff or 0)]
             -- (the kind tile, or the item's picture in its place: messy-play fix)
             -- (a line the small window leaves out, text hidden, needs no icon: messy-play fix, 2026-11-29)
             if ln and g.kind and not g.done and not ln.pin:IsShown() and not (ln.icon and ln.icon:IsShown())

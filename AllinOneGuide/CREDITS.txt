@@ -76,7 +76,17 @@ timetables, lift and portal spots and zone regions of its v1.41.0 data
 inputs: WoW Forever client tables via wago.tools as facts, CMaNGOS
 classic-db), as bare numbers in Routes\Travel.lua and the smart arrow's
 city connectors; names and path points dropped. Converted and changed by
-gettic, 2026-11-30.
+gettic, 2026-11-30. Also used (2026-12-03): the walking grid of its v1.49.2
+(read with its own decoder, at build time only) to find the walk round
+fences, cliffs and water between route steps, also on several floors (city
+walks, crypts, lifts); only the resulting points (bare coordinates) ship, as
+the steps' walk points in the route files. The lift spots (Undercity, Thunder
+Bluff, Freewind Post, the Great Lift) were re-read from its v1.49.2
+Data\Transports.lua (2026-12-03), as bare numbers in the smart arrow's
+connectors. The landing spots of Teleport: Moonglade and the mage city
+teleports come from its v1.49.2 Data\Teleports.lua (2026-12-03), as bare
+numbers (map percent) in Engine\TravelPick.lua; its zone regions (v1.49.2
+Data\Zones.lua) are used by the build tools only.
 
 InFlight (https://github.com/LudiusMaximus/InFlight), MIT. Used: the
 measured flight times (seconds) in Routes\Travel.lua, as shipped in

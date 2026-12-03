@@ -40,7 +40,6 @@ end
 TR.ReadFile = ReadFile
 
 local function R1(v) return math.floor(v * 10 + 0.5) / 10 end
-local function R2(v) return math.floor(v * 100 + 0.5) / 100 end
 
 -- ------------------------------------------------------------------ SPF files (data only)
 -- Splits a generated SPF file into its `ns.Name = value` / `ns.Name[k] = value` assignments and parses each value
@@ -171,7 +170,6 @@ function TR.ReadQuestie(qdir)
             if bit.band(f, 128) ~= 0 then inn[id] = true want[id] = true end
         end
     end
-    ents = nil
     local areaMaps = assert(QS.AreaMaps(qdir .. "/support/Forever/Zones/areaIdToUiMapId.lua"))
     local spawns, missing, st2 = QS.ReadToc(toc, want, areaMaps)
     local q = { fm = {}, inn = {}, noSpawn = {}, version = meta.Version or "?", commit = meta["BUILD-COMMIT"] or "?",
@@ -341,6 +339,10 @@ function TR.Build(spf, q, legsDef, date, maps)
     end
     table.sort(legs, function(a, b) return a.id < b.id end)
     src.legs = legs
+    -- class-only gossip flights (our own hand list in legs.lua): copied through as they are
+    src.gossip = {}
+    for _, g in ipairs(legsDef.gossip or {}) do src.gossip[#src.gossip + 1] = g end
+    table.sort(src.gossip, function(a, b) return tostring(a.id) < tostring(b.id) end)
     return src
 end
 
@@ -374,6 +376,7 @@ local ORDER = {
     routes = { "route", "ride", "side", "period", "stops", "legs", "wait", "src", "confirmed" },
     docks = { "dock", "route", "map", "x", "y", "src", "confirmed" },
     legs = { "id", "kind", "faction", "dock", "to", "every", "rideMin", "cross", "npc", "route", "src", "seen", "confirmed" },
+    gossip = { "id", "class", "side", "npc", "map", "x", "y", "to", "s", "src", "seen", "confirmed" },
 }
 local function Rec(r, order)
     local parts = {}
@@ -438,9 +441,12 @@ function TR.SourceText(src, meta)
     o[#o + 1] = "    license = \"GPL-3.0-or-later\","
     o[#o + 1] = "    seen = " .. Lit(meta.date) .. ","
     o[#o + 1] = "    sources = " .. Lit({ spf = meta.spf, questie = meta.questie, spfBuild = "1.60.1.70938", cmangos = "22b51464" }) .. ","
-    for _, part in ipairs({ "fp", "inn", "routes", "docks", "legs" }) do
+    for _, part in ipairs({ "fp", "inn", "routes", "docks", "legs", "gossip" }) do
+        if part == "gossip" then
+            o[#o + 1] = "    -- gossip: class-only flights started by talking to an NPC (packs-src/travel/legs.lua; seconds: InFlight, MIT)"
+        end
         o[#o + 1] = "    " .. part .. " = {"
-        for _, r in ipairs(src[part]) do o[#o + 1] = "        " .. Rec(r, ORDER[part]) .. "," end
+        for _, r in ipairs(src[part] or {}) do o[#o + 1] = "        " .. Rec(r, ORDER[part]) .. "," end
         o[#o + 1] = "    },"
     end
     o[#o + 1] = "    -- flights: { from node, to node, seconds } (InFlight, MIT)"
@@ -471,7 +477,7 @@ function TR.Check(t, maps)
     local nodes = {}
     for i, f in ipairs(t.fp or {}) do
         if type(f.node) ~= "number" or nodes[f.node] then E("fp %d: missing or repeated node", i) end
-        nodes[f.node or 0] = true
+        nodes[f.node or 0] = f.side or true
         Pos("fp " .. tostring(f.node), f.map, f.x, f.y)
         if not (f.side == "A" or f.side == "H" or f.side == "N") then E("fp %s: side must be A / H / N", tostring(f.node)) end
     end
@@ -506,8 +512,27 @@ function TR.Check(t, maps)
         if type(l.every) ~= "number" or l.every <= 0 then E("leg %s: every", tostring(l.id)) end
         if not (l.src and l.seen and l.confirmed ~= nil) then E("leg %s: src / seen / confirmed needed", tostring(l.id)) end
     end
+    -- class-only gossip flights
+    local gids = {}
+    for i, g in ipairs(t.gossip or {}) do
+        local id = type(g.id) == "string" and g.id or ("#" .. i)
+        if type(g.id) ~= "string" or not g.id:match("^[a-z0-9%-]+>[a-z0-9%-]+$") then E("gossip %s: id must be <from>><to>, lowercase", id) end
+        if gids[id] then E("gossip %s repeated", id) end
+        gids[id] = true
+        if not TR.CLASSES[g.class] then E("gossip %s: class must be one of the class tokens (DRUID, MAGE, ...)", id) end
+        if not (g.side == "A" or g.side == "H") then E("gossip %s: side must be A / H", id) end
+        if type(g.npc) ~= "number" then E("gossip %s: npc missing", id) end
+        Pos("gossip " .. id, g.map, g.x, g.y)
+        local toSide = type(g.to) == "number" and nodes[g.to]
+        if not toSide then E("gossip %s: to must be a taxi node of the fp list", id)
+        elseif toSide ~= "N" and toSide ~= g.side then E("gossip %s: to node %d is the other side's (%s)", id, g.to, tostring(toSide)) end
+        if type(g.s) ~= "number" or g.s <= 0 then E("gossip %s: s (seconds) must be above 0", id) end
+        if not (g.src and g.seen and g.confirmed ~= nil) then E("gossip %s: src / seen / confirmed needed", id) end
+    end
     return errs
 end
+TR.CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
+    WARLOCK = true, DRUID = true }
 
 -- The shipped file AllinOneGuide\Routes\Travel.lua (plain data; same source, same bytes).
 function TR.Compile(t)
@@ -562,6 +587,14 @@ function TR.Compile(t)
         local c = {}
         for k, v in pairs(l) do if k ~= "id" then c[k] = v end end
         o[#o + 1] = ("    [%q] = %s,"):format(l.id, Lit(c))
+    end
+    o[#o + 1] = "}"
+    o[#o + 1] = "-- Gossip[\"<from>><to>\"] = { class, side, npc, uiMapID, x, y, landing node, seconds, confirmed }: class-only"
+    o[#o + 1] = "-- flights started by talking to the NPC (the player talks; the addon only points at the NPC)"
+    o[#o + 1] = "T.Gossip = {"
+    for _, g in ipairs(t.gossip or {}) do
+        o[#o + 1] = ("    [%q] = { %q, %q, %d, %d, %s, %s, %d, %d, %s },"):format(g.id, g.class, g.side, g.npc, g.map, Lit(g.x), Lit(g.y),
+            g.to, g.s, tostring(g.confirmed))
     end
     o[#o + 1] = "}"
     return table.concat(o, "\n") .. "\n"

@@ -22,7 +22,7 @@ return {
           link = { { "sw-tram", cost = 700 }, "if-gate-in" }, src = "spf", confirmed = false },
     },
     rooms = {
-        { id = "if-city", map = 1455, indoor = true, subzone = "Ironforge",
+        { id = "if-city", map = 1455, indoor = true, grid = true, subzone = "Ironforge",
           poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } }, src = "own", confirmed = false },
     },
 }

@@ -1024,12 +1024,12 @@ return {
                 { id = "a4r2-acc-98233", type = "accept", quest = 98233, npc = 271167, map = 1445, x = 65.5, y = 45.4, qname = "Sword in the Slime", text = "Accept {quest} from Guard Jameson", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "a4r2-obj-98233", type = "objective", quest = 98233, obj = { 1 }, npc = 4392, map = 1445, x = 51.0, y = 54.6, r = 50, override = "not inlog=98233", qname = "Sword in the Slime", text = "Kill Corrosive Swamp Oozes west of Theramore for Jameson's sword for {quest}", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "a4r2-ti-98233", type = "turnin", quest = 98233, npc = 271167, map = 1445, x = 65.5, y = 45.4, xp = 3450, override = "not inlog=98233", qname = "Sword in the Slime", text = "Turn in {quest} to Guard Jameson", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "a4r2-fly-ratchet", type = "fly", map = 1413, x = 63.1, y = 37.2, why = "Back to Ratchet: the road south to Tanaris starts there", text = "Fly back from Theramore to Ratchet", src = "own" },
             } },
 
+            -- (no flight back to Ratchet: the road south out of Dustwallow is the shorter way to Gadgetzan)
             { title = "Gadgetzan", steps = {
                 { id = "tan1-go", type = "goto", map = 1446, x = 52.0, y = 28.4, r = 40,
-                  text = "Go to Gadgetzan in north Tanaris (fly there if you already have the flight path)",
+                  text = "Go south out of Dustwallow Marsh to Gadgetzan (or fly if you have its flight path)",
                   src = "questie", seen = "2026-11", confirmed = false },
                 { id = "tan1-fp", type = "getfp", npc = 7823, map = 1446, x = 51.0, y = 29.3,
                   text = "Talk to Bera Stonehammer to learn the Gadgetzan flight path",

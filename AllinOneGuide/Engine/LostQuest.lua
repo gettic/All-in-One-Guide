@@ -18,7 +18,7 @@ local Co, GS = ns.Compat, ns.GameState
 local FEATURE = "lostquest"
 
 local LQ = { CONFIRM = 1, ABANDON_GAP = 10, NEAR = 200, SMALL = 0.08, SMALL_SPEED = 0.15, ASK_STEPS = 15, CAP = 50,
-    any = false, abandonAt = {}, removedAt = {}, failed = {}, keep = {}, mem = { held = {}, auto = {}, log = {} },
+    any = false, abandonAt = {}, removedAt = {}, failed = {}, keep = {}, mem = { held = {}, auto = {}, log = {}, failed = {} },
     stats = { lost = 0, back = 0, skip = 0, ask = 0, left = 0, undo = 0 } }
 ns.Lost = LQ
 LQ.ST = { back = 1, skip = 2, ask = 3 }   -- the recorder's numbers
@@ -39,6 +39,7 @@ local function Saved(create)
     if type(m.held) ~= "table" then m.held = {} end
     if type(m.auto) ~= "table" then m.auto = {} end
     if type(m.log) ~= "table" then m.log = {} end
+    if type(m.failed) ~= "table" then m.failed = {} end   -- failed quests already handled (kept over /reload)
     return m
 end
 LQ.Saved = Saved
@@ -433,7 +434,7 @@ function LQ.OnRemoved(q)
             LQ.removedAt[q] = nil
             if GS.InLog(q) then return end   -- back already
             local m = Saved(false)
-            if m then m.log[q] = nil end
+            if m then m.log[q], m.failed[q] = nil, nil end
             if GS.IsDone(q) then return end   -- handed in
             local why = LQ.failed[q] and "f" or (byHand and "a") or "v"
             LQ.Lost(q, why)
@@ -459,11 +460,18 @@ local function OnQuests(_, diff)
                 end
             elseif m and m.log[q] and not LQ.removedAt[q] then
                 m.log[q] = nil   -- (left the log without QUEST_REMOVED: handed in, or seen again at the next login)
+                m.failed[q] = nil
             end
             if s and s.failed and not LQ.failed[q] then
                 LQ.failed[q] = true
-                ns.Errors.Call(FEATURE, LQ.Lost, q, TimedQuest(q) and "t" or "f")
+                -- (messy-play fix) a quest that failed before a /reload was handled then: not lost again at login
+                -- (that asked again and unpinned the step the player had picked, jumping to the end card)
+                if not (m and m.failed[q]) then
+                    if m then m.failed[q] = true end
+                    ns.Errors.Call(FEATURE, LQ.Lost, q, TimedQuest(q) and "t" or "f")
+                end
             elseif s and not s.failed and m then
+                m.failed[q] = nil
                 -- taken again: whatever we decided is off, its steps behind come back
                 if m.held[q] then Unhold(q) back = true end
                 local key = m.auto[q]
@@ -507,6 +515,9 @@ local function Tidy()
     end
     for q in pairs(m.log) do
         if type(q) ~= "number" or GS.IsDone(q) then m.log[q] = nil end
+    end
+    for q in pairs(m.failed) do
+        if type(q) ~= "number" or GS.IsDone(q) then m.failed[q] = nil end
     end
     Recount()
 end

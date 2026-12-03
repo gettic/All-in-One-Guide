@@ -30,7 +30,7 @@ return {
           link = { "sw-cathedral-sq" }, src = "spf", confirmed = false },
     },
     rooms = {
-        { id = "sw-city", map = 1453, indoor = false, subzone = "Stormwind City",
+        { id = "sw-city", map = 1453, indoor = false, grid = true, subzone = "Stormwind City",
           poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } }, src = "own", confirmed = false },
         { id = "sw-cathedral", map = 1453, indoor = true, subzone = "Cathedral of Light",
           poly = { { 49.0, 36.0 }, { 55.0, 36.0 }, { 55.0, 44.0 }, { 49.0, 44.0 } }, src = "own", confirmed = false },

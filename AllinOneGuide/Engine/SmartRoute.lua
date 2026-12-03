@@ -4,7 +4,8 @@
 -- line. The game has no pathfinding, so all routing comes from our own data: connector points ("nodes") joined
 -- by walkable links, and "rooms" (polygons you can only leave through a connector). It only shows directions:
 -- it never moves the player, and it never reads combat or unit data (tos check 2026-11-25). Inputs are the
--- player's own map position, IsIndoors() (a hint next to the polygons, never alone) and our static data.
+-- player's own map position, IsIndoors() (a hint next to the polygons, never alone) and our static data; since
+-- v0.3.1 P5 also whether you are in combat (Compat InCombat), only to keep the arrow as before then (tos guard).
 --   ns.SmartRoute.Register(data)                 data = { area, connectors = {...}, rooms = {...} } (x / y in %)
 --   ns.SmartRoute.Aim(target, map, x, y) -> point, info   (info nil = point straight at the target)
 --   ns.SmartRoute.Plan(target, map, x, y, indoors, fromRoom) -> route list, why (fromRoom: a NearRoom snap)
@@ -26,11 +27,20 @@ local SR = {
     SNAP_FRESH = 4,     -- ... (only this close with no plan yet)
     SNAP_EXIT = 4,     -- ... unless you stand in its way out to the open (half the door pair + this many yards)
     HOLD_YARDS = 8,     -- a room the route already left doesn't pull you back while you're this close to the leg
+    JOIN_YARDS = 50,    -- a baked walk (step `walk`) is joined only from this close to its line (else: as before)
     -- reach radius by kind (yards) when a connector has no r
-    RADIUS = { door = 3, stairs = 3, cave = 5, ramp = 5, tram = 5, gate = 6, bridge = 6, path = 10 },
+    RADIUS = { door = 3, stairs = 3, cave = 5, ramp = 5, tram = 5, gate = 6, bridge = 6, path = 10, lift = 5, portal = 5 },
     -- walking cost factor by kind (either end of a link)
     FACTOR = { stairs = 1.2, ramp = 1.2 },
-    KINDS = { "door", "cave", "ramp", "bridge", "gate", "tram", "path", "stairs" },
+    KINDS = { "door", "cave", "ramp", "bridge", "gate", "tram", "path", "stairs", "lift", "portal" },
+    LIFT_OFF = 15,      -- a lift's far landing on the same map counts as reached once you are this far from the shaft
+    STACK_SLACK = 15,   -- a stacked walk is joined at the first piece within this much of the nearest one
+    -- v0.3.1 P5 (back to the walk): farther than this from the piece you join, the arrow first leads to the nearest
+    -- spot on it (the "foot"), never in combat (tos: no new behaviour in combat)
+    FOOT_YARDS = 12,
+    TWIN_YARDS = 3,     -- a stacked walk's point this close with no point of another floor as close = your floor
+    OFF_WALK_YARDS = 20, -- on a walk, off the leg by more than this (2 polls) = re-plan (out of combat) ...
+    OFF_WALK_EVERY = 3,  -- ... at most once per 3 s (tos cap)
 }
 ns.SmartRoute = SR
 
@@ -109,6 +119,7 @@ function SR.Build()
             end
             if ok and #poly >= 3 then
                 local room = { id = r.id, map = r.map, poly = poly, indoor = r.indoor == true, chain = r.chain == true,
+                    grid = r.grid == true,
                     area = PolyArea(poly),
                     minx = huge, maxx = -huge, miny = huge, maxy = -huge }
                 for _, p in ipairs(poly) do
@@ -144,6 +155,7 @@ function SR.Build()
     -- nodes per room ("" = outdoors), sorted by id so plans don't depend on table order
     for _, list in pairs(byInside) do table.sort(list, function(a, b) return a.id < b.id end) end
     SR.byInside = byInside
+    SR.built = (SR.built or 0) + 1   -- cached walk lines (WalkLine) from an older build are made again
     SR.dirty = false
     SR.state = nil
     return SR.problems
@@ -305,6 +317,15 @@ local function Doorways(route)
             a.c, a.wx, a.wy = nil, nil, nil
         end
     end
+    -- v0.3.1 P4: a ride (tram, portal, a walk's lift / portal far landing) is no walking leg: marked so the path line
+    -- doesn't draw a line over the land between its two ends
+    for k = 2, #route do
+        local a, b = route[k - 1], route[k]
+        if b.gapFar or (a.id and b.id and (a.kind == "tram" or a.kind == "portal") and a.kind == b.kind
+            and Linked(a.id, b.id)) then
+            b.ride = true
+        end
+    end
     return route
 end
 SR.Doorways = Doorways
@@ -322,6 +343,204 @@ local function ForcedRoute(t, goalRoom)
         end
     end
     route[#route + 1] = GoalPoint(t, goalRoom)
+    return Doorways(route)
+end
+
+-- A step's baked `walk` (v0.3.1, tools\import\walkbake.lua): the leg's start (where the step before is), then the
+-- points of the real walk round fences, cliffs and water, then the goal. A point's hint key is written only where it
+-- changes, so each point carries the last one on (from "go around"). The player joins at the nearest piece of that
+-- line and is led to the end of that piece; farther than JOIN_YARDS from all of it (you came another way, skipped
+-- steps, wandered off) there is no walk route and the arrow plans as before.
+-- v0.3.1 P2: a walk may also hold connector ids, always as a linked pair (a lift, portal or tram on the way: a gap
+-- in the walking grid); the pair's second point is the far landing (gapFar, gapFrom = the first). A point may carry
+-- a floor number (a walk that passes over or under itself: Undercity's rings, Orgrimmar's Cleft): such a walk is
+-- "stacked", and as the game gives no height, the arrow then joins it in walking order. Every point keeps its
+-- place in the line (wi). Returns line, stacked.
+local lines = setmetatable({}, { __mode = "k" })   -- P6: target -> its walk line, built once (cleared by Build)
+local function WalkLine(t)
+    local hit = lines[t]
+    if hit and hit.walk == t.walk and hit.built == SR.built then return hit.line, hit.stacked end
+    local line, hint, stacked, pend = {}, "VIA_WALK_AROUND", false, nil
+    for _, v in ipairs(Items(t.walk)) do
+        if type(v) == "table" and Num(v.map) and Num(v.x) and Num(v.y) then
+            if type(v.hint) == "string" then hint = v.hint end
+            if Num(v.floor) then stacked = true end
+            line[#line + 1] = { map = v.map, x = v.x / 100, y = v.y / 100, r = SR.RADIUS.path, kind = "path",
+                hint = hint, via = true, walk = true, floor = v.floor, wi = #line + 1 }
+            pend = nil
+        elseif type(v) == "string" and SR.nodes[v] then
+            local pt = Point(SR.nodes[v])
+            pt.wi = #line + 1
+            if pend then
+                pt.gapFar, pt.gapFrom, pend = true, pend, nil
+            else
+                pend = pt
+            end
+            line[#line + 1] = pt
+        end
+    end
+    if #line < 2 then line, stacked = nil, nil end
+    lines[t] = { walk = t.walk, built = SR.built, line = line, stacked = stacked }
+    return line, stacked
+end
+
+-- The index in line .. goal of the point to walk to from p, or nil when p is more than JOIN_YARDS from the line.
+-- goal = nil: the line's own pieces only. minK: no piece before it (a stacked walk is joined in walking order).
+-- stacked: the first piece in reach rather than the nearest (a piece on another floor may lie right above you).
+-- A lift between two maps splits the line: you join the side your map is on. Never past a lift's far landing from
+-- the near side: its first point instead.
+-- P5: every walk point within TWIN_YARDS of p is on one floor (none of another floor right above / below it), so p
+-- is on that floor and the nearest piece is the right one (the 21 "reload on a floor point" fails of P2).
+local function OneFloorAt(all, p)
+    local seen, fl = false, nil
+    for _, v in ipairs(all) do
+        if v.walk then
+            local d = Yards(p, v)
+            if d and d <= SR.TWIN_YARDS then
+                if seen and v.floor ~= fl then return false end
+                seen, fl = true, v.floor
+            end
+        end
+    end
+    return seen
+end
+
+local function JoinIndex(line, goal, p, minK, stacked)
+    local cp, px, py = World(p)
+    if not cp then return nil end
+    local all = {}
+    for k = 1, #line do all[k] = line[k] end
+    if goal then all[#all + 1] = goal end
+    local lo, hi = math.max(1, (minK or 1) - 1), #all - 1
+    for k = 1, #all do
+        local v = all[k]
+        if v.gapFar and v.gapFrom and v.gapFrom.map ~= v.map then
+            if p.map == v.gapFrom.map and k - 1 < hi then hi = k - 1
+            elseif p.map == v.map and k > lo then lo = k end
+        end
+    end
+    local d = {}
+    local best, bestD
+    for k = lo, hi do
+        local ca, ax, ay = World(all[k])
+        local cb, bx, by = World(all[k + 1])
+        if ca and ca == cp and cb == cp then
+            local vx, vy = bx - ax, by - ay
+            local len2 = vx * vx + vy * vy
+            local u = len2 > 0 and ((px - ax) * vx + (py - ay) * vy) / len2 or 0
+            u = math.max(0, math.min(1, u))
+            local dx, dy = px - (ax + u * vx), py - (ay + u * vy)
+            d[k] = sqrt(dx * dx + dy * dy)
+            -- ties go to the piece further on
+            if not bestD or d[k] <= bestD then best, bestD = k + 1, d[k] end
+        end
+    end
+    if not best or bestD > SR.JOIN_YARDS then return nil end
+    if stacked and not OneFloorAt(all, p) then
+        for k = lo, hi do
+            if d[k] and d[k] <= math.min(SR.JOIN_YARDS, bestD + SR.STACK_SLACK) then best = k + 1 break end
+        end
+    end
+    local v = all[best]
+    if v and v.gapFar and v.gapFrom and not (v.gapFrom.map ~= v.map and p.map == v.map) then best = best - 1 end
+    return best
+end
+SR.JoinIndex = JoinIndex
+
+-- The room the line runs through at index k (nil = outdoors): a connector's own, else the room outline holding it.
+local function LineRoom(line, k)
+    local v = line[k]
+    if not v then return nil end
+    if v.id then return v.room end
+    return SR.RoomAt(v.map, v.x, v.y, nil)
+end
+
+-- The walk route from (map, x, y): points from the join on, then the goal. A player in a building / cave (a room
+-- that isn't `grid`) is first led out by the connectors (graph) and joins the walk from the last door point; a
+-- walk that ends at a building's way in goes on inside by the connectors. In a `grid` room (a city) the walk itself
+-- leads (P2). minK: see JoinIndex.
+local function InCombat()
+    local Co = ns.Compat
+    return Co ~= nil and type(Co.InCombat) == "function" and Co.InCombat() == true
+end
+
+-- P5, back to the walk (the "foot rule"): from more than FOOT_YARDS off the piece you join (line[j - 1] -> line[j] /
+-- the goal), the arrow first leads to the nearest spot on that piece, not straight to its end (that line can cross
+-- the fence or cliff the walk goes round). Not in combat (tos), not on a ride, not when that spot is the piece's end.
+local function Foot(line, goal, p, j)
+    local a, b = line[j - 1], line[j] or goal
+    if not (a and b) or b.gapFar or InCombat() then return nil end
+    local cp, px, py = World(p)
+    local ca, ax, ay = World(a)
+    local cb, bx, by = World(b)
+    if not (cp and ca == cp and cb == cp) then return nil end
+    local vx, vy = bx - ax, by - ay
+    local len2 = vx * vx + vy * vy
+    local u = len2 > 0 and math.max(0, math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2)) or 0
+    local fx, fy = ax + u * vx, ay + u * vy
+    if sqrt((px - fx) ^ 2 + (py - fy) ^ 2) <= SR.FOOT_YARDS then return nil end
+    if (1 - u) * sqrt(len2) < SR.RADIUS.path then return nil end
+    local m
+    if a.map == b.map then
+        m = { map = a.map, x = a.x + u * (b.x - a.x), y = a.y + u * (b.y - a.y) }
+    else
+        local e = u < 0.5 and a or b
+        m = { map = e.map, x = e.x, y = e.y }
+    end
+    m.r, m.kind, m.hint, m.via, m.walk, m.foot = SR.RADIUS.path, "path", "VIA_WALK_REJOIN", true, true, true
+    m.floor, m.wi = a.floor, a.wi
+    return m
+end
+SR.Foot = Foot
+
+local function WalkRoute(t, map, x, y, startRoom, goalRoom, dijkstra, minK)
+    local line, stacked = WalkLine(t)
+    if not line then return nil end
+    local goal = GoalPoint(t, goalRoom)
+    local sRoom, gRoom = startRoom and SR.rooms[startRoom], goalRoom and SR.rooms[goalRoom]
+    local handStart, handGoal = sRoom and not sRoom.grid, gRoom and not gRoom.grid
+    if handGoal and startRoom == goalRoom then return nil end
+    local route, from = {}, { map = map, x = x, y = y }
+    if handStart then
+        if not dijkstra then return nil end
+        local ids = dijkstra({ map = map, x = x, y = y }, handGoal and line[#line] or goal, startRoom, LineRoom(line, 2))
+        if not ids then return nil end
+        for _, id in ipairs(ids) do route[#route + 1] = Point(SR.nodes[id]) end
+        from = route[#route]
+    end
+    local j = JoinIndex(line, not handGoal and goal or nil, from, minK, stacked)
+    if not j then return nil end
+    local foot = Foot(line, not handGoal and goal or nil, from, j)
+    if foot then route[#route + 1] = foot end
+    for k = j, #line do route[#route + 1] = line[k] end
+    if handGoal then
+        if not dijkstra then return nil end
+        local last = line[#line]
+        local ids = dijkstra(last, goal, LineRoom(line, #line), goalRoom)
+        if not ids then return nil end
+        for _, id in ipairs(ids) do route[#route + 1] = Point(SR.nodes[id]) end
+    end
+    route[#route + 1] = goal
+    -- the walk's end (or start) at a building is the door's own spot (baked as a plain point): the connector there
+    -- leads instead, with its id and hint ("Through the door")
+    for k = #route - 1, 2, -1 do
+        local a, b = route[k - 1], route[k]
+        if a and b and a ~= goal and b ~= goal and (a.id == nil) ~= (b.id == nil) then
+            local d = Yards(a, b)
+            if d and d < 1 then table.remove(route, a.id and k or k - 1) end
+        end
+    end
+    -- a walk point close to the one before or after (a turn on stairs, a short switchback) is reached only near it,
+    -- so it is never skipped from the point before
+    for k = 1, #route - 1 do
+        local v = route[k]
+        if v.walk then
+            local d = Yards(v, route[k + 1])
+            local b = k > 1 and Yards(route[k - 1], v) or (k == 1 and j > 1 and Yards(line[j - 1], v)) or nil
+            if b and (not d or b < d) then d = b end
+            if d then v.r = math.max(3, math.min(SR.RADIUS.path, d / 2)) end
+        end
+    end
     return Doorways(route)
 end
 
@@ -414,18 +633,25 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
     end
     return ids, bestGoal
 end
+SR.Dijkstra = Dijkstra -- (tools\import\walkbake.lua: a building's way out / in)
 
 -- The route from the player to the target: a list of points, the last one the goal. why = "straight" (same
--- room / no data / via = false), "via" (the step's own list), "graph", "nopath" (fell back to straight).
-function SR.Plan(t, map, x, y, indoors, fromRoom)
+-- room / no data / via = false), "via" (the step's own list), "walk" (the step's baked walk), "graph", "nopath"
+-- (fell back to straight).
+function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
     SR.stats.plans = SR.stats.plans + 1
     if not (type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y)) then return nil, "notarget" end
     local hasData = Ready()
     local goalRoom = type(t.room) == "string" and SR.rooms[t.room] and t.room or SR.RoomAt(t.map, t.x, t.y, nil)
     if t.via == false then return { GoalPoint(t, goalRoom) }, "straight" end
     if type(t.via) == "table" and t.via[1] ~= nil then return ForcedRoute(t, goalRoom), "via" end
+    local startRoom = hasData and (fromRoom or SR.RoomAt(map, x, y, indoors)) or nil
+    -- a baked walk (v0.3.1; P2: also into a room: a city's walk, or the walk to a building's way in)
+    if type(t.walk) == "table" and t.walk[1] ~= nil then
+        local route = WalkRoute(t, map, x, y, startRoom, goalRoom, hasData and Dijkstra or nil, minK)
+        if route then return route, "walk" end
+    end
     if not hasData then return { GoalPoint(t, goalRoom) }, "straight" end
-    local startRoom = fromRoom or SR.RoomAt(map, x, y, indoors)
     if startRoom == goalRoom then return { GoalPoint(t, goalRoom) }, "straight" end
     local start = { map = map, x = x, y = y }
     local goal = GoalPoint(t, goalRoom)
@@ -457,8 +683,22 @@ local function Now()
     return (Co and Co.Now and Co.Now()) or 0
 end
 
+-- On a stacked walk (P2) a re-plan for the same target keeps the walking order: no piece before the last walk
+-- point passed (the game gives no height, so a piece on the floor above / below must not pull you back).
+local function WalkProgress(st, t)
+    if not (st and st.target == t and st.how == "walk" and st.route) then return nil end
+    local stacked = false
+    for _, v in ipairs(st.route) do if v.floor then stacked = true break end end
+    if not stacked then return nil end
+    local prev, cur = st.route[st.i - 1], st.route[st.i]
+    if prev and prev.wi then return prev.wi end
+    if cur and cur.wi then return cur.wi - 1 end
+    return nil
+end
+
 local function NewPlan(t, player, indoors, room, why, snapped)
-    local route, how = SR.Plan(t, player.map, player.x, player.y, indoors, snapped and room or nil)
+    local route, how = SR.Plan(t, player.map, player.x, player.y, indoors, snapped and room or nil,
+        WalkProgress(SR.state, t))
     SR.state = { target = t, key = Key(t), route = route or { GoalPoint(t, nil) }, i = 1, room = room,
         how = how, why = why, prev = player, off = 0, offAt = SR.state and SR.state.offAt or -huge, c = player.c,
         roomAt = why ~= "target" and SR.state and SR.state.roomAt or -huge, pendN = 0 }
@@ -486,13 +726,20 @@ end
 -- standing outside next to a cave never moves the arrow on to the point inside.
 -- A doorway point (v.door) also counts as passed while the room outline doesn't say so yet (our outlines are
 -- rough): stepping over its middle towards the far side, at most its radius + slack to the side.
-local function Passed(p, v, n, room)
+-- A baked walk point (v.walk) is a turn round something in the way (a switchback up a slope, the end of a fence):
+-- it only counts as cut once the player is also past it coming from `from` (the point before / where the plan
+-- started), never from the far side of a sharp turn; a player who cuts the corner off the line re-plans instead.
+local function Passed(p, v, n, room, from)
     local through = v.room ~= n.room and room ~= n.room
     if through and not v.door then return false end
     local cv, vx, vy = World(v)
     local cn, nx, ny = World(n)
     local cp, px, py = World(p)
     if not (cv and cn and cp) or cv ~= cn or cn ~= cp then return false end
+    if v.walk and from then
+        local cf, fx, fy = World(from)
+        if cf == cv and (px - vx) * (vx - fx) + (py - vy) * (vy - fy) <= 0 then return false end
+    end
     local ex, ey = nx - vx, ny - vy
     local dvn = sqrt(ex * ex + ey * ey)
     if dvn <= 0 then return true end
@@ -598,7 +845,18 @@ function SR.Aim(t, map, x, y)
         while st.i < #route do
             local p, n = route[st.i], route[st.i + 1]
             local d = Yards(player, p)
-            if (d and d <= (p.r or 3)) or Passed(player, p, n, room) then
+            local reached
+            if p.gapFar and p.gapFrom then
+                -- a lift's / portal's far landing (P2): reached once you are on its map, or (both landings on one
+                -- map, one above the other) once you have stepped off and walked away from the shaft
+                if p.gapFrom.map ~= p.map then reached = player.map == p.map
+                else reached = d ~= nil and d > SR.LIFT_OFF end
+            elseif n.gapFar then
+                reached = d ~= nil and d <= (p.r or 3) -- the lift itself: only by standing at it
+            else
+                reached = (d and d <= (p.r or 3)) or Passed(player, p, n, room, st.prev)
+            end
+            if reached then
                 st.prev, st.i, st.off = p, st.i + 1, 0
             else
                 break
@@ -606,10 +864,12 @@ function SR.Aim(t, map, x, y)
         end
         if st.i < #route then
             local off = OffLeg(player, st.prev, route[st.i])
-            if off and off > SR.OFF_YARDS then
+            -- P5: on a walk, back to it from 20 yd off (every 3 s at most); in combat as before (tos)
+            local onWalk = st.how == "walk" and not InCombat()
+            if off and off > (onWalk and SR.OFF_WALK_YARDS or SR.OFF_YARDS) then
                 st.off = st.off + 1
                 local now = Now()
-                if st.off >= SR.OFF_POLLS and now - st.offAt >= SR.OFF_EVERY then
+                if st.off >= SR.OFF_POLLS and now - st.offAt >= (onWalk and SR.OFF_WALK_EVERY or SR.OFF_EVERY) then
                     st = NewPlan(t, player, indoors, room, "off", snapped)
                     st.offAt = now
                 end

@@ -25,9 +25,11 @@ return {
           inside = "org-hold", src = "own", confirmed = false },
     },
     rooms = {
-        { id = "org-city", map = 1454, indoor = false, subzone = "Orgrimmar",
+        { id = "org-city", map = 1454, indoor = false, grid = true, subzone = "Orgrimmar",
           poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } }, src = "own", confirmed = false },
+        -- east edge 37.5 (was 39.0, bug fix v0.3.1 P2): Zor Lonetree (38.9, 38.4) and Searn Firewarder (38.0, 37.7)
+        -- stand outside in the Valley of Wisdom, and the arrow sent you into the Hold for them
         { id = "org-hold", map = 1454, indoor = true, subzone = "Grommash Hold",
-          poly = { { 30.0, 33.0 }, { 39.0, 33.0 }, { 39.0, 40.5 }, { 30.0, 40.5 } }, src = "own", confirmed = false },
+          poly = { { 30.0, 33.0 }, { 37.5, 33.0 }, { 37.5, 40.5 }, { 30.0, 40.5 } }, src = "own", confirmed = false },
     },
 }

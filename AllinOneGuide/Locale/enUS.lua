@@ -206,6 +206,7 @@ ns.Locale.Add("enUS", {
     -- the step button (tooltip lines) and reminders (notice line, v0.2)
     BUTTON_MISSING = "Not in your bags: loot it first",
     BUTTON_COOLDOWN = "Ready in {n} min",
+    BUTTON_SAVES = "Saves ~{n} min on this step",
     BUTTON_HINT = "Click to use it",
     BUTTON_STARTS = "Starts a quest: {quest}",
     BUTTON_STARTS_ANY = "Starts a quest",
@@ -315,6 +316,34 @@ ns.Locale.Add("enUS", {
     VIA_STAIRS_TURN_LEFT = "Turn left on the landing",
     VIA_STAIRS_NEXT = "Up the next stairs",
     VIA_CRYPT_OUT = "Out of the crypt",
+    -- v0.3.1 baked walks (a step's `walk`): what the next point of the walk is for, under the arrow
+    VIA_WALK_AROUND = "Go around",
+    VIA_WALK_UP = "Follow the path up",
+    VIA_WALK_DOWN = "Follow the path down",
+    VIA_WALK_SWIM = "Swim across",
+    -- v0.3.1 P2: on a walk that passes over or under itself (a city's rings, a cleft under a valley)
+    VIA_WALK_UPSTAIRS = "Upstairs",
+    VIA_WALK_DOWNSTAIRS = "Downstairs",
+    -- v0.3.1 P5: off the walk, the arrow first leads back to its nearest spot
+    VIA_WALK_REJOIN = "Back to the path",
+    -- v0.3.1 P3 (Engine\TravelPick.lua): a far step is faster another way; {n} whole minutes, names read in game
+    VIA_TRAVEL_FLY = "Fly from {from} to {to}",
+    VIA_TRAVEL_BOAT = "Take the boat to {to}",
+    VIA_TRAVEL_ZEPPELIN = "Take the zeppelin to {to}",
+    VIA_TRAVEL_TRAM = "Take the tram to {to}",
+    VIA_TRAVEL_HEARTH = "Hearth to {inn}",
+    VIA_TRAVEL_SPELL = "Cast {spell}",
+    VIA_TRAVEL_SAVES = " (saves ~{n} min)",
+    VIA_TRAVEL_FM = "the flight master",
+    VIA_TRAVEL_THERE = "the other side",
+    VIA_TRAVEL_TELEPORT = "Your teleport",
+    -- class-only flights (druids in Moonglade): the player talks to the NPC; {to} = the landing's name
+    VIA_TRAVEL_GOSSIP = "Talk to {npc} for the druid flight to {to}",
+    VIA_TRAVEL_SPELL_GOSSIP = "{spell}, then talk to {npc} for the flight to {to}",
+    VIA_KIND_GOSSIP = "Talk to the druid flight master",   -- a step's `via` point at the NPC
+    NPC_11800 = "Silva Fil'naveth",
+    NPC_11798 = "Bunthen Plainswind",
+    MENU_ARROW_TRAVEL = "Smart travel",
     -- v0.2 quest items in the bags (Engine\BagQuests.lua, UI\HubBag.lua)
     HUB_QUESTITEMS = "Quest items",
     QI_TITLE = "Quest items in your bags",
@@ -494,6 +523,8 @@ ns.Locale.Add("enUS", {
     SETTIP_ARRIVALSOUND = "A short sound when you reach the spot",
     SET_SMARTARROW = "Smart arrow",
     SETTIP_SMARTARROW = "Leads you through doors, gates and paths instead of a straight line to the spot",
+    SET_SMARTTRAVEL = "Smart travel",
+    SETTIP_SMARTTRAVEL = "For far steps the arrow goes to a flight master or dock first, and says when your hearthstone or a teleport is faster",
     SET_HUNTPATH = "Lead me round mob areas",
     SETTIP_HUNTPATH = "On kill and collect steps, the arrow leads you spot by spot where they spawn",
     SET_HUNTMODE = "Spawn spot order",

@@ -307,3 +307,9 @@ T.Leg = {
     ["undercity>gromgol"] = { confirmed = true, dock = { 1420, 61.9, 58.9, 25 }, every = 5.6, faction = "Horde", kind = "zeppelin", rideMin = 1.6, route = 301, seen = "2026-11-30", src = "spf", to = { 1434, 31.5, 29.1, 60 } },
     ["undercity>orgrimmar"] = { confirmed = true, cross = true, dock = { 1420, 60.6, 58.9, 25 }, every = 5.9, faction = "Horde", kind = "zeppelin", rideMin = 1.8, route = 302, seen = "2026-11-30", src = "spf", to = { 1411, 51, 13.9, 60 } },
 }
+-- Gossip["<from>><to>"] = { class, side, npc, uiMapID, x, y, landing node, seconds, confirmed }: class-only
+-- flights started by talking to the NPC (the player talks; the addon only points at the NPC)
+T.Gossip = {
+    ["nighthaven>rutheran"] = { "DRUID", "A", 11800, 1450, 44.2, 45.2, 27, 152, false },
+    ["nighthaven>thunderbluff"] = { "DRUID", "H", 11798, 1450, 44.3, 45.9, 22, 543, false },
+}

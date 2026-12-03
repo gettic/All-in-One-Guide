@@ -39,7 +39,7 @@ function Guide:IndexOf(id) return P.IndexOf(self.route, id) end
 -- beta.5 (perf, long routes): one pass over every step keeps only what whole-route walks read (Guide:Applicable's
 -- fields and the time-left chip's), one array per field (false = none), so Pace and the step numbers never decode
 -- the whole route again (GetStep's cache holds 64 steps). Built again when the step count changes.
-local SCAN = { "has", "bg", "bad", "minLevel", "quest", "cond", "condAst", "type", "estMin", "map", "x", "y" }
+local SCAN = { "has", "id", "bg", "bad", "minLevel", "quest", "cond", "condAst", "type", "estMin", "map", "x", "y" }
 function Guide:Scan()
     local count = self:Count()
     local a = self.scan
@@ -50,6 +50,7 @@ function Guide:Scan()
         local s = self:Step(j)
         a.has[j] = s ~= nil
         if s then
+            a.id[j] = s.id or false
             a.bg[j] = (s.whileUntil or (s.flags and s.flags.optional)) and true or false
             a.bad[j], a.minLevel[j], a.quest[j] = s.bad or false, s.minLevel or false, s.quest or false
             a.cond[j], a.condAst[j] = s.cond or false, s.condAst or false

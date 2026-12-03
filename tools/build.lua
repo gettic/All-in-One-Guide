@@ -15,9 +15,12 @@
 --   --check: write nothing, fail when a generated file differs from its source (or is missing).
 --   --out: a trial build: every folder goes under <folder>\ (<folder>\AllinOneGuide\..., <folder>\AllinOneGuide_Alliance\...).
 --   --all: also build the packs not in pack-folders.lua yet, into their faction's folder (their problems then fail).
+--   --verbose: also a "built <file>" line per written file, and every travel / chain WARN (by default: one line per
+--   kind of warning with its count). ERROR, DIFFERS, SKIP, NOTE and the last line "build: ..." always print.
 local argv = { ... }
 local toolsDir = (arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$")) or "tools"
 local PC = assert(loadfile(toolsDir .. "/packcheck.lua"))("--lib", toolsDir)
+local TL = assert(loadfile(toolsDir .. "/textlint.lua"))("--lib", toolsDir)
 local L = PC.Lib()
 local CR = assert(loadfile(toolsDir .. "/credits.lua"))()
 
@@ -27,6 +30,9 @@ while i <= #argv do
     local a = argv[i]
     if a == "--check" then
         opts.check = true
+        i = i + 1
+    elseif a == "--verbose" then
+        opts.verbose = true
         i = i + 1
     elseif a == "--all" then
         opts.all = true
@@ -101,8 +107,21 @@ local function Out(path, text)
     fh:write(text)
     fh:close()
     built = built + 1
-    print("built " .. path)
+    if opts.verbose then print("built " .. path) end
 end
+-- warnings: every one with --verbose, else one line per kind (tools\textlint.lua TL.WarnSummary)
+local function Warns(list, kindOf)
+    if opts.verbose then
+        for _, w in ipairs(list) do print("WARN " .. w) end
+    else
+        for _, l in ipairs(TL.WarnSummary(list, kindOf)) do print(l) end
+    end
+end
+-- "travel packs-src/x.lua: normal/og-fp (getfp): no flight master ... on map nil" -> "travel: no flight master ..."
+local function TravelKind(m)
+    return "travel: " .. (TL.WarnKind(m:gsub("^travel ", "")):gsub("^%S+: ", ""))
+end
+local travelWarns = {}
 local shippedHeaders = {}   -- { id, folder, header, routes } of every pack built (KnownPacks, the chain check)
 -- smart arrow connectors (packs-src\connectors\): the step rules in the checker, and step.room in the rows
 local connectors = PC.Connectors()
@@ -111,6 +130,8 @@ local connectors = PC.Connectors()
 local TR = assert(loadfile(toolsDir .. "/import/travel.lua"))("--lib", toolsDir)
 local travel = PC.Travel()
 local nodesFilled, nodesMissed = 0, 0
+local walksFilled, walkWarns = 0, {}
+local enText = TL.LoadLocales(opts.addon)   -- walk hint keys must exist (connectors.lua CC.WalkCheck)
 for _, f in ipairs(opts.files) do
     local pack, err = L.LoadData(f)
     if not pack then
@@ -123,7 +144,7 @@ for _, f in ipairs(opts.files) do
         if travel and routes then
             local filled, miss = TR.FillNodes(routes, travel, PC.MapSizes(), pack.faction)
             nodesFilled, nodesMissed = nodesFilled + filled, nodesMissed + #miss
-            for _, m in ipairs(miss) do print("WARN travel " .. f .. ": " .. m) end
+            for _, m in ipairs(miss) do travelWarns[#travelWarns + 1] = "travel " .. f .. ": " .. m end
             -- B2: a `ride` step without its own spot stands at its leg's dock (map / x / y / r from the table)
             local legs = {}
             for _, l in ipairs(travel.legs or {}) do legs[l.id] = l end
@@ -134,6 +155,18 @@ for _, f in ipairs(opts.files) do
                         s.map, s.x, s.y, s.r = l.dock[1], l.dock[2], l.dock[3], s.r or l.dock[4]
                     end
                 end
+            end
+        end
+        -- v0.3.1: baked walks (packs-src\walks\, tools\import\walkbake.lua) onto the steps whose leg still matches;
+        -- after the rooms and the ride docks, so the legs are the ones the bake saw. No walks file = nothing to do.
+        if routes then
+            local filled, stale = L.FillWalks(pack, routes)
+            walksFilled = walksFilled + filled
+            for _, id in ipairs(stale) do
+                walkWarns[#walkWarns + 1] = f .. ": baked walk no longer fits its leg (step " .. id .. "): run tools\\import\\walkbake.lua"
+            end
+            if filled > 0 then
+                for _, e in ipairs(PC.CC().WalkCheck(routes, enText, connectors)) do errs[#errs + 1] = f .. ": " .. e end
             end
         end
         local src = f:match("([^/\\]+)$")
@@ -189,7 +222,9 @@ end
 -- the chain check over every pack built (tools\packcheck.lua): joins targets, must-do quests per faction
 if #shippedHeaders > 0 then
     local cerrs, cwarns = PC.ChainCheck(shippedHeaders)
-    for _, w in ipairs(cwarns) do print("WARN chain " .. w) end
+    local cw = {}
+    for _, w in ipairs(cwarns) do cw[#cw + 1] = "chain " .. w end
+    Warns(cw)
     for _, e in ipairs(cerrs) do print("ERROR chain " .. e) end
     if #cerrs > 0 then failed = failed + 1 end
 end
@@ -236,13 +271,15 @@ if travel then
         Out(mainOut .. "/Routes/Travel.lua", TR.Compile(travel))
     end
     if not toc:find("Routes\\Travel.lua", 1, true) then print("NOTE add 'Routes\\Travel.lua' to the main .toc") end
+    Warns(travelWarns, TravelKind)
     print(("travel: taxi node filled on %d fly / getfp step(s), %d without a flight master nearby"):format(nodesFilled, nodesMissed))
 else
     print("ERROR packs-src/travel/travel.lua is missing or broken: run tools/import/travel.lua")
     failed = failed + 1
 end
+Warns(walkWarns)
+print(("walks: %d step(s) got a baked walk, %d no longer fit their leg"):format(walksFilled, #walkWarns))
 -- text style lint of the addon's own texts (tools\textlint.lua; v0.1.1): any error fails the build
-local TL = assert(loadfile(toolsDir .. "/textlint.lua"))("--lib", toolsDir)
 local en, da = TL.LoadLocales(opts.addon)
 if en then
     local lerrs = TL.LintLocale(TL.Rules(), en, da, words)

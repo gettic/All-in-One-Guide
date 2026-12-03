@@ -82,6 +82,11 @@ function A.MenuItems()
             A.Update()
         end }
     end
+    -- v0.3.1 P3: flights, boats, hearth and class teleports for far steps on / off (setting from DB\Settings.lua)
+    if ns.TravelPick and S.byKey and S.byKey.smartTravel then
+        items[#items + 1] = { text = L.MENU_ARROW_TRAVEL, checked = S.Get("smartTravel") ~= false,
+            fn = function() S.Set("smartTravel", S.Get("smartTravel") == false) end }
+    end
     -- hunt path (v0.3): on / off, and "point at the area's centre" for this step while it leads round the loop
     if ns.Hunt then
         items[#items + 1] = { text = L.MENU_ARROW_HUNT, checked = S.Get("huntPath"),
@@ -193,6 +198,18 @@ function A.ResetPos()
     if A.frame then ApplyPos() end
 end
 
+-- The hint's text box is this wide (up to 2 lines). A flight hint shows the flight points' short names
+-- ("Thelsamar, Loch Modan" -> "Thelsamar"): everything from a comma up to the next " to " or "(" is left out.
+A.VIA_WIDTH = 240
+function A.ViaHint(via)
+    local h = via and via.hint or ""
+    if via and via.travel and via.travel.kind == "fly" then
+        h = h:gsub(",[^%(]-( to )", "%1"):gsub(",[^%(]-(%s*%()", " (")
+        h = h:gsub(",[^%(]*$", "")
+    end
+    return h
+end
+
 -- ------------------------------------------------------------------ building
 local function Build()
     local size = Th.Size("arrow")
@@ -245,6 +262,10 @@ local function Build()
     -- smart arrow: the way to take ("Through the abbey door") and the goal's distance along the route
     A.viaText = K.Text(f, "goal", "viaText", "CENTER")
     A.viaText:SetPoint("TOP", A.dist, "BOTTOM", 0, -2)
+    -- fixed width + wrap: a long hint never runs off screen (the frame's scale already follows the arrow size setting)
+    A.viaText:SetWidth(A.VIA_WIDTH)
+    A.viaText:SetWordWrap(true)
+    A.viaText:SetMaxLines(2)
     A.goalLine = K.Text(f, "goal", "text.dim", "CENTER")
     A.goalLine:SetPoint("TOP", A.viaText, "BOTTOM", 0, -1)
     ApplyPos()
@@ -361,9 +382,23 @@ local function ReadPosition()
         local ok, a, v = ns.Errors.Call("huntpath", ns.Hunt.Aim, t, pm, px, py, A.source)
         if ok and a and v then aim, via = a, v end
     end
+    -- v0.3.1 P3: a far step target may be faster by flight / boat / hearth / class teleport (Engine\TravelPick.lua):
+    -- the smart arrow then leads to the flight master or dock; hearth / teleport only change the hint line
+    local pick
+    if not via and ns.TravelPick and A.source == "step" then
+        local ok, p = ns.Errors.Call("travelpick", ns.TravelPick.Pick, t, pm, px, py)
+        if ok then pick = p end
+    end
     if not via and ns.SmartRoute then
-        local ok, a, v = ns.Errors.Call("smartarrow", ns.SmartRoute.Aim, t, pm, px, py)
-        if ok and a and v then aim, via = a, v end
+        local goal = (pick and pick.aim) or t
+        local ok, a, v = ns.Errors.Call("smartarrow", ns.SmartRoute.Aim, goal, pm, px, py)
+        if ok and a and v then aim, via = a, v
+        elseif goal ~= t then aim = goal end
+    end
+    if pick then
+        local d = ns.Geo.Distance(pm, px, py, t.map, t.x, t.y)
+        via = { travel = pick, hint = pick.hint, point = via and via.point or pick.aim or t, index = via and via.index,
+            route = via and via.route, kind = via and via.kind, goalYards = d }
     end
     local bearing, yards = ns.Geo.Bearing(pm, px, py, aim.map, aim.x, aim.y)
     if not bearing and via then
@@ -440,7 +475,7 @@ local function Draw()
     A.viaText:SetShown(via ~= nil)
     A.goalLine:SetShown(via ~= nil and via.goalYards ~= nil)
     if via then
-        A.viaText:SetText(via.hint or "")
+        A.viaText:SetText(A.ViaHint(via))
         local vr, vg, vb = Th.Color("viaText")
         A.viaText:SetTextColor(vr, vg, vb, alpha)
         A.viaText:ClearAllPoints()
@@ -460,6 +495,9 @@ local function Draw()
         if name then zoneText = ns.U.Fill(ns.L.WRONG_ZONE, { zone = name }) end
     end
     A.zone:SetText(zoneText)
+    -- while a travel hint is shown (smart travel pick on a step target) the zone line is dimmer
+    local zr, zg, zb = Th.Color((via and via.travel ~= nil) and "text.dim" or "zone")
+    A.zone:SetTextColor(zr, zg, zb, alpha)
     A.zone:ClearAllPoints()
     A.zone:SetPoint("TOP", below, "BOTTOM", 0, -2)
     A.rotation = A.bearing - facing
@@ -517,6 +555,8 @@ function A.SetTarget(step, source)
     if ns.Hunt then ns.Errors.Call("huntpath", ns.Hunt.Check) end
     if step and not A.frame then Build() end
     A.Update()
+    -- v0.3.1 P3: the step button's hearth / teleport offer hangs on the arrow's source and target too
+    if ns.TravelPick then ns.Errors.Call("travelpick", ns.TravelPick.CheckButton) end
 end
 
 ns.Bus.On("SettingsChanged", A, function(_, key)

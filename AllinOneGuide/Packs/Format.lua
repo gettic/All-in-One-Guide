@@ -36,6 +36,9 @@ Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "st
     -- smart arrow: the step's own way (connector ids and inline points, or false = straight), and the
     -- connector room the goal is in (written by the build from packs-src\connectors\)
     via = "via", room = "string",
+    -- v0.3.1: the step's baked walk (the leg's start, then points round obstacles; inline points like `via`),
+    -- merged by the build from packs-src\walks\
+    walk = "via",
     -- travel side goals: this background goal was written as an `onWay` entry of the step with this id
     onWay = "string",
     -- hunt path (v0.3): a loop of points round the spawn area of a kill / collect step (`-` = false, none), where
@@ -45,7 +48,10 @@ Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "st
     -- the quest's own timer in minutes (timed)
     waits = "string", waitMin = "number", timeLimit = "number",
     -- format 3 (B2): the travel-table leg a `ride` step takes ("menethil>auberdine"; ns.Travel.Leg)
-    leg = "string" }
+    leg = "string",
+    -- v0.3.1 P3: where a step takes you without a walk ("map/x/y" in percent, e.g. a class teleport): the build
+    -- tools start the next walking leg there (tools\walklegs.lua); readers without it just ignore it
+    lands = "string" }
 -- the `waits` words (packcheck; the window's countdown)
 Fm.WAITS = { escort = true, timed = true, event = true, respawn = true }
 Fm.DEFAULT_RADIUS = 10
@@ -87,33 +93,53 @@ end
 Fm.Split = Split
 
 -- `via` in a row: "-" = false (point straight); else comma-separated items, each a connector id or an inline
--- point "map/x/y" or "map/x/y/HINT_KEY" (x / y in percent, like the sources).
+-- point "map/x/y" or "map/x/y/HINT_KEY" (x / y in percent, like the sources). v0.3.1 P2: a baked walk's point may
+-- end in "/f<n>" (its floor, 1-9, on a walk that passes over itself), after the hint if it has one.
+-- v0.3.1 short form (baked walks): a point right after another point may leave out its map ("x/y", same map as
+-- the point before), and a hint "~UP" stands for "VIA_WALK_UP". Both forms are read everywhere.
 local function DecodeVia(v)
     if v == "-" then return false end
-    local list = {}
+    local list, prev = {}, nil
     for item in v:gmatch("[^,]+") do
         local map, x, y, rest = item:match("^(%d+)/([%d%.]+)/([%d%.]+)(.*)$")
+        if not map and prev then
+            x, y, rest = item:match("^([%d%.]+)/([%d%.]+)(.*)$")
+            map = x and prev
+        end
         if map then
-            local hint = rest:match("^/([%w_]+)$")
-            list[#list + 1] = { map = tonumber(map), x = tonumber(x), y = tonumber(y), hint = hint }
+            local fl = rest:match("/f(%d)$")
+            if fl then rest = rest:sub(1, -4) end
+            local hint = rest:match("^/([%w_~]+)$")
+            if hint and hint:byte(1) == 126 then hint = "VIA_WALK_" .. hint:sub(2) end
+            map = tonumber(map)
+            list[#list + 1] = { map = map, x = tonumber(x), y = tonumber(y), hint = hint, floor = tonumber(fl) }
+            prev = map
         else
             list[#list + 1] = item
+            prev = nil
         end
     end
     return list
 end
 Fm.DecodeVia = DecodeVia
 
-function Fm.EncodeVia(v)
+-- short = the v0.3.1 short form (build tools, `walk` only: `via` keeps the long form older cores read)
+function Fm.EncodeVia(v, short)
     if v == false then return "-" end
-    local items = {}
+    local items, prev = {}, nil
     for i, item in ipairs(v) do
         if type(item) == "table" then
-            local s = Fm.Num(item.map) .. "/" .. Fm.Num(item.x) .. "/" .. Fm.Num(item.y)
-            if item.hint then s = s .. "/" .. tostring(item.hint) end
+            local s = Fm.Num(item.x) .. "/" .. Fm.Num(item.y)
+            if not (short and item.map == prev) then s = Fm.Num(item.map) .. "/" .. s end
+            prev = item.map
+            local hint = item.hint and tostring(item.hint)
+            if hint and short and hint:match("^VIA_WALK_[%w_]+$") then hint = "~" .. hint:sub(10) end
+            if hint then s = s .. "/" .. hint end
+            if item.floor then s = s .. "/f" .. Fm.Num(item.floor) end
             items[i] = s
         else
             items[i] = tostring(item)
+            prev = nil
         end
     end
     return concat(items, ",")
@@ -251,7 +277,7 @@ function Fm.EncodeRow(s)
         local v, kind = s[k], Fm.EXTRA[k]
         local text
         if kind == "via" then
-            text = Fm.EncodeVia(v)
+            text = Fm.EncodeVia(v, k == "walk")
         elseif kind == "path" then
             text = Fm.EncodePath(v)
         elseif kind == "list" then

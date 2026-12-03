@@ -592,9 +592,9 @@ function RM.Main(a)
     end
     if texts[1] and texts[1]:find("AOGD1 rid=", 1, true) then
         local all, problems = {}, 0
-        for i, t in ipairs(texts) do
+        for n, t in ipairs(texts) do
             local pages, bad = RM.ParseD1(t)
-            for _, b in ipairs(bad) do print("SKIP " .. files[i] .. ": " .. b) end
+            for _, b in ipairs(bad) do print("SKIP " .. files[n] .. ": " .. b) end
             problems = problems + #bad
             all[#all + 1] = pages
         end
@@ -612,8 +612,8 @@ function RM.Main(a)
         return true
     end
     local lists, problems = {}, 0
-    for i, f in ipairs(files) do
-        local recs, bad = RM.Parse(texts[i])
+    for n, f in ipairs(files) do
+        local recs, bad = RM.Parse(texts[n])
         for _, b in ipairs(bad) do print("SKIP " .. f .. ": " .. b) end
         problems = problems + #bad
         lists[#lists + 1] = recs

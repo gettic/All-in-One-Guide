@@ -1029,13 +1029,64 @@ function Co.ItemName(itemID)
     return v
 end
 
--- start, duration (seconds) of an item's cooldown; 0, 0 when ready or unknown.
+-- start, duration (seconds) of an item's cooldown; 0, 0 when ready; nil when unknown (secret, odd or no API).
+-- v0.3.1 fix: unknown used to read as 0, 0 = "ready"; callers treat nil as "not known to be ready".
 function Co.ItemCooldown(itemID)
     local f = F.ItemCooldown
-    if not f then return 0, 0 end
-    local s, d = f(itemID)
-    if Secret(s) or Secret(d) or type(s) ~= "number" or type(d) ~= "number" then return 0, 0 end
+    if not f then return nil end
+    local ok, s, d = pcall(f, itemID)
+    if not ok or Secret(s) or Secret(d) or type(s) ~= "number" or type(d) ~= "number" then return nil end
     return s, d
+end
+
+-- v0.3.1 P3: start, duration (seconds) of a spell's cooldown (C_Spell.GetSpellCooldown, SpellCooldownInfo);
+-- 0, 0 when ready; nil when unknown (SecretWhenCooldownsRestricted, spell not found, odd or no API).
+function Co.SpellCooldown(spellID)
+    local f = F.SpellCooldown
+    if not f or type(spellID) ~= "number" then return nil end
+    local ok, info = pcall(f, spellID)
+    if not ok or Secret(info) or type(info) ~= "table" then return nil end
+    local s, d = info.startTime, info.duration
+    if Secret(s) or Secret(d) or type(s) ~= "number" or type(d) ~= "number" then return nil end
+    return s, d
+end
+
+-- v0.3.1 P3: does the player know this spell (numeric id only)? true / false / nil (unknown). C_SpellBook.IsSpellKnown
+-- (Player bank, = what the deprecated IsPlayerSpell calls), else the old IsPlayerSpell global.
+function Co.IsPlayerSpell(spellID)
+    if type(spellID) ~= "number" then return nil end
+    local f = F.SpellKnown or F.IsPlayerSpellOld
+    if not f then return nil end
+    local ok, v = pcall(f, spellID)
+    if not ok or Secret(v) or type(v) ~= "boolean" then return nil end
+    return v
+end
+
+-- v0.3.1 P3: the client's spell name / icon (C_Spell.GetSpellName / GetSpellTexture), or nil.
+function Co.SpellName(spellID)
+    local f = F.SpellName
+    if not f or type(spellID) ~= "number" then return nil end
+    local ok, v = pcall(f, spellID)
+    if not ok or Secret(v) or type(v) ~= "string" or v == "" then return nil end
+    return v
+end
+function Co.SpellIcon(spellID)
+    local f = F.SpellIcon
+    if not f or type(spellID) ~= "number" then return nil end
+    local ok, v = pcall(f, spellID)
+    if not ok or Secret(v) or (type(v) ~= "number" and type(v) ~= "string") then return nil end
+    return v
+end
+
+-- v0.3.1 P3: the player's run speed and current speed in yards / second (GetUnitSpeed "player");
+-- nil when unknown (SecretWhenUnitStatsRestricted, odd or no API). Never estimated around a secret.
+function Co.RunSpeed()
+    local f = F.UnitSpeed
+    if not f then return nil end
+    local ok, cur, run = pcall(f, "player")
+    if not ok or Secret(run) or type(run) ~= "number" or run <= 0 then return nil end
+    if Secret(cur) or type(cur) ~= "number" then cur = nil end
+    return run, cur
 end
 
 -- true / false when the game says, nil when it can't (no target, protected, secret or no API).
@@ -1047,7 +1098,10 @@ function Co.ItemInRange(itemID, unit)
     return v
 end
 
--- Taxi nodes the client lists for a map: { { id, name, known } }; known = not undiscovered.
+-- Taxi nodes the client lists for a map: { { id, name, known } }. known = true only when the client says
+-- isUndiscovered == false; false when it says true; nil (unknown) when the field is missing, secret or odd
+-- (v0.3.1 fix: a missing field used to count as known). A node counts as learned only on a clear "false" here or
+-- at an open flight master (Co.TaxiOpenNodes).
 function Co.TaxiNodesForMap(uiMapID)
     local f = F.TaxiForMap
     if not f then return {} end
@@ -1056,7 +1110,11 @@ function Co.TaxiNodesForMap(uiMapID)
     local out = {}
     for _, n in ipairs(list) do
         if type(n) == "table" and type(n.nodeID) == "number" then
-            out[#out + 1] = { id = n.nodeID, name = n.name, known = n.isUndiscovered ~= true }
+            local u, known = n.isUndiscovered, nil
+            if not Secret(u) then
+                if u == false then known = true elseif u == true then known = false end
+            end
+            out[#out + 1] = { id = n.nodeID, name = n.name, known = known }
         end
     end
     return out

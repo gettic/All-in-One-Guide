@@ -11,8 +11,7 @@
 local argv = { ... }
 local CC = {}
 
--- lift / portal (B3, 2026-11-30): the addon reads unknown kinds as "path" and says VIA_KIND_PATH until
--- VIA_KIND_LIFT / VIA_KIND_PORTAL are in the locale
+-- lift / portal (B3, 2026-11-30; the addon knows both since v0.3.1 P2: "Take the lift" / "Through the portal")
 CC.KINDS = { door = true, cave = true, ramp = true, bridge = true, gate = true, tram = true, path = true, stairs = true,
     lift = true, portal = true }
 -- where a point may come from: our own estimate / recording, or a bare position fact from CMaNGOS classic-db
@@ -80,6 +79,8 @@ function CC.Check(list, opts)
             end
             if #poly >= 4 and SelfCrossing(poly) then E("%s: room %s: the outline crosses itself", area, id) end
             if r.chain ~= nil and r.chain ~= true and r.chain ~= false then E("%s: room %s: chain must be true or false", area, id) end
+            if r.grid ~= nil and r.grid ~= true and r.grid ~= false then E("%s: room %s: grid must be true or false", area, id) end
+            if r.grid and r.chain then E("%s: room %s: a grid room can't be a chain room", area, id) end
             if not CC.SOURCES[r.src] then E("%s: room %s: src must be \"own\", \"cmangos\" or \"spf\"", area, id) end
         end
         for _, c in ipairs(data.connectors or {}) do
@@ -180,7 +181,7 @@ local function Lit(v)
 end
 
 local NODE_KEYS = { "id", "map", "x", "y", "r", "kind", "hint", "inside", "oneWay" }
-local ROOM_KEYS = { "id", "map", "indoor", "chain" }
+local ROOM_KEYS = { "id", "map", "indoor", "chain", "grid" }
 
 local function Fields(t, keys)
     local out = {}
@@ -361,6 +362,74 @@ function CC.StepCheck(routes, idx)
         end
     end
     return errs, warns
+end
+
+-- Baked walks (v0.3.1, a step's `walk` as the build fills it from packs-src\walks\): at least the leg start and one
+-- point, every item a point with map and x / y in 0-100, every hint a VIA_ text key the addon has (en = the English
+-- locale table; nil skips that), never on a step with its own via. No 1.5x rule: a walk round a lake is as long as
+-- it is. v0.3.1 P2: an item may also be a connector id (idx = CC.Index of the connectors; a lift / portal / tram
+-- taken on the way, always as a linked pair), and a point may carry a floor number 1-9 (a walk over itself).
+function CC.WalkCheck(routes, en, idx)
+    local errs = {}
+    for _, r in ipairs(routes or {}) do
+        for i, s in ipairs(r.steps or {}) do
+            if s.walk ~= nil then
+                local where = r.id .. " #" .. i .. " " .. tostring(s.id)
+                if type(s.walk) ~= "table" or #s.walk < 2 then
+                    errs[#errs + 1] = where .. ": walk must be the leg start and at least one point"
+                else
+                    local prevId
+                    for k, v in ipairs(s.walk) do
+                        if type(v) == "string" then
+                            local c = idx and idx.nodes[v]
+                            if idx and not c then
+                                errs[#errs + 1] = where .. ": walk connector '" .. v .. "' doesn't exist"
+                                break
+                            end
+                            if k == 1 then errs[#errs + 1] = where .. ": a walk starts at the leg start, not a connector" break end
+                            if prevId then
+                                local linked = false
+                                for _, id in ipairs({ prevId, v }) do
+                                    local other = id == prevId and v or prevId
+                                    for _, l in ipairs(idx and idx.nodes[id] and idx.nodes[id].link or {}) do
+                                        if LinkTarget(l) == other then linked = true end
+                                    end
+                                end
+                                if idx and not linked then
+                                    errs[#errs + 1] = where .. ": walk connectors " .. prevId .. " and " .. v .. " are not linked"
+                                    break
+                                end
+                                prevId = nil
+                            else
+                                prevId = v
+                            end
+                        else
+                            if prevId then errs[#errs + 1] = where .. ": walk connector " .. prevId .. " without its pair" break end
+                            if not (type(v) == "table" and Num(v.map) and Num(v.x) and Num(v.y)
+                                and v.x >= 0 and v.x <= 100 and v.y >= 0 and v.y <= 100) then
+                                errs[#errs + 1] = where .. ": a walk point needs map and x / y in 0-100"
+                                break
+                            end
+                            if v.hint ~= nil and (type(v.hint) ~= "string" or not v.hint:match("^VIA_")
+                                or (en and en[v.hint] == nil)) then
+                                errs[#errs + 1] = where .. ": walk hint '" .. tostring(v.hint) .. "' is not a VIA_ text key"
+                                break
+                            end
+                            if v.floor ~= nil and not (Num(v.floor) and v.floor >= 1 and v.floor <= 9 and v.floor % 1 == 0) then
+                                errs[#errs + 1] = where .. ": walk floor must be 1-9"
+                                break
+                            end
+                        end
+                    end
+                    if prevId then errs[#errs + 1] = where .. ": walk connector " .. prevId .. " without its pair" end
+                    if s.via ~= nil then
+                        errs[#errs + 1] = where .. ": a step with its own via gets no walk"
+                    end
+                end
+            end
+        end
+    end
+    return errs
 end
 
 -- ------------------------------------------------------------------ files

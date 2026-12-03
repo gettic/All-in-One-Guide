@@ -7,8 +7,9 @@
 --                 quest text (Blizzard tokens like $N, narration words, more than 2 sentences, quotes)
 -- Run (from the repository folder):
 --   luajit tools/textlint.lua [--addon AllinOneGuide] [--words <private never-use list>] [--locale-only]
---                             [packs-src/x.lua ...]       (no packs given: every pack in packs-src\)
---   Exit code 1 on an error. Pack findings are warnings unless the pack says strict = true.
+--                             [--verbose] [packs-src/x.lua ...]   (no packs given: every pack in packs-src\)
+--   Prints every ERROR, one line per kind of warning (count + first one; --verbose: every WARN), and last the
+--   summary "textlint: <E> errors, <W> warnings". Exit code 1 on an error. Pack findings are warnings unless the pack says strict = true.
 -- As a library: local TL = assert(loadfile("tools/textlint.lua"))("--lib", "<tools folder>")
 local args = { ... }
 local toolsDir = (args[1] == "--lib" and args[2]) or (arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$")) or "tools"
@@ -200,6 +201,41 @@ function TL.LintPack(rules, pack, routes, name, extraWords)
     return errs, warns
 end
 
+-- Short output (the tools' default; --verbose prints every warning): one line per kind of warning with its count
+-- and the first one in full, instead of every warning. A kind is the message without its place (file, route,
+-- step, locale key), its (details) and its numbers. Also used by packcheck.lua and build.lua.
+function TL.WarnKind(msg)
+    local k = msg:gsub("^locale [^:%s]+: ", "locale: ")
+    k = k:gsub("^[^:%s]+%.lua: ", "")                        -- the file
+    k = k:gsub("^%S+ #%d+ %S+ ", "")                         -- route #step stepid
+    k = k:gsub("%s*%b()", ""):gsub("%d+", "N")
+    k = k:gsub(": N characters$", ": over its length cap")
+    return k
+end
+-- msgs: warning texts (without "WARN "); kindOf (optional): message -> kind. Returns the lines to print.
+function TL.WarnSummary(msgs, kindOf)
+    local count, first, order = {}, {}, {}
+    for _, m in ipairs(msgs) do
+        local k = (kindOf or TL.WarnKind)(m)
+        if not count[k] then
+            count[k], first[k] = 0, m
+            order[#order + 1] = k
+        end
+        count[k] = count[k] + 1
+    end
+    table.sort(order, function(a, b)
+        if count[a] ~= count[b] then return count[a] > count[b] end
+        return a < b
+    end)
+    local out = {}
+    for _, k in ipairs(order) do
+        if count[k] == 1 then out[#out + 1] = "WARN " .. first[k]
+        else out[#out + 1] = ("WARN %dx %s  (first: %s)"):format(count[k], k, first[k]) end
+    end
+    if #out > 0 then out[#out + 1] = "(--verbose lists every warning)" end
+    return out
+end
+
 -- Loads Locale\enUS.lua and daDK.lua with a stub namespace (they only call ns.Locale.Add).
 function TL.LoadLocales(addonDir)
     local tables = {}
@@ -299,6 +335,9 @@ function TL.Main(argv)
         elseif a == "--locale-only" then
             opts.localeOnly = true
             i = i + 1
+        elseif a == "--verbose" then
+            opts.verbose = true
+            i = i + 1
         else
             opts.files[#opts.files + 1] = a
             i = i + 1
@@ -326,7 +365,8 @@ function TL.Main(argv)
     end
     local errs, warns = TL.LintLocale(rules, en, da, words)
     for _, e in ipairs(errs) do print("ERROR locale " .. e) end
-    for _, w in ipairs(warns) do print("WARN locale " .. w) end
+    local allWarns = {}
+    for _, w in ipairs(warns) do allWarns[#allWarns + 1] = "locale " .. w end
     nErr, nWarn = nErr + #errs, nWarn + #warns
     if not opts.localeOnly then
         local Lib = assert(loadfile(Here("packlib.lua")))()
@@ -339,10 +379,15 @@ function TL.Main(argv)
                 local routes = Lib.Expand(t)
                 local pe, pw = TL.LintPack(rules, t, routes, f, words)
                 for _, e in ipairs(pe) do print("ERROR " .. e) end
-                for _, w in ipairs(pw) do print("WARN " .. w) end
+                for _, w in ipairs(pw) do allWarns[#allWarns + 1] = w end
                 nErr, nWarn = nErr + #pe, nWarn + #pw
             end
         end
+    end
+    if opts.verbose then
+        for _, w in ipairs(allWarns) do print("WARN " .. w) end
+    else
+        for _, l in ipairs(TL.WarnSummary(allWarns)) do print(l) end
     end
     print(("textlint: %d errors, %d warnings"):format(nErr, nWarn))
     return nErr == 0

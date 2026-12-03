@@ -65,7 +65,15 @@ local function Short(err) return "error: " .. tostring(err):gsub("^.-:%d+: ", ""
 -- Results
 
 local function Count(n) run.checks = run.checks + (n or 1) end
-local function Problem(code, name, text) run.problems[#run.problems + 1] = code .. " " .. name .. ": " .. text end
+-- Problem(code, name, text), or Problem(line): most self-checks (h.Problem) pass one finished line; that used to
+-- throw (nil concat) and hide the real problem behind an "ERR ... attempt to concatenate" line.
+local function Problem(code, name, text)
+    if name == nil and text == nil then
+        run.problems[#run.problems + 1] = tostring(code)
+        return
+    end
+    run.problems[#run.problems + 1] = tostring(code) .. " " .. tostring(name) .. ": " .. tostring(text)
+end
 local function Skip(name, why) run.skips[#run.skips + 1] = name .. " " .. why end
 local function Info(text) run.info[#run.info + 1] = text end
 

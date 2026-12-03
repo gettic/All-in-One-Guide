@@ -578,6 +578,7 @@ function R.Set(row, d)
     -- v0.2.5 waits countdown: one line after the note, before the goals (label left, time right)
     local off = 0
     if current and d.wait then lines[1], off = { kind = "wait", w = d.wait }, 1 end
+    row.lineOff = off  -- goal i is on row.lines[i + lineOff] (the self-checks read it)
     if current then
         for _, gl in ipairs(d.goals or {}) do lines[#lines + 1] = { kind = "goal", g = gl } end
         if d.coord then lines[#lines + 1] = { kind = "coord", c = d.coord } end

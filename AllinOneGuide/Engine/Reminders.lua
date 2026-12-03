@@ -48,6 +48,7 @@ end
 function R.Trigger(step, id)
     if Co.ItemCount(id) == 0 then return nil end
     local s, d = Co.ItemCooldown(id)
+    if not d then return nil end   -- cooldown unknown (secret): never "ready"
     if d > 1.5 and s + d > Co.Now() then return nil end
     if Co.ItemInRange(id, "target") == true then return "range" end
     if step.useWhen == "area" and step.map and step.x and step.y and not GS.dead then
@@ -130,11 +131,12 @@ function R.Hearth(step, list)
     local Lx = L()
     if step and step.type == "hearth" then
         local s, d = Co.ItemCooldown(ns.StepButton.HEARTHSTONE)
-        local left = (d > 1.5) and (s + d - Co.Now()) or 0
+        local left = (d and d > 1.5) and (s + d - Co.Now()) or 0
         local inn = step.inn or GS.bind or Lx.REMIND_INN
-        if left > 0 then
+        -- cooldown unknown (secret, d nil): never say "now"; a tip already shown stays, else nothing
+        if d and left > 0 then
             Push("hearth", "tip", Fill(Lx.REMIND_HEARTH_WAIT, { n = math.ceil(left / 60) }), 65)
-        else
+        elseif d then
             Push("hearth", "tip", Fill(Lx.REMIND_HEARTH, { inn = inn }), 65)
         end
     else

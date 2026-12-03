@@ -7,7 +7,7 @@
 local _, ns = ...
 local Th, K = ns.Theme, ns.UIKit
 -- MAX: the title menu has 13-17 rows since v0.2 (before, rows past 12 were cut off: the language rows)
-local Mn = { buttons = {}, WIDTH = 190, MAX = 20 }
+local Mn = { buttons = {}, WIDTH = 190, MIN_W = 190, MAX_W = 320, MAX = 20 }
 ns.Menu = Mn
 
 local function Build()
@@ -101,6 +101,16 @@ function Mn.Open(anchor, items, opts)
         b:Show()
     end
     for i = n + 1, #Mn.buttons do Mn.buttons[i]:Hide() end
+    -- as wide as the widest row (text + tick box + paddings), between MIN_W and MAX_W
+    local w = 0
+    for i = 1, n do
+        local fs = Mn.buttons[i].text
+        local tw = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
+        if tw > w then w = tw end
+    end
+    w = math.max(Mn.MIN_W, math.min(Mn.MAX_W, math.ceil(w + 8 + Th.Size("box") + 6 + 8 + 2)))
+    Mn.width = w
+    f:SetWidth(w)
     f:SetHeight(8 + n * (Th.LineHeight("step") + 4))
     f:ClearAllPoints()
     if opts and opts.right then

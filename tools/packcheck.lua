@@ -5,8 +5,10 @@
 -- Run (from the repository folder):
 --   luajit tools/packcheck.lua [--addon AllinOneGuide] [--exploits packs-src/known-exploits.lua]
 --                              [--words <file with one never-use word per line>] [packs-src/x.lua ...]
---                              [--previous <folder with the last release's compiled Routes\*.lua>]
---   WARN lines are route lint (v0.2): they never fail the run.
+--                              [--previous <folder with the last release's compiled Routes\*.lua>] [--verbose]
+--   WARN lines are route lint (v0.2): they never fail the run. Prints every ERROR, one line per kind of warning
+--   (count + first one), and last "packcheck: <P> packs, <S> steps, <E> errors, <W> warnings"; --verbose prints
+--   every WARN and each pack's stats line (grind, zone changes, returns, backtracks, travel per map) instead.
 --   NPC check (PC.NpcCheck): talk steps (PC.TALK) more than 50 yd from the NPC's nearest spawn on that map are
 -- errors, more than 15 yd or no spawn data are warnings. Spawns: the local spawn data (local only; rerun
 --   tools\import\questie-spawns.lua after the packs change); map sizes: tools\data\mapsizes.lua (estimates).
@@ -115,6 +117,23 @@ local function Utf8Len(s)
 end
 
 local function Dist(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end
+
+-- A source via / walk list against its decoded row (points are written with 2 decimals)
+local function SameVia(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    if #a ~= #b then return false end
+    for i, p in ipairs(a) do
+        local q = b[i]
+        if type(p) ~= "table" then
+            if tostring(p) ~= q then return false end
+        elseif type(q) ~= "table" or tonumber(p.map) ~= q.map or math.abs(p.x - q.x) > 0.0051
+            or math.abs(p.y - q.y) > 0.0051 or (p.hint and tostring(p.hint)) ~= q.hint
+            or tonumber(p.floor) ~= q.floor then
+            return false
+        end
+    end
+    return true
+end
 
 -- Checks one loaded source pack. opts: { ns, exploits, words, name }
 -- Returns errors (list of strings), report (table).
@@ -517,6 +536,8 @@ function PC.Check(pack, opts)
                     or d.da ~= s.da or d.cond ~= s.cond or d.why ~= s.why
                     or (s.x and s.y and (not d.x or math.abs(d.x * 100 - s.x) > 1e-9)) then
                     Err(where, "row doesn't decode back to the same step")
+                elseif not SameVia(s.via, d.via) then
+                    Err(where, "via doesn't decode back to the same points")
                 end
             end
         end
@@ -577,6 +598,8 @@ function PC.Check(pack, opts)
             errs[#errs + 1] = (opts.name or "?") .. ": " .. e
         end
     end
+    -- v0.3.1 P3: `lands` (where a teleport step takes you)
+    for _, r in ipairs(routes) do PC.LandsCheck(r, Err) end
     report.lint = PC.Lint(pack, routes, opts)
     -- NPC points against the NPC's real spawns (far off = error, a bit off or no data = warning)
     report.npc = {}
@@ -654,6 +677,186 @@ function PC.RideLint(r, W)
             end
         end
     end
+end
+
+-- v0.3.1 P3 migration help (WARN): a note / goto that says "fly from / to" or "hearth to / back" is a leg the `fly`
+-- / `hearth` step does better (landing spot, the arrow's travel pick knows it is the route's own travel).
+PC.TRAVEL_NOTES = {
+    { pat = "^fly from ", what = "a flight", use = "type = \"fly\", node = <taxi node>" },
+    { pat = "^fly to ", what = "a flight", use = "type = \"fly\", node = <taxi node>" },
+    { pat = "^use your hearthstone", what = "a hearth", use = "type = \"hearth\" with the landing spot" },
+    { pat = "^hearth ", what = "a hearth", use = "type = \"hearth\" with the landing spot" },
+}
+function PC.TravelNoteLint(r, W)
+    for i, s in ipairs(r.steps) do
+        if (s.type == "note" or s.type == "goto") and type(s.text) == "string" then
+            local t = s.text:lower()
+            for _, n in ipairs(PC.TRAVEL_NOTES) do
+                if t:find(n.pat) then
+                    W(r.id .. " #" .. i .. " " .. tostring(s.id), ("%s as a %s step: use %s"):format(n.what, s.type, n.use))
+                    break
+                end
+            end
+        end
+    end
+end
+-- `lands` (v0.3.1 P3): "map/x/y" in percent
+function PC.LandsCheck(r, Err)
+    for i, s in ipairs(r.steps) do
+        if s.lands ~= nil then
+            local m, x, y = tostring(s.lands):match("^(%d+)/([%d%.]+)/([%d%.]+)$")
+            x, y = tonumber(x), tonumber(y)
+            if not m or not (x and y and x >= 0 and x <= 100 and y >= 0 and y <= 100) then
+                Err(r.id .. " #" .. i .. " " .. tostring(s.id), "lands must be \"map/x/y\" (x / y in percent)")
+            elseif s.map or s.x or s.y then
+                Err(r.id .. " #" .. i .. " " .. tostring(s.id), "a step with lands has no spot of its own")
+            end
+        end
+    end
+end
+
+-- v0.3.1 P3 (WARN, for the route-writer): legs the route walks where the arrow's travel pick (tools\travellib.lua,
+-- the addon's own Engine\TravelPick.lua) finds a known flight / hearth / boat / class teleport clearly faster, or no
+-- walking way at all. Only the pack's own flight paths count (getfp / fly steps, knownNodes); nil = skipped quietly
+-- (no tools\data\zoneregions.lua or no Routes\Travel.lua).
+local TLmod
+function PC.TL()
+    if TLmod == nil then
+        local ok, t = pcall(function() return assert(loadfile(Here("travellib.lua")))(toolsDir) end)
+        TLmod = ok and t and t.ok and t or false
+    end
+    return TLmod or nil
+end
+PC.TRAVEL_WARN_S = 120   -- only legs where the pick saves at least this much (smaller ones are the arrow's job)
+function PC.TravelLint(pack, routes, W)
+    local TL = PC.TL()
+    if not TL or (pack.faction ~= "Alliance" and pack.faction ~= "Horde") then return end
+    local walks = (PC.Lib().LoadWalks(pack.id) or {}).steps or {}
+    for _, r in ipairs(routes) do
+        local st = TL.NewState(pack.faction, pack.knownNodes)
+        st.levels = type(pack.levels) == "table" and pack.levels or nil
+        for _, leg in ipairs(TL.Route(r.steps, true, st, walks)) do
+            local b = leg.best
+            local where = r.id .. " #" .. leg.i .. " " .. tostring(leg.id)
+            if b and leg.walkS == math.huge then
+                W(where, ("no walking way from %s: the arrow picks %s; a fly / ride step (or `lands`) makes it the route's own")
+                    :format(tostring(leg.from), b.kind))
+            elseif b and b.save >= PC.TRAVEL_WARN_S then
+                W(where, ("walks ~%d min from %s; %s saves ~%d min (travel pick)"):format(math.floor(leg.walkS / 60 + 0.5),
+                    tostring(leg.from), b.kind == "fly" and ("a flight " .. b.node .. ">" .. b.to) or b.kind,
+                    math.floor(b.save / 60 + 0.5)))
+            end
+        end
+    end
+end
+
+-- v0.3.1 class flights (WARN): a `fly` step whose landing node can't be reached over the flight paths the route has
+-- learnt by then (pack.knownNodes + getfp / fly steps, every hop known, as the taxi needs), from the known flight
+-- masters nearest to where the player is (the last spot before it, a `lands` teleport). A step that is a class gossip
+-- flight (a VIA_KIND_GOSSIP via, or its text says "druid flight" / names the NPC) is not a taxi flight: skipped.
+PC.GOSSIP_WORDS = { "druid flight", "silva fil'naveth", "bunthen plainswind" }
+PC.FLY_START_F, PC.FLY_START_YARDS = 1.5, 500   -- start flight masters: up to 1.5 x the nearest's yards, or +500 yd
+local function IsGossipStep(s)
+    local via = s.via
+    if type(via) == "table" then
+        for _, v in ipairs(via) do
+            local h = type(v) == "table" and v.hint or v
+            if type(h) == "string" and h:find("VIA_KIND_GOSSIP", 1, true) then return true end
+        end
+    elseif type(via) == "string" and via:find("VIA_KIND_GOSSIP", 1, true) then
+        return true
+    end
+    local t = type(s.text) == "string" and s.text:lower() or ""
+    for _, w in ipairs(PC.GOSSIP_WORDS) do if t:find(w, 1, true) then return true end end
+    return false
+end
+function PC.FlyReach(pack, routes, W)
+    local TL = PC.TL()
+    if not TL or (pack.faction ~= "Alliance" and pack.faction ~= "Horde") then return 0 end
+    local TP, T = TL.TP, TL.ns.Travel
+    local side = pack.faction == "Alliance" and "A" or "H"
+    local count = 0
+    local function NodePt(id)
+        local f = T.FP[id]
+        return f and TP.Fill({ map = f[1], x = f[2] / 100, y = f[3] / 100 }) or nil
+    end
+    -- the step's node: its own, else (as the build fills it, tools\import\travel.lua FillNodes) the flight master
+    -- it names, the nearest one of its side within 80 yd, or a fly step's only one of its side on that map
+    local function NodeOf(s)
+        if s.node then return s.node end
+        local best, bd, only, onMap = nil, 80, nil, 0
+        local p = s.map and s.x and s.y and TP.Fill({ map = s.map, x = s.x / 100, y = s.y / 100 })
+        for id, f in pairs(T.FP) do
+            if f[4] == side or f[4] == "N" then
+                if s.type == "getfp" and s.npc and f[5] == s.npc then return id end
+                if f[1] == s.map then onMap, only = onMap + 1, id end
+                local d = p and TP.Yards(p, NodePt(id)) or math.huge
+                if d < bd then best, bd = id, d end
+            end
+        end
+        if not best and s.type == "fly" and onMap == 1 then best = only end
+        return best
+    end
+    for _, r in ipairs(routes) do
+        local known = {}
+        for _, n in ipairs(pack.knownNodes or {}) do known[n] = true end
+        local last
+        for i, s in ipairs(r.steps) do
+            local node = (s.type == "fly" or s.type == "getfp") and NodeOf(s) or nil
+            -- (a landing node the pack never learns is skipped: packs don't carry the chain's nodes yet)
+            if s.type == "fly" and node and known[node] and last and not IsGossipStep(s) then
+                local from = TP.Fill({ map = last[1], x = last[2] / 100, y = last[3] / 100 })
+                -- the NEAR known flight masters on the player's land
+                local starts = {}
+                for id in pairs(known) do
+                    local f = T.FP[id]
+                    local p = f and (f[4] == side or f[4] == "N") and NodePt(id)
+                    local y = p and TP.Yards(from, p) or math.huge
+                    if y < math.huge then starts[#starts + 1] = { id = id, y = y } end
+                end
+                table.sort(starts, function(a, b) if a.y ~= b.y then return a.y < b.y end return a.id < b.id end)
+                -- the flight masters the player would walk to: the nearest, and others not much farther
+                local reach = starts[1] and math.max(starts[1].y * PC.FLY_START_F, starts[1].y + PC.FLY_START_YARDS) or 0
+                for k = #starts, 1, -1 do
+                    if k > TP.NEAR or starts[k].y > reach then table.remove(starts, k) end
+                end
+                local seen, queue, ok = {}, {}, false
+                for _, st in ipairs(starts) do
+                    if st.id == node then ok = true end
+                    seen[st.id] = true
+                    queue[#queue + 1] = st.id
+                end
+                local qi = 1
+                while not ok and qi <= #queue do
+                    local u = queue[qi]
+                    qi = qi + 1
+                    for v in pairs(T.Flight[u] or {}) do
+                        if known[v] and not seen[v] then
+                            if v == node then ok = true break end
+                            seen[v] = true
+                            queue[#queue + 1] = v
+                        end
+                    end
+                end
+                if not ok then
+                    count = count + 1
+                    local near = {}
+                    for _, st in ipairs(starts) do near[#near + 1] = tostring(st.id) end
+                    W(r.id .. " #" .. i .. " " .. tostring(s.id), ("fly to node %d can't be reached over the flight paths known here "
+                        .. "(nearest known: %s): add the missing getfp, or use the class flight (VIA_KIND_GOSSIP)")
+                          :format(node, #near > 0 and table.concat(near, ", ") or "none on this land"))
+                end
+            end
+            if node then known[node] = true end
+            if s.lands then
+                local m, x, y = tostring(s.lands):match("^(%d+)/([%d%.]+)/([%d%.]+)$")
+                if m then last = { tonumber(m), tonumber(x), tonumber(y) } end
+            elseif s.map and s.x and s.y then
+                last = { s.map, s.x, s.y }
+            end
+        end
+    end
+    return count
 end
 
 -- ------------------------------------------------------------------ NPC distance check
@@ -824,6 +1027,7 @@ function PC.Lint(pack, routes, opts)
         OnWayLint(r, W)
         PC.WaitsLint(r, knownWaits, W)
         PC.RideLint(r, W)
+        PC.TravelNoteLint(r, W)
         local accepted, inLog, logN = {}, {}, 0
         local level, bound = startLevel, pack.startInn ~= nil
         local nodes = {}
@@ -915,6 +1119,11 @@ function PC.Lint(pack, routes, opts)
             end
         end
     end
+    -- v0.3.1 P3: legs where the travel pick beats walking (opts.travelLint = false skips it)
+    if opts.travelLint ~= false then
+        PC.TravelLint(pack, routes, W)
+        PC.FlyReach(pack, routes, W)
+    end
     table.sort(out)
     return out
 end
@@ -953,6 +1162,9 @@ function PC.Main(argv)
         if a == "--addon" or a == "--exploits" or a == "--words" or a == "--previous" then
             opts[a:sub(3)] = argv[i + 1]
             i = i + 2
+        elseif a == "--verbose" then
+            opts.verbose = true
+            i = i + 1
         else
             opts.files[#opts.files + 1] = a
             i = i + 1
@@ -965,8 +1177,9 @@ function PC.Main(argv)
     if #opts.files == 0 then
         for _, f in ipairs(L.ListDir("packs-src", "lua")) do opts.files[#opts.files + 1] = "packs-src/" .. f end
     end
-    local total, packs, steps = 0, 0, 0
+    local total, packs, steps, warns = 0, 0, 0, {}
     local connectors = PC.Connectors()
+    local travelTable = PC.Travel()
     for _, f in ipairs(opts.files) do
         local t, err = L.LoadData(f)
         if not t then
@@ -975,23 +1188,48 @@ function PC.Main(argv)
         elseif L.IsPack(t) then
             packs = packs + 1
             local prev = opts.previous and PC.PreviousIds(opts.previous .. "/" .. L.OutName(t)) or nil
-            local errs, rep = PC.Check(t, { ns = ns, exploits = exploits, words = words, name = f, previous = prev,
+            local errs, rep, routes = PC.Check(t, { ns = ns, exploits = exploits, words = words, name = f, previous = prev,
                 connectors = connectors })
+            -- v0.3.1 baked walks (packs-src\walks\): an entry whose step moved or whose leg changed is a warning
+            -- (the step just gets no walk until tools\import\walkbake.lua runs again)
+            local walksStale = select(2, L.FillWalks(t, routes, travelTable))
+            for _, id in ipairs(walksStale) do
+                rep.walks = rep.walks or {}
+                rep.walks[#rep.walks + 1] = "baked walk no longer fits its leg (step " .. id .. "): run tools\\import\\walkbake.lua"
+            end
+            -- v0.3.1: every baked walk must read back the same through the addon's decoder (short form)
+            for _, r in ipairs(routes or {}) do
+                for _, s in ipairs(r.steps) do
+                    if s.walk ~= nil then
+                        local ok, row = pcall(ns.Format.EncodeRow, s)
+                        local d = ok and ns.Format.DecodeRow(row)
+                        if not (d and SameVia(s.walk, d.walk)) then
+                            errs[#errs + 1] = f .. ": " .. r.id .. " " .. tostring(s.id) .. ": walk doesn't decode back to the same points"
+                        end
+                    end
+                end
+            end
             for _, e in ipairs(errs) do print("ERROR " .. e) end
             total = total + #errs
             steps = steps + rep.steps
             local travel = {}
             for map, d in pairs(rep.travel) do travel[#travel + 1] = map .. "=" .. string.format("%.0f", d) end
             table.sort(travel)
-            for _, w in ipairs(rep.lint or {}) do print("WARN " .. f .. ": " .. w) end
-            for _, w in ipairs(rep.npc or {}) do print("WARN " .. f .. ": " .. w) end
-            for _, w in ipairs(rep.connectors or {}) do print("WARN " .. f .. ": " .. w) end
-            for _, w in ipairs(rep.paths or {}) do print("WARN " .. f .. ": " .. w) end
-            print(string.format("%s: %d steps, grind %d, zone changes %d, returns %d, backtracks %d, long texts %d, texts not starting with a verb %d, route warnings %d, npc warnings %d, travel %%: %s",
-                f, rep.steps, rep.grind, rep.zoneChanges, rep.returns, rep.backtracks, rep.long, rep.style, #(rep.lint or {}), #(rep.npc or {}), table.concat(travel, " ")))
+            for _, list in ipairs({ rep.lint or {}, rep.npc or {}, rep.connectors or {}, rep.paths or {}, rep.walks or {} }) do
+                for _, w in ipairs(list) do
+                    warns[#warns + 1] = f .. ": " .. w
+                    if opts.verbose then print("WARN " .. f .. ": " .. w) end
+                end
+            end
+            if opts.verbose then print(string.format("%s: %d steps, grind %d, zone changes %d, returns %d, backtracks %d, long texts %d, texts not starting with a verb %d, route warnings %d, npc warnings %d, travel %%: %s",
+                f, rep.steps, rep.grind, rep.zoneChanges, rep.returns, rep.backtracks, rep.long, rep.style, #(rep.lint or {}), #(rep.npc or {}), table.concat(travel, " "))) end
         end
     end
-    print(string.format("packcheck: %d packs, %d steps, %d errors", packs, steps, total))
+    if not opts.verbose then
+        local TL = assert(loadfile(Here("textlint.lua")))("--lib", toolsDir)
+        for _, l in ipairs(TL.WarnSummary(warns)) do print(l) end
+    end
+    print(string.format("packcheck: %d packs, %d steps, %d errors, %d warnings", packs, steps, total, #warns))
     return total == 0
 end
 

@@ -1014,7 +1014,7 @@ return {
             -- in Ironforge or Stormwind later (no known flight to Teldrassil, and Darnassus has no mage, warlock,
             -- paladin or shaman trainer).
             { title = "Level 20 training", steps = {
-                { id = "dar2-fly", type = "note", cond = "race=NightElf and level>=20",
+                { id = "dar2-fly", type = "fly", map = 1438, x = 58.4, y = 94.0, cond = "race=NightElf and level>=20",
                   why = "One trainer trip for the level 20 spells, on the way to Auberdine",
                   text = "Fly from Astranaar to Rut'theran Village",
                   src = "own" },
@@ -1030,7 +1030,7 @@ return {
                   qname = "The Great Cat Spirit",
                   text = "Accept {quest} from Mathrengyl Bearwalker",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "dar2-tele", type = "note", override = "not inlog=98393",
+                { id = "dar2-tele", type = "note", override = "not inlog=98393", lands = "1450/56.25/32.48",
                   text = "Use Teleport: Moonglade",
                   src = "own" },
                 { id = "dar2-ti-98393", type = "turnin", quest = 98393, npc = 11802, map = 1450, x = 56.2, y = 30.6, xp = 200,
@@ -1078,8 +1078,10 @@ return {
                   qname = "To Darnassus",
                   text = "Accept {quest} from Dendrite",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "dar2-fly2", type = "note", override = "not inlog=98397",
-                  text = "Fly from Moonglade to Rut'theran, then take the portal up to Darnassus",
+                { id = "dar2-fly2", type = "fly", map = 1438, x = 58.4, y = 94.0, override = "not inlog=98397",
+                  via = { { map = 1450, x = 44.2, y = 45.2, hint = "VIA_KIND_GOSSIP" } },
+                  why = "Back to Teldrassil: Mathrengyl in Darnassus ends the Cat Form chain",
+                  text = "Talk to Silva Fil'naveth for the druid flight to Rut'theran, then go up to Darnassus",
                   src = "own" },
                 { id = "dar2-ti-98397", type = "turnin", quest = 98397, npc = 4217, map = 1457, x = 35.4, y = 8.4, xp = 400,
                   override = "not inlog=98397",
@@ -1089,7 +1091,7 @@ return {
                   src = "questie", seen = "2026-11", confirmed = false },
                 { id = "dar2-down", type = "note", cond = "race=NightElf and level>=20",
                   why = "On to Auberdine: the boat to the Wetlands leaves from there",
-                  text = "Go down by the portal to Rut'theran and fly from there to Auberdine",
+                  text = "Use the portal to go back down to Rut'theran",
                   src = "own" },
                 { id = "ash2-train-later", type = "note", cond = "not race=NightElf",
                   text = "Train your level 20 spells later, in Ironforge or Stormwind (no trip from here)",
@@ -1100,9 +1102,10 @@ return {
             -- the Menethil players since stretch 2; night elves handed both in during their Darkshore block), then the
             -- boat. Unrequited Love 98461 rides along to Menethil (stretch 4).
             { title = "Auberdine and the boat", steps = {
-                { id = "aub3-fly", type = "note", cond = "not race=NightElf or level<20",
+                -- everyone flies here: from Astranaar, or from Rut'theran after the night elf trainer trip
+                { id = "aub3-fly", type = "fly", map = 1439, x = 36.3, y = 45.6,
                   why = "Back to Auberdine: two quests end there and the boat to the Wetlands leaves from there",
-                  text = "Fly from Astranaar to Auberdine",
+                  text = "Fly to Auberdine",
                   src = "own" },
                 { id = "aub3-ti-731", type = "turnin", quest = 731, npc = 2913, map = 1439, x = 37.4, y = 41.8, xp = 1950,
                   override = "not inlog=731",

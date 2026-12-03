@@ -120,6 +120,8 @@ S.schema = {
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
     -- smart arrow: lead through doors, gates and paths (Engine\SmartRoute.lua); off = the straight arrow
     { key = "smartArrow", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
+    -- v0.3.1 P3 smart travel pick (Engine\TravelPick.lua): flights, boats, hearth / class teleport; off = no picks
+    { key = "smartTravel", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     { key = "huntPath", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     -- v0.3 spawn spots (Engine\Spots.lua): "auto" = the step's loop where it has one, the nearest spawn spot elsewhere;
     -- "spots" / "loops" = only that kind. huntPath off still turns both off (a saved off stays off).

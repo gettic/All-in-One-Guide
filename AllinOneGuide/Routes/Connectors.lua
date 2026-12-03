@@ -62,7 +62,7 @@ R({ area = "ironforge",
         { id = "if-tram", map = 1455, x = 78, y = 51.4, r = 6, kind = "tram", inside = "if-city", link = { { "sw-tram", cost = 700 }, "if-gate-in" } },
     },
     rooms = {
-        { id = "if-city", map = 1455, indoor = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
+        { id = "if-city", map = 1455, indoor = true, grid = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
     },
 })
 R({ area = "orgrimmar",
@@ -75,8 +75,8 @@ R({ area = "orgrimmar",
         { id = "org-hold-door-in", map = 1454, x = 36, y = 40, r = 4, kind = "door", hint = "VIA_HOLD_DOOR", inside = "org-hold" },
     },
     rooms = {
-        { id = "org-city", map = 1454, indoor = false, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
-        { id = "org-hold", map = 1454, indoor = true, poly = { { 30, 33 }, { 39, 33 }, { 39, 40.5 }, { 30, 40.5 } } },
+        { id = "org-city", map = 1454, indoor = false, grid = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
+        { id = "org-hold", map = 1454, indoor = true, poly = { { 30, 33 }, { 37.5, 33 }, { 37.5, 40.5 }, { 30, 40.5 } } },
     },
 })
 R({ area = "stormwind",
@@ -90,8 +90,18 @@ R({ area = "stormwind",
         { id = "sw-tram", map = 1453, x = 69.6, y = 30.3, r = 6, kind = "tram", inside = "sw-city", link = { "sw-cathedral-sq" } },
     },
     rooms = {
-        { id = "sw-city", map = 1453, indoor = false, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
+        { id = "sw-city", map = 1453, indoor = false, grid = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
         { id = "sw-cathedral", map = 1453, indoor = true, poly = { { 49, 36 }, { 55, 36 }, { 55, 44 }, { 49, 44 } } },
+    },
+})
+R({ area = "thousandneedles",
+    connectors = {
+        { id = "tn-freewind-lift-top", map = 1441, x = 46.91, y = 48.55, r = 5, kind = "lift", link = { { "tn-freewind-lift-bottom", cost = 160 } } },
+        { id = "tn-freewind-lift-bottom", map = 1441, x = 46.91, y = 48.55, r = 5, kind = "lift" },
+        { id = "tn-great-lift-top", map = 1441, x = 31.95, y = 23.9, r = 5, kind = "lift", link = { { "tn-great-lift-bottom", cost = 160 } } },
+        { id = "tn-great-lift-bottom", map = 1441, x = 31.95, y = 23.9, r = 5, kind = "lift" },
+    },
+    rooms = {
     },
 })
 R({ area = "thunderbluff",
@@ -102,7 +112,7 @@ R({ area = "thunderbluff",
         { id = "tb-lift-n-bottom", map = 1412, x = 40.9, y = 31.7, r = 5, kind = "lift" },
     },
     rooms = {
-        { id = "tb-city", map = 1456, indoor = false, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
+        { id = "tb-city", map = 1456, indoor = false, grid = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
     },
 })
 R({ area = "tirisfal",
@@ -138,6 +148,6 @@ R({ area = "undercity",
         { id = "uc-lift-s-top", map = 1420, x = 61.8, y = 76.1, r = 5, kind = "lift" },
     },
     rooms = {
-        { id = "uc-city", map = 1458, indoor = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
+        { id = "uc-city", map = 1458, indoor = true, grid = true, poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } } },
     },
 })

@@ -106,6 +106,8 @@ return {
         "https://warcraft.wiki.gg/wiki/Forever_first_aid_recipes",
         "https://warcraft.wiki.gg/wiki/Camping_101:_First_Aid",
     },
+    -- class flights (v0.3.1): the druid flies back by the Nighthaven gossip, no Moonglade flight path needed
+    retiredSteps = { "tb-cls-dru-moon.fp", "mbar-cls-dru-tb.q.fp" },
 
     -- Class blocks (class-expert's drafts). The shaman fire chain
     -- and the warrior stance chain go on in the Horde route (tauren rows at the Crossroads, normal-horde-1-20.lua).
@@ -414,7 +416,7 @@ return {
               qname = "Moonglade",
               text = "Accept {quest} from Turak Runetotem", da = "Tag imod {quest} fra Turak Runetotem",
               src = "wiki", seen = "2026-11", confirmed = false },
-            { id = "tele", type = "learn", override = "not inlog=5928 and not done=5928 or done=5922",
+            { id = "tele", type = "learn", override = "not inlog=5928 and not done=5928 or done=5922", lands = "1450/56.25/32.48",
               why = "Moonglade and back: the bear chain needs it, and you learn the teleport for later",
               text = "Use Teleport: Moonglade to go to Moonglade", da = "Brug Teleport: Moonglade for at komme til Moonglade",
               src = "wiki", seen = "2026-11", confirmed = false },
@@ -423,10 +425,6 @@ return {
               qname = "Moonglade",
               text = "Turn in {quest} to the druid in Nighthaven", da = "Aflever {quest} til druiden i Nighthaven",
               src = "wiki", seen = "2026-11", confirmed = false },
-            { id = "fp", type = "getfp", override = "not inlog=5928 and not done=5928 or inlog=5930 or done=5930",
-              text = "Learn the Moonglade flight path from the Horde wind rider master",
-              da = "Lær flyveruten i Moonglade hos Hordens vindrytter-mester",
-              src = "own" },
             { id = "acc-5930", type = "accept", quest = 5930, override = "not inlog=5928 and not done=5928", map = 1450, x = 56.2, y = 30.4, pre = { 5922 },
               qname = "Great Bear Spirit",
               text = "Accept {quest} from the druid in Nighthaven", da = "Tag imod {quest} fra druiden i Nighthaven",
@@ -443,8 +441,9 @@ return {
               text = "Accept {quest} from the same druid", da = "Tag imod {quest} fra den samme druide",
               src = "wiki", seen = "2026-11", confirmed = false },
             { id = "fly", type = "fly", map = 1456, x = 46.0, y = 50.0,
+              via = { { map = 1450, x = 44.3, y = 45.9, hint = "VIA_KIND_GOSSIP" } },
               why = "Back to Thunder Bluff: the druid there gives the last bear quest",
-              text = "Fly from Moonglade to Thunder Bluff", da = "Flyv fra Moonglade til Thunder Bluff",
+              text = "Talk to Bunthen Plainswind in Nighthaven for the druid flight to Thunder Bluff",
               src = "own" },
             { id = "ti-5932", type = "turnin", quest = 5932, override = "not inlog=5928 and not done=5928", map = 1456, x = 76.4, y = 27.6, xp = 85,
               qname = "Back to Thunder Bluff",
@@ -1093,7 +1092,7 @@ return {
                   qname = "Journey to the Crossroads",
                   text = "Follow the road east out of Mulgore to Camp Taurajo, accept {quest} from Kirge", da = "Følg vejen mod øst ud af Mulgore til Camp Taurajo, tag imod {quest} fra Kirge",
                   src = "wiki", seen = "2026-11", confirmed = false },
-                { id = "mbar-fp-taurajo", type = "getfp",
+                { id = "mbar-fp-taurajo", type = "getfp", npc = 10378, map = 1413, x = 44.5, y = 59.2,
                   text = "Talk to the wind rider master at Camp Taurajo to learn the flight path", da = "Tal med vindrytter-mesteren i Camp Taurajo og lær flyveruten",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 -- class: Thunder Bluff parts missed under 10 (hunter hand-in, warrior Uzzek, druid Moonglade), one wind

@@ -1093,10 +1093,13 @@ return {
             } },
 
             { title = "Southshore and Alterac again", steps = {
+                { id = "hb4-fly-ss", type = "fly", map = 1424, x = 49.3, y = 52.3,
+                  why = "Back to Southshore: three quests end here and the Alterac quests for 36-40 start here; flying beats the walk west",
+                  text = "Go north to Refuge Pointe and fly to Southshore",
+                  src = "own" },
                 { id = "hb4-ti-525", type = "turnin", quest = 525, npc = 2276, map = 1424, x = 48.1, y = 59.1, xp = 1350,
-                  why = "Back to Southshore: three quests end here and the Alterac quests for 36-40 start here",
                   qname = "Further Mysteries",
-                  text = "Go west into Hillsbrad, down to Southshore and turn in {quest} to Maleb",
+                  text = "Turn in {quest} to Maleb in Southshore",
                   src = "questie", seen = "2026-11", confirmed = false },
                 { id = "hb4-acc-537", type = "accept", quest = 537, npc = 2276, map = 1424, x = 48.1, y = 59.1, pre = { 525 },
                   override = "not done=525",

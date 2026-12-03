@@ -42,6 +42,8 @@ return {
     faction = "Horde",
     levels = { 50, 60 },
     conditions = "faction=Horde",
+    -- the Crossroads flight path (25), taught in the 1-20 route: Ratchet to Splintertree goes 80 > 25 > 61
+    knownNodes = { 25 },
     formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",
@@ -54,7 +56,7 @@ return {
         { id = "normal", title = "Normal", sections = {
             -- ===== Stretch 0: Stonard (50)
             { title = "Stonard", steps = {
-                { id = "h5-start", type = "goto", map = 1435, x = 46.1, y = 54.8, r = 40, text = "Fly to Stonard in the Swamp of Sorrows if you aren't there yet", src = "own" },
+                { id = "h5-start", type = "fly", map = 1435, x = 46.1, y = 54.8, r = 40, text = "Fly to Stonard in the Swamp of Sorrows if you aren't there yet", src = "own" },
             } },
 
             -- ===== Stretch 1: Burning Steppes (about 50 to 50.5)
@@ -402,7 +404,7 @@ return {
                 { id = "wpl-ti-5023", type = "turnin", quest = 5023, override = "not inlog=5023", npc = 10781, map = 1458, x = 69.8, y = 43.2, xp = 2550, qname = "Better Late Than Never", text = "Turn in {quest} to Royal Overseer Bauhaus", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "wpl-acc-5049", type = "accept", quest = 5049, cond = "level>=50", override = "not done=5023", pre = { 5023 }, npc = 10781, map = 1458, x = 69.8, y = 43.2, qname = "The Jeremiah Blues", text = "Accept {quest} from Royal Overseer Bauhaus", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "wpl-ti-5049", type = "turnin", quest = 5049, override = "not inlog=5049", npc = 8403, map = 1458, x = 67.6, y = 44.2, xp = 5100, qname = "The Jeremiah Blues", text = "Turn in {quest} to Jeremiah Payson", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "wpl-acc-5050", type = "accept", quest = 5050, cond = "level>=50", override = "not (done=5048 or done=5049)", pre = { 5048, 5049 }, npc = 3520, map = 1453, x = 60.2, y = 57, qname = "Good Luck Charm", text = "Accept {quest} from Ol' Emma", src = "questie", seen = "2026-11", confirmed = false },
+                { id = "wpl-acc-5050", type = "accept", quest = 5050, cond = "level>=50", override = "not (done=5048 or done=5049)", pre = { 5048, 5049 }, npc = 8403, map = 1458, x = 67.6, y = 44.2, qname = "Good Luck Charm", text = "Accept {quest} from Jeremiah Payson", src = "questie", seen = "2026-11", confirmed = false },
             } },
 
             { title = "Dalson's Tears and the Writhing Haunt", steps = {
@@ -749,12 +751,12 @@ return {
                 { id = "end-go-sj", type = "goto", map = 1411, x = 56.4, y = 73.8, r = 15, why = "Sen'jin Village: Tai'tasi takes Zet'gan's wrap, a short ride from the flight master", text = "Ride out of Orgrimmar south through Durotar to Sen'jin Village", src = "own" },
                 { id = "sil-ti-96999", type = "turnin", quest = 96999, override = "not inlog=96999", npc = 3187, map = 1411, x = 56.4, y = 73.8, xp = 6200, qname = "Wrap Return", text = "Turn in {quest} to Tai'tasi", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "end-go-og", type = "goto", map = 1454, x = 45.2, y = 63.8, r = 20, why = "Orgrimmar has the flight to Moonglade", text = "Ride back to Orgrimmar", src = "own" },
-                { id = "end-fly-mg", type = "fly", map = 1450, x = 44.3, y = 45.9, why = "Moonglade: Umber and Rabine take three quests from Silithus", text = "Fly from Orgrimmar to Moonglade", src = "questie", seen = "2026-11", confirmed = false },
+                { id = "end-fly-mg", type = "fly", map = 1450, x = 32.1, y = 66.6, why = "Moonglade: Umber and Rabine take three quests from Silithus", text = "Fly from Orgrimmar to Moonglade", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-ti-6844", type = "turnin", quest = 6844, override = "not inlog=6844", npc = 11939, map = 1450, x = 44.9, y = 35.6, xp = 3000, qname = "Umber, Archivist", text = "Turn in {quest} to Umber", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-acc-6845", type = "accept", quest = 6845, cond = "level>=54", override = "not done=6844", pre = { 6844 }, npc = 11939, map = 1450, x = 44.9, y = 35.6, qname = "Uncovering Past Secrets", text = "Accept {quest} from Umber", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-ti-6845", type = "turnin", quest = 6845, override = "not inlog=6845", npc = 11801, map = 1450, x = 51.7, y = 45.1, xp = 7550, qname = "Uncovering Past Secrets", text = "Turn in {quest} to Rabine Saturna in Nighthaven", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-ti-5527", type = "turnin", quest = 5527, override = "not inlog=5527", npc = 11801, map = 1450, x = 51.7, y = 45.1, xp = 6600, qname = "A Reliquary of Purity", text = "Turn in {quest} to Rabine Saturna", src = "questie", seen = "2026-11", confirmed = false },
-                { id = "end-fly-ev", type = "fly", map = 1452, x = 61.3, y = 38.7, why = "Everlook: Umi takes the yeti quest, the last hand-in", text = "Fly from Moonglade to Everlook", src = "questie", seen = "2026-11", confirmed = false },
+                { id = "end-fly-ev", type = "fly", map = 1452, x = 60.5, y = 36.3, why = "Everlook: Umi takes the yeti quest, the last hand-in", text = "Fly from Moonglade to Everlook", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-ti-5163", type = "turnin", quest = 5163, override = "not inlog=5163", npc = 10305, map = 1452, x = 60.9, y = 37.6, xp = 7750, qname = "Are We There, Yeti?", text = "Turn in {quest} to Umi Rumplesnicker", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "sil-obj-4721", type = "objective", quest = 4721, override = "not inlog=4721", map = 1452, x = 65.3, y = 22.3, r = 30, qname = "Wild Guardians", text = "Ride north-east of Everlook, kill berserk owlbeasts for {quest}", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "end-fly-bv", type = "fly", map = 1448, x = 34.4, y = 53.9, why = "Bloodvenom Post: Trull takes the owlbeast quest, the last hand-in", text = "Fly from Everlook to Bloodvenom Post", src = "questie", seen = "2026-11", confirmed = false },

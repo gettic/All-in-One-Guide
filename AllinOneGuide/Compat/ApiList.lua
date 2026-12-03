@@ -87,6 +87,13 @@ ns.ApiList = {
     { id = "ItemIcon", path = "C_Item.GetItemIconByID", feature = "stepbutton", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemName", path = "C_Item.GetItemNameByID", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemCooldown", path = "C_Item.GetItemCooldown", kind = "function", secret = "args", src = "doc ItemDocumentation" },
+    -- v0.3.1 P3 smart travel pick: spell cooldowns (SecretWhenCooldownsRestricted) and the run speed (SecretWhenUnitStatsRestricted)
+    { id = "SpellCooldown", path = "C_Spell.GetSpellCooldown", kind = "function", secret = "returns", src = "doc SpellDocumentation (SpellCooldownInfo, MayReturnNothing)" },
+    { id = "UnitSpeed", path = "GetUnitSpeed", kind = "function", secret = "returns", src = "doc UnitDocumentation" },
+    { id = "SpellKnown", path = "C_SpellBook.IsSpellKnown", kind = "function", secret = "args", src = "doc SpellBookDocumentation (spellBank default Player)" },
+    { id = "IsPlayerSpellOld", path = "IsPlayerSpell", kind = "function", src = "xml Blizzard_DeprecatedSpellBook\\Deprecated_SpellBook.lua (fallback only)" },
+    { id = "SpellName", path = "C_Spell.GetSpellName", kind = "function", src = "doc SpellDocumentation (MayReturnNothing)" },
+    { id = "SpellIcon", path = "C_Spell.GetSpellTexture", kind = "function", src = "doc SpellDocumentation (MayReturnNothing)" },
     { id = "ItemInRange", path = "C_Item.IsItemInRange", kind = "function", secret = "args", src = "doc ItemDocumentation (nilable)" },
     { id = "TaxiForMap", path = "C_TaxiMap.GetTaxiNodesForMap", feature = "taxi", kind = "function", src = "doc TaxiMapDocumentation" },
     { id = "TaxiAllNodes", path = "C_TaxiMap.GetAllTaxiNodes", kind = "function", src = "doc TaxiMapDocumentation" },

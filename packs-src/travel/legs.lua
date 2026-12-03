@@ -39,4 +39,14 @@ return {
     skip = {
         [176082] = "the second Deeprun Tram train; its line is route 176080",
     },
+    -- Class-only flights started by talking to an NPC (out only, no flight back; v0.3.1 class flights). id =
+    -- "<from>><to>"; npc / map / x / y = the NPC (QuestieDB spawn, GPL-3.0); to = the landing taxi node; s = flight
+    -- seconds (InFlight, MIT; Classic Era values). The addon only points at the NPC: talking and picking the flight
+    -- stay the player's. confirmed = false until the recorder sees one.
+    gossip = {
+        { id = "nighthaven>rutheran", class = "DRUID", side = "A", npc = 11800, map = 1450, x = 44.2, y = 45.2,
+          to = 27, s = 152, src = "inflight+questie", seen = "2026-12", confirmed = false },
+        { id = "nighthaven>thunderbluff", class = "DRUID", side = "H", npc = 11798, map = 1450, x = 44.3, y = 45.9,
+          to = 22, s = 543, src = "inflight+questie", seen = "2026-12", confirmed = false },
+    },
 }

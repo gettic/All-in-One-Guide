@@ -6,6 +6,8 @@
 -- Lift spots: Shortest Path Forever v1.41.0 (cjber, GPL-3.0-or-later), Data\Transports.lua lift positions (from
 -- the client's TransportAnimation + CMaNGOS classic-db spawns), turned into map percent with its Data\Zones.lua
 -- regions by tools\import\travel.lua's TR.ToMap; converted and changed by gettic, 2026-11-30. src = "spf".
+-- Re-read from SPF v1.49.2 (2026-12-03, v0.3.1 P2): same spots. `grid = true`: walks inside the city (the bridges
+-- between the rises) come from the baked grid walks (packs-src\walks\), the lifts are where they leave it.
 -- The whole city map is one walled "room" (not indoor): you leave it by a lift. Link cost = wait and ride in yards.
 -- Only normal walkable ways (no jumping off the mesa).
 return {
@@ -21,7 +23,7 @@ return {
         { id = "tb-lift-n-bottom", map = 1412, x = 40.9, y = 31.7, r = 5, kind = "lift", src = "spf", confirmed = false },
     },
     rooms = {
-        { id = "tb-city", map = 1456, indoor = false, subzone = "Thunder Bluff",
+        { id = "tb-city", map = 1456, indoor = false, grid = true, subzone = "Thunder Bluff",
           poly = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } }, src = "own", confirmed = false },
     },
 }

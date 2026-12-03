@@ -134,6 +134,7 @@ end
 
 local function HearthReady()
     local st, d = Co.ItemCooldown(M.HEARTH)
+    if not d then return false end   -- unknown (secret): not counted as ready
     return d == 0 or st + d - Now() <= 0
 end
 

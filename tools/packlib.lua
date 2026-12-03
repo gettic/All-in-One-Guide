@@ -217,6 +217,7 @@ do
     local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
     local dir = src:match("^@(.*)[/\\][^/\\]+$")
     Lib.PATHS_DIR = dir and (dir .. "/../packs-src/paths") or "packs-src/paths"
+    Lib.TOOLS_DIR = dir or "tools"
 end
 Lib.paths = {}
 
@@ -251,6 +252,69 @@ local function FillPaths(pack, steps, errs)
     end
 end
 Lib.FillPaths = FillPaths
+
+-- v0.3.1 baked walks (packs-src\walks\<pack id>.lua, written by tools\import\walkbake.lua; FORMAT.md section 8):
+-- Lib.WALKS_DIR can be set to another folder (tests); Lib.walks[pack id] caches a loaded file (false = none).
+Lib.WALKS_DIR = Lib.PATHS_DIR:gsub("paths$", "walks")
+Lib.walks = {}
+function Lib.LoadWalks(packId)
+    if type(packId) ~= "string" then return nil end
+    if Lib.walks[packId] == nil then
+        local t = Lib.LoadData(Join(Lib.WALKS_DIR, packId .. ".lua"))
+        Lib.walks[packId] = (type(t) == "table" and type(t.steps) == "table") and t or false
+    end
+    return Lib.walks[packId] or nil
+end
+
+-- Gives each step its baked `walk` = { leg start, points ... } (inline via items, percent) when the pack's walks
+-- file has an entry for it whose two spots (a = where the step before is, b = the step) still match the route
+-- (tools\walklegs.lua). A step with its own via keeps it. v0.3.1 P2: a step in a connector room may have one too
+-- (walkbake decides: city walks, the outdoor part to / from a building); items may be connector ids (strings) and
+-- points may carry a floor number (p[5]). Returns filled, stale (entry ids that
+-- no longer match: the step moved or its leg changed, so it gets no walk until walkbake runs again).
+-- travel (optional, packs-src\travel\travel.lua): a `ride` step with no spot of its own counts at its leg's dock,
+-- as the build fills it (packcheck runs before that fill).
+function Lib.FillWalks(pack, routes, travel)
+    local file = Lib.LoadWalks(pack and pack.id)
+    if not file then return 0, {} end
+    Lib.WL = Lib.WL or assert(loadfile(Join(Lib.TOOLS_DIR, "walklegs.lua")))()
+    local WL = Lib.WL
+    local docks = {}
+    for _, l in ipairs(travel and travel.legs or {}) do docks[l.id] = l.dock end
+    local used, filled = {}, 0
+    for _, r in ipairs(routes or {}) do
+        local steps = r.steps or {}
+        local view = steps
+        if next(docks) then
+            view = {}
+            for i, s in ipairs(steps) do
+                local d = s.type == "ride" and s.map == nil and docks[s.leg]
+                view[i] = d and { type = s.type, cond = s.cond, map = d[1], x = d[2], y = d[3] } or s
+            end
+        end
+        for _, leg in ipairs(WL.Legs(view)) do
+            local s = steps[leg.to]
+            local e = file.steps[s.id]
+            if type(e) == "table" and s.walk == nil and s.via == nil and type(e.points) == "table"
+                and WL.Same(e.a, leg.a) and WL.Same(e.b, leg.b) then
+                local w = { { map = e.a[1], x = e.a[2], y = e.a[3] } }
+                for _, p in ipairs(e.points) do
+                    if type(p) == "string" then w[#w + 1] = p
+                    else w[#w + 1] = { map = p[1], x = p[2], y = p[3], hint = p[4] or nil, floor = p[5] } end
+                end
+                s.walk = w
+                used[s.id] = true
+                filled = filled + 1
+            end
+        end
+    end
+    local stale = {}
+    for id in pairs(file.steps) do
+        if not used[id] then stale[#stale + 1] = id end
+    end
+    table.sort(stale)
+    return filled, stale
+end
 
 -- Returns routes = { { id, title, da, sections = { { title, da, first } }, steps = { ... } } }, errors
 function Lib.Expand(pack)

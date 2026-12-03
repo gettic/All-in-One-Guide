@@ -249,6 +249,11 @@ return {
         { id = "undercity>gromgol", kind = "zeppelin", faction = "Horde", dock = { 1420, 61.9, 58.9, 25 }, to = { 1434, 31.5, 29.1, 60 }, every = 5.6, rideMin = 1.6, route = 301, src = "spf", seen = "2026-11-30", confirmed = true },
         { id = "undercity>orgrimmar", kind = "zeppelin", faction = "Horde", dock = { 1420, 60.6, 58.9, 25 }, to = { 1411, 51, 13.9, 60 }, every = 5.9, rideMin = 1.8, cross = true, route = 302, src = "spf", seen = "2026-11-30", confirmed = true },
     },
+    -- gossip: class-only flights started by talking to an NPC (packs-src/travel/legs.lua; seconds: InFlight, MIT)
+    gossip = {
+        { id = "nighthaven>rutheran", class = "DRUID", side = "A", npc = 11800, map = 1450, x = 44.2, y = 45.2, to = 27, s = 152, src = "inflight+questie", seen = "2026-12", confirmed = false },
+        { id = "nighthaven>thunderbluff", class = "DRUID", side = "H", npc = 11798, map = 1450, x = 44.3, y = 45.9, to = 22, s = 543, src = "inflight+questie", seen = "2026-12", confirmed = false },
+    },
     -- flights: { from node, to node, seconds } (InFlight, MIT)
     flights = {
         { 2, 4, 78 }, { 2, 5, 113 }, { 2, 6, 259 }, { 2, 12, 116 }, { 2, 19, 245 }, { 2, 45, 176 },

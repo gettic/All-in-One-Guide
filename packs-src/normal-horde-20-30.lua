@@ -341,8 +341,11 @@ return {
                   qname = "Betrayal from Within",
                   text = "Kill Kuz, Nak and Lok Orcbane in the Razormane camps for their skulls",
                   src = "questie", seen = "2026-11", confirmed = false },
-                { id = "bs-go-taurajo", type = "goto", map = 1413, x = 44.6, y = 59.3, r = 20,
-                  text = "Go back north to Camp Taurajo",
+                -- bound at bs-bind; the last hearth (og1-hearth) was before the whole Bael Modan block, and the next
+                -- one (hb-hearth) is far later. The step also ticks on arrival, so walking still works.
+                { id = "bs-go-taurajo", type = "hearth", map = 1413, x = 45.6, y = 59.0,
+                  why = "Back to Camp Taurajo by hearthstone: four turn-ins wait there",
+                  text = "Use your hearthstone to go back to Camp Taurajo (or walk north if it isn't ready yet)",
                   src = "own" },
                 { id = "bs-ti-879", type = "turnin", quest = 879, npc = 3430, map = 1413, x = 44.6, y = 59.3, xp = 1500,
                   qname = "Betrayal from Within",

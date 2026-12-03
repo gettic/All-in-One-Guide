@@ -34,3 +34,5 @@ build/
 Thumbs.db
 desktop.ini
 WTF/
+**/study-only-free/**
+**/other-addons/**
