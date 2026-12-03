@@ -62,10 +62,13 @@ local function Ahead(t)
     local SR = ns.SmartRoute
     local st = SR and SR.state
     for k = #ahead, 1, -1 do ahead[k] = nil end
-    -- hunt path (v0.3): while the arrow leads round a step's loop, the trail is that loop from the current point
+    ahead.roundFrom = nil
+    -- hunt path (v0.3): while the arrow leads round a step's loop, the trail is that loop from the current point;
+    -- spawn spots (v0.3.1 fix): the way to the current spot, then the rest of the round (roundFrom = that spot)
     local loop = ns.Hunt and ns.Hunt.Ahead(t)
     if loop then
         for k = 1, #loop do ahead[k] = loop[k] end
+        ahead.roundFrom = loop.roundFrom
         return ahead
     end
     if SR and SR.On() and SR.straightFor ~= t and st and st.target == t and type(st.route) == "table" and st.i then
@@ -435,7 +438,9 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     end
     local holder = MiniHolder(mm)
     local corpse = ns.Arrow and ns.Arrow.source == "corpse"
-    local loop = LoopShown(t)
+    -- spawn spots: the way to the spot is a line, the round after it dots (like a hunt loop)
+    local round = pts.roundFrom ~= nil and pts.roundFrom < #pts
+    local loop = LoopShown(t) or round
     local npts = loop and #pts or MiniCount(pts)
     if not loop then
         local lines = PlaceLines(mm, holder, xs, ys, npts, w, h, corpse)
@@ -448,8 +453,9 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     -- dots (beta.9 report: "no line for the first go to, and the dots are flickering"). The player's leg as dots
     -- changed its dot count with every step, which moved every loop dot to another slot (colour / sublevel swaps).
     local first = 1
-    if loop and PlaceLines(mm, holder, xs, ys, 1, w, h, corpse) then
-        first = 2
+    local goLegs = round and pts.roundFrom or 1
+    if loop and PlaceLines(mm, holder, xs, ys, goLegs, w, h, corpse) then
+        first = goLegs + 1
     else
         ClearLines()
     end

@@ -410,9 +410,10 @@ end, "hub", 90)
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
     h.Count()
     local list = HG.List()
-    local active, installed = 0, 0
+    local active, installed, listed = 0, 0, 0
     for _, c in ipairs(list) do
         if c.active then active = active + 1 end
+        if not c.startAt then listed = listed + 1 end
         if not c.planned and not c.pack and not c.startAt then installed = installed + 1 end   -- (c.pack: an unloaded pack addon's pack; c.startAt: the level card)
         if c.planned and P.Header(c.id) then h.Problem("guides: " .. c.id .. " is installed and planned") end
     end
@@ -429,4 +430,11 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
         if HG.shown ~= want then h.Problem(("guides: %d cards shown, %d expected"):format(HG.shown or 0, want)) end
     end
     h.Info(("guides: %d installed, %d planned"):format(installed, #list - installed))
+    -- v0.3.1-beta.3: the guides the Guides page lists (installed, known pack addons, planned); 0 = the page is empty
+    h.Count()
+    h.Info(("guides listed: %d"):format(listed))
+    if listed == 0 then h.Problem("guides listed: 0 (the Guides page shows no guide)") end
+    -- the main window opened without a page lands on Guides (Hub.Open: never a page used last)
+    h.Count()
+    if ns.Hub.FIRST ~= "guides" or not ns.Hub.pages.guides then h.Problem("guides: the main window doesn't open on Guides") end
 end }

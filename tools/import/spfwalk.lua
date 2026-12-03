@@ -11,7 +11,7 @@
 --      local W = SW.Open({ spf = <SPF folder>, cache = <cache folder>, sql = <ClassicDB.sql or nil> })
 --      local r = W:Leg(fromStep, toStep)   -- steps with map, x, y in percent, type, npc
 local SW = { CORRIDOR = 12, MIN_YARDS = 10, SWIM = 3, CLIMB = 8, GATE_YARDS = 12, SNAP_CELLS = 4,
-    FLOOR_CELLS = 6, FLOOR_GAP = 6, RETRY_EXP = 600000, LANDING_YARDS = 30, RETRY_YARDS = 2500 }
+    FLOOR_CELLS = 6, FLOOR_GAP = 6, RETRY_EXP = 600000, LANDING_YARDS = 30, RETRY_YARDS = 2500, ROOF_COST = 6, ROOF_GAP = 25 }
 local floor, sqrt, abs, max, min = math.floor, math.sqrt, math.abs, math.max, math.min
 
 local FIELDS = { "graph", "grid", "height", "floor", "terrain", "ceiling" }
@@ -145,6 +145,10 @@ function SW.Open(opts)
     if not ok or not ns.PathGrid then return nil, "SPF PathGrid.lua: " .. tostring(err) end
     self.PG, self.Path = ns.PathGrid, ns.Path
     self.Path.cacheKB, self.Path.clusters = 400 * 1024, 600
+    -- SPF's own ceiling decoder (Routing\PathCeiling.lua, unchanged, same sandbox): a "structure" overhead surface
+    -- over a node = a roof over it (inside a house, a crypt, a tent). Missing = no roof facts (W:Roofed says nil).
+    self.roofs = Run(spf .. "/Routing/PathCeiling.lua", env, "ShortestPathForever", ns) and ns.PathCeilingAt ~= nil
+    self.ns = ns
     local zns = {}
     ok, err = Run(spf .. "/Data/Zones.lua", env, "ShortestPathForever", zns)
     if not ok or type(zns.Zones) ~= "table" then return nil, "SPF Data/Zones.lua: " .. tostring(err) end
@@ -295,6 +299,9 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp)
         if hs > 0 then hk[i], hn[i], hf[i] = lk, ln, lf end
         return k, n
     end
+    -- spot rounds (self.strict): a yard under a roof counts ROOF_COST yards (round a house, not through it), unless
+    -- an end is under one (a spot in a cave camp's hut)
+    local roofCost = self.strict and not (self:Roofed(st, fk, fn) or self:Roofed(st, tk, tn)) and SW.ROOF_COST or nil
     local g, prev, closed = { [key(fk, fn)] = 0 }, {}, {}
     local goal = key(tk, tn)
     push(fk, fn, h(fk, fn))
@@ -316,6 +323,7 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp)
                     if not closed[nk] then
                         local wet = wetHere or self:Wet(st, s[1], s[2])
                         local d = gc + sqrt(s[3] * s[3] + s[4] * s[4]) * cs * (wet and SW.SWIM or 1)
+                            * ((roofCost and self:Roofed(st, s[1], s[2])) and roofCost or 1)
                         if not g[nk] or d < g[nk] then
                             g[nk], prev[nk] = d, ck
                             push(s[1], s[2], d + h(s[1], s[2]))
@@ -440,13 +448,119 @@ function W:Openness(st, wx, wy, z)
     return tot > 0 and ok / tot or nil, a
 end
 
+-- Roofed (v0.3.1 spot fix 2): node (k, n) has a building's surface over it (SPF's ceiling data, kind "structure"):
+-- inside a house, a crypt, under a tent roof. A cave's rock ("terrain") is not a building, nor is anything more than
+-- ROOF_GAP yd up (Teldrassil's canopy, 200+ yd over the forest floor). Returns roofed, the gap. nil = no roof facts.
+function W:Roofed(st, k, n)
+    if not self.roofs then return nil end
+    self.roofMemo = self.roofMemo or {}
+    local id = st.map * 1e9 + key(k, n)
+    local hit = self.roofMemo[id]
+    if hit ~= nil then return hit ~= false, hit or nil end
+    local wx, wy = self:NodeWorld(st, k, n)
+    local z = st.z[k][n + 1]
+    local ok, h, kind, sh = pcall(self.PG.ceiling, st.map, wx, wy, z)
+    local roof = ok and h ~= nil and ((kind == "structure" and h) or sh) or nil
+    hit = roof and roof - z or false
+    if hit and hit > SW.ROOF_GAP then hit = false end
+    self.roofMemo[id] = hit
+    return hit ~= false, hit or nil
+end
+
+-- Straight (v0.3.1 spot fix 3): can the straight line from node a to node b ({ k, n }) be walked as the arrow points,
+-- cell by cell over SPF's own steps (walls, fences, steep slopes block a step)? A player who follows a straight
+-- arrow walks into a wall: the corridor check (12 yd to each side) lets a walk round a small house pass, this doesn't.
+-- roofOk: going under a roof is fine (the walk itself goes through that building); else a roofed cell on the line
+-- that neither end is under = through a house. Returns true, or false, why ("wall" / "roof"), world x, y there.
+SW.LINE_STEP = 0.25   -- of a cell: the samples along the line
+function W:Straight(st, a, b, roofOk)
+    local ax, ay = self:NodeWorld(st, a.k, a.n)
+    local bx, by = self:NodeWorld(st, b.k, b.n)
+    local cs = st.cs
+    local len = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local roofEnd = roofOk or self:Roofed(st, a.k, a.n) or self:Roofed(st, b.k, b.n)
+    local ck, cn = a.k, a.n
+    local cgx, cgy = self:Global(st, ck, cn)
+    local tgx, tgy = self:Global(st, b.k, b.n)
+    local buf = {}
+    local function StepTo(k, n, dx, dy, z)
+        local best, bz
+        for q = 1, self:Steps(st, k, n, buf) do
+            local s = buf[q]
+            if s[3] == dx and s[4] == dy then
+                local dz = abs(st.z[s[1]][s[2] + 1] - z)
+                if not bz or dz < bz then best, bz = { s[1], s[2] }, dz end
+            end
+        end
+        return best
+    end
+    local nSamp = max(1, math.ceil(len / (cs * SW.LINE_STEP)))
+    local function CellAt(i)
+        if i >= nSamp then return tgx, tgy end
+        local u = i / nSamp
+        return floor((ax + (bx - ax) * u - st.x0) / cs), floor((ay + (by - ay) * u - st.y0) / cs)
+    end
+    local i = 0
+    while i < nSamp do
+        i = i + 1
+        local u = i / nSamp
+        local x, y = ax + (bx - ax) * u, ay + (by - ay) * u
+        local gx, gy = CellAt(i)
+        if gx ~= cgx or gy ~= cgy then
+            local dx, dy = gx - cgx, gy - cgy
+            if abs(dx) > 1 or abs(dy) > 1 then return false, "wall", x, y end
+            local z = st.z[ck][cn + 1]
+            local nxt
+            if dx == 0 or dy == 0 then
+                -- the line passes close by a cell corner (centre to centre on a diagonal): the grid's own diagonal
+                -- step to the cell after the next one comes first, as the walk takes it
+                for i2 = i + 1, math.min(nSamp, i + 2) do
+                    local hx, hy = CellAt(i2)
+                    if (hx ~= gx or hy ~= gy) then
+                        local ex, ey = hx - cgx, hy - cgy
+                        if abs(ex) == 1 and abs(ey) == 1 then
+                            local d = StepTo(ck, cn, ex, ey, z)
+                            if d then nxt, gx, gy, i = d, hx, hy, i2 end
+                        end
+                        break
+                    end
+                end
+            end
+            nxt = nxt or StepTo(ck, cn, dx, dy, z)
+            if not nxt and dx ~= 0 and dy ~= 0 then
+                -- a diagonal over a corner: either way round it
+                for _, o in ipairs({ { dx, 0, 0, dy }, { 0, dy, dx, 0 } }) do
+                    local m = StepTo(ck, cn, o[1], o[2], z)
+                    if m then
+                        local ok2 = true
+                        if not roofEnd and self:Roofed(st, m[1], m[2]) then ok2 = false end
+                        local e = ok2 and StepTo(m[1], m[2], o[3], o[4], st.z[m[1]][m[2] + 1]) or nil
+                        if e then nxt = e break end
+                    end
+                end
+            end
+            if not nxt then return false, "wall", x, y end
+            ck, cn = nxt[1], nxt[2]
+            cgx, cgy = gx, gy
+            if not roofEnd and self:Roofed(st, ck, cn) then return false, "roof", x, y end
+        end
+    end
+    -- arrived on b's floor (not on a floor above / below it)
+    if (ck ~= b.k or cn ~= b.n) and abs(st.z[ck][cn + 1] - st.z[b.k][b.n + 1]) > SW.CLIMB then return false, "wall", bx, by end
+    return true
+end
+
 -- Greedy pull: the farthest walk node the corridor check still reaches (galloping, then halving). Returns indexes.
 -- footSafe (P5): a piece must also pass W:FootOk (every spot on it reaches its end).
+-- self.strict (spot rounds): a piece must also be walkable straight (W:Straight), under a roof only at its ends.
 function W:Pull(st, chain, D, footSafe)
     local out, i = {}, 1
     while i < #chain do
         local function ok(j)
             if not self:Corridor(st, chain[i].k, chain[i].n, chain[j].k, chain[j].n, D) then return false end
+            -- (a walk that must go through a building gets a point where it goes in and where it comes out: a piece
+            -- may only be under a roof at its own ends, so the arrow points at the door, not through the walls)
+            if self.strict and not self:Straight(st, chain[i], chain[j]) then return false end
             if footSafe and not self:FootOk(st, chain, i, j) then
                 self.footRejects = (self.footRejects or 0) + 1
                 return false
@@ -729,7 +843,13 @@ function W:Leg(fromStep, toStep)
     local r = { yards = yards, st = st, a = a, b = b, zsrc = zsrc, gap = b and b.gap }
     local chain
     if a and b then
-        if self:Corridor(st, a.k, a.n, b.k, b.n) then r.status = "open" return r end
+        local open = self:Corridor(st, a.k, a.n, b.k, b.n)
+        -- spot rounds (self.strict): open only when the straight line itself can be walked (no wall, no house on it)
+        if open and self.strict then
+            local ok, why = self:Straight(st, a, b)
+            if not ok then open, r.blocked = false, why end
+        end
+        if open then r.status = "open" return r end
         chain = self:Walk(st, a.k, a.n, b.k, b.n, yards * 4 + 400, 400000)
     end
     if not chain and yards > SW.RETRY_YARDS then
@@ -751,7 +871,7 @@ function W:Leg(fromStep, toStep)
         for _, ca in ipairs(fa) do
             for _, cb in ipairs(fb) do
                 if not chain and not (a and b and ca.id == a.id and cb.id == b.id) then
-                    if self:Corridor(st, ca.k, ca.n, cb.k, cb.n) then
+                    if self:Corridor(st, ca.k, ca.n, cb.k, cb.n) and not (self.strict and not self:Straight(st, ca, cb)) then
                         r.a, r.b, r.retry, r.status = ca, cb, "floor", "open"
                         return r
                     end

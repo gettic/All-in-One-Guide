@@ -8,10 +8,15 @@
 --   1. every spot list the addon builds (Engine\Spots.lua SP.For: an objective step's targetNpc / npc, else its
 --      quest's mobs from Data\QuestMobs.lua; on the step's map, a step with no map on every map its mobs have
 --      spots on), from packs-src\spots\*.lua merged as tools\build.lua compiles them (a later file wins a target)
+--   2a. spots under a building's roof (SPF's ceiling data, W:Roofed: inside a house, a crypt) are left out when at
+--      least ROOF_KEEP spots and half of the list stay outdoors (v0.3.1 fix: "the first spawn point was still in a
+--      little house"); a roof over a spot open all round (ROOF_OPEN: a pavilion, a bridge) doesn't count
 --   2. spots boxed in (W:Openness below OPEN_MIN: walls round them, a house) are left out when the list keeps at
 --      least OPEN_KEEP of its spots and 3 that are open; a cave camp or hillside where most spots are boxed keeps all
 --   3. the round: nearest neighbour from the list's first spot (the one nearest the step), then 2-opt, closed
---   4. each leg (spot before -> spot) the grid can't walk straight within the corridor gets the walk's points
+--   4. each leg (spot before -> spot) the grid can't walk straight gets the walk's points (W.strict: the straight
+--      line itself must be walkable cell by cell and pass under no roof, W:Straight; a walk through a building
+--      gets a point at each door)
 --   Our own facts: the order, which spots are left out, the walk points (map %).
 -- Run (from the repository folder; the SPF copy and its unpacked cache are arguments, never stored):
 --   luajit tools/import/spottour.lua --spf <SPF dir> --cache <cache dir> [--sql <ClassicDB.sql>] [--report file]
@@ -21,7 +26,7 @@ local args = { ... }
 local toolsDir = (args[1] == "--lib" and args[2])
     or (arg and arg[0] and arg[0]:match("^(.*)[/\\]import[/\\][^/\\]+$")) or "tools"
 local Lib = assert(loadfile(toolsDir .. "/packlib.lua"))()
-local ST = { OPEN_MIN = 0.75, OPEN_KEEP = 2 / 3, OUT = "packs-src/spottours/tours.lua", QUEST_MOBS = "AllinOneGuide/Data/QuestMobs.lua" }
+local ST = { OPEN_MIN = 0.75, OPEN_KEEP = 2 / 3, ROOF_KEEP = 3, ROOF_OPEN = 0.95, OUT = "packs-src/spottours/tours.lua", QUEST_MOBS = "AllinOneGuide/Data/QuestMobs.lua" }
 ST.Lib = Lib
 local sqrt = math.sqrt
 
@@ -148,18 +153,44 @@ function ST.Tour(W, key, list, memo)
         local wx, wy, c = W:ToWorld(m, s.x, s.y)
         if not wx then return nil, { key .. ": no zone box for map " .. m } end
         local p = { short = s.short, map = m, x = s.x, y = s.y, wx = wx, wy = wy, c = c, type = "objective" }
-        local ok = memo.open[m .. ":" .. s.x .. ":" .. s.y]
+        local mk = m .. ":" .. s.x .. ":" .. s.y
+        local ok = memo.open[mk]
         if ok == nil then
-            ok = W:Openness(W:State(c), wx, wy, nil) or false
-            memo.open[m .. ":" .. s.x .. ":" .. s.y] = ok
+            local st = W:State(c)
+            local share, node = W:Openness(st, wx, wy, nil)
+            ok = share or false
+            memo.open[mk] = ok
+            local roofed, gap = false, nil
+            if node then roofed, gap = W:Roofed(st, node.k, node.n) end
+            memo.roof[mk] = roofed and (gap or 0) or false
         end
-        p.open = ok
+        p.open, p.roof = ok, memo.roof[mk]
         pts[#pts + 1] = p
+    end
+    -- rule 2a (v0.3.1 fix 2): spots under a building's roof (SPF's ceiling data: inside a house, a crypt) are left
+    -- out when the camp keeps at least ROOF_KEEP spots and half of them outdoors; a camp that is mostly indoors keeps all
+    local outdoors = {}
+    -- (a roof over a spot that is open all round is a pavilion or a bridge, not a house: that one stays)
+    for _, p in ipairs(pts) do
+        if p.roof and type(p.open) == "number" and p.open >= ST.ROOF_OPEN then p.roof = false end
+        if not p.roof then outdoors[#outdoors + 1] = p end
+    end
+    local dropped = {}
+    if #outdoors < #pts and #outdoors >= ST.ROOF_KEEP and #outdoors >= #pts / 2 then
+        for _, p in ipairs(pts) do
+            if p.roof then
+                dropped[#dropped + 1] = p.short
+                memo.roofed = (memo.roofed or 0) + 1
+                notes[#notes + 1] = ("  left out %s %s (%.1f, %.1f): under a roof %.0f yd up (open %.2f)"):format(key,
+                    p.short, p.x, p.y, p.roof, type(p.open) == "number" and p.open or -1)
+            end
+        end
+        pts = outdoors
     end
     -- rule 2: boxed-in spots left out when the camp is mostly open
     local open = 0
     for _, p in ipairs(pts) do if p.open == false or p.open >= ST.OPEN_MIN then open = open + 1 end end
-    local keep, dropped = {}, {}
+    local keep = {}
     if open >= 3 and open >= #pts * ST.OPEN_KEEP and open < #pts then
         for _, p in ipairs(pts) do
             if p.open == false or p.open >= ST.OPEN_MIN then keep[#keep + 1] = p
@@ -287,6 +318,8 @@ function ST.Main(argv)
     end
     local SW = assert(loadfile(toolsDir .. "/import/spfwalk.lua"))()
     local W = assert(SW.Open({ spf = opts.spf, cache = opts.cache, sql = opts.sql }))
+    W.strict = true   -- a leg is open only when its straight line is walkable (no wall, no house on it)
+    if not W.roofs then print("note: SPF copy has no Routing/PathCeiling.lua: no roof facts (spots in houses stay)") end
     local version
     do
         local fh = io.open(opts.spf .. "/ShortestPathForever.toc", "rb")
@@ -305,7 +338,7 @@ function ST.Main(argv)
     table.sort(packFiles)
     local lists, keys = ST.Lists(data, maps, questMobs, packFiles)
     local tours, out, report = {}, {}, {}
-    local memo = { open = {}, legs = {}, count = {} }
+    local memo = { open = {}, roof = {}, legs = {}, count = {} }
     local left, walks = 0, 0
     for _, k in ipairs(keys) do
         local t, notes = ST.Tour(W, k, lists[k], memo)
@@ -317,8 +350,8 @@ function ST.Main(argv)
             for _ in pairs(t.w) do walks = walks + 1 end
         end
     end
-    local summary = ("spot rounds: %d lists, %d spots left out (boxed in), legs open %d / walk %d / nowalk %d / skip %d, %d walks kept (SPF %s)")
-        :format(#out, left, memo.count.open or 0, memo.count.walk or 0, memo.count.nowalk or 0, memo.count.skip or 0,
+    local summary = ("spot rounds: %d lists, %d spots left out (%d under a roof), legs open %d / walk %d / nowalk %d / skip %d, %d walks kept (SPF %s)")
+        :format(#out, left, memo.roofed or 0, memo.count.open or 0, memo.count.walk or 0, memo.count.nowalk or 0, memo.count.skip or 0,
             walks, tostring(version))
     print(summary)
     local errs = ST.Check({ tours = tours }, data, "tours")

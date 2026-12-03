@@ -6,7 +6,8 @@
 --   ns.Hub.AddPage(id, { title = locale key, icon = slot key, order = n, build = fn(parent, width) -> height,
 --                        refresh = fn(), action = fn() (a nav row that does something instead of a page),
 --                        group = id of a group page (a sub-row, indented), isGroup = true (folds its sub-rows) })
--- Opens on the page used last (account module `main`), Guides the first time; on the side
+-- Opens on Guides unless a page is asked for (v0.3.1-beta.3; the page used last is still saved in the account
+-- module `main` but no longer picked); on the side
 -- of the screen away from the guide window, clamped; Esc closes it (UISpecialFrames). Size 600 x 440, smaller
 -- on small screens (min 420 x 300); the page area scrolls (mouse wheel). Nav overflow: when the rows don't
 -- fit, the last row becomes "More" with the rest. The version sits at the nav's bottom.
@@ -449,15 +450,19 @@ ns.Bus.On("SliderReleased", Hub, function()
     if Hub.rebuildLater then Hub.Rebuild() end
 end, "hub", 80)
 
--- id = a page; nil = the page used last (Guides the first time). keep = true: pages shown until it closes
--- aren't remembered (the self-test opens it for a moment).
+-- id = a page; nil = the Guides page. keep = true: pages shown until it closes aren't remembered (the self-test
+-- opens it for a moment).
+-- v0.3.1-beta.3 fix (the user, v0.2.8 and again in v0.3.1-beta.2: "I again can't see any guides in there"): every
+-- way to open the main window without a page (bare /aog, the minimap's right-click, "Open guide menu", the key)
+-- opens on Guides, never on the page used last (a Settings page has no guides on it). v0.2.9 fixed only the
+-- burger's left-click. The page used last is still saved (main.page, Hub.LastPage) but no longer picks the page.
 function Hub.Open(id, keep)
     if ns.safeMode then return false end
     local f = Hub.Build()
     if not f:IsShown() then Hub.keep = keep and { page = Hub.current } or nil end
     Hub.Place()
     f:Show()
-    Hub.Show(id or Hub.current or Hub.LastPage() or Hub.FIRST)
+    Hub.Show(id or Hub.FIRST)
     return true
 end
 

@@ -210,6 +210,32 @@ function A.ViaHint(via)
     return h
 end
 
+-- What the arrow leads to when no via point says it (v0.3.1 fix: the arrow never shows a bare distance): a kill
+-- step with spawn spots "To spawn spot 1 of 12" (the round starts at the spot you reach first), a step its own
+-- text, a map waypoint its title, the corpse "Your corpse". Plain text (no colour / icon codes).
+local function PlainLine(s)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|H.-|h(.-)|h", "%1")
+    s = ns.U.Plain(s):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    return s ~= "" and s or nil
+end
+function A.NextLine()
+    local L, t = ns.L, A.target
+    if not t then return nil end
+    if A.source == "corpse" then return L.ARROW_NEXT_CORPSE end
+    if A.source == nil or A.source == "step" then
+        local H, SP = ns.Hunt, ns.Spots
+        if H and SP and H.On() and H.centreFor ~= t and H.Kind(t) == "spots" then
+            local ok, list = pcall(SP.For, t)
+            if ok and list then return ns.U.Fill(L.SPOT_TO, { n = #list }) end
+        end
+        local m = ns.UI and ns.UI.model
+        local text = m and m.rows and m.rows[1] and PlainLine(m.rows[1].text)
+        return text or L.ARROW_NEXT_STEP
+    end
+    return PlainLine(t.title) or L.ARROW_NEXT_WAYPOINT
+end
+
 -- ------------------------------------------------------------------ building
 local function Build()
     local size = Th.Size("arrow")
@@ -439,8 +465,9 @@ local function Draw()
         if not here then
             local rot = Norm(A.bearing - facing)
             Rotate(rot)
+            -- (one colour rule everywhere, the user 2026-12-03: a door / walk / hunt point too goes red -> green by
+            -- direction; only the corpse arrow keeps its own colour)
             local cr, cg, cb = A.ColorFor(rot)
-            if via then cr, cg, cb = Th.Color(via.color or "arrowVia") end
             if A.source == "corpse" then cr, cg, cb = Th.Color("corpse") end
             A.tex:SetVertexColor(cr, cg, cb, alpha)
         end
@@ -462,7 +489,6 @@ local function Draw()
         local rot = Norm(A.bearing - facing)
         Rotate(rot)
         local cr, cg, cb = A.ColorFor(rot)
-        if via then cr, cg, cb = Th.Color(via.color or "arrowVia") end
         if corpse then cr, cg, cb = Th.Color("corpse") end
         A.tex:SetVertexColor(cr, cg, cb, alpha)
         A.dist:SetText(A.DistanceText(A.yards))
@@ -471,17 +497,21 @@ local function Draw()
     end
     A.wasHere = here
     -- smart arrow: "Through the abbey door" and "Goal: 214 yd" (along the route) while it leads to a point first
+    -- v0.3.1 fix (the user: "always have some text of what's to come next"): with no via point the same line says
+    -- what the arrow leads to (the spawn spots, the step, the waypoint), never a bare distance
     local below = corpse and A.corpse or A.dist
-    A.viaText:SetShown(via ~= nil)
+    local line = via and A.ViaHint(via) or ""
+    if line == "" then line = A.NextLine() or "" end
+    A.viaText:SetShown(line ~= "")
     A.goalLine:SetShown(via ~= nil and via.goalYards ~= nil)
-    if via then
-        A.viaText:SetText(A.ViaHint(via))
+    if line ~= "" then
+        A.viaText:SetText(line)
         local vr, vg, vb = Th.Color("viaText")
         A.viaText:SetTextColor(vr, vg, vb, alpha)
         A.viaText:ClearAllPoints()
         A.viaText:SetPoint("TOP", below, "BOTTOM", 0, -2)
         below = A.viaText
-        if via.goalYards then
+        if via and via.goalYards then
             A.goalLine:SetText(ns.U.Fill(ns.L.VIA_GOAL_LINE, { d = A.DistanceText(via.goalYards) }))
             local gr, gg, gb = Th.Color("text.dim")
             A.goalLine:SetTextColor(gr, gg, gb, alpha)

@@ -7,7 +7,8 @@
 -- ARRIVE yd) clears it at once and the arrow moves on to the next open spot of the round. A cleared spot stays grey
 -- for its respawn time (an estimate from the data) and is skipped until then.
 -- The order is the spot list's tour (Routes\Spots.lua RegisterTours, tools\import\spottour.lua on Shortest Path
--- Forever's walking grid): spots boxed in by walls (in a house) are left out when the camp has enough open ones,
+-- Forever's walking grid): spots under a roof or boxed in by walls (in a house) are left out when the camp has enough
+-- open ones,
 -- and a leg that can't be walked straight carries a baked walk, which the smart arrow (Engine\SmartRoute.lua) follows
 -- to the spot (round the house, through the gate). No tour data: the round is worked out here (straight legs).
 -- Display only, like the hunt loops: static pack data + the player's own position.
@@ -26,7 +27,7 @@ local SP = {
     OUT = 120,           -- farther than this from every spot ...
     OUT_POLLS = 2,       -- ... for this many polls = back to the smart arrow
     MIN_RESP = 120, MAX_RESP = 900, MAX_SAVE = 200,
-    data = {}, maps = {}, cache = {}, cleared = {}, tours = {}, state = nil, inCombat = false,
+    data = {}, maps = {}, cache = {}, cleared = {}, tours = {}, state = nil, inCombat = false, clears = 0,
     stats = { polls = 0, picks = 0, advances = 0, cleared = 0 },
 }
 SP.CLEAR_R = SP.ARRIVE   -- (old name, kept for the stand-in radius and older tests)
@@ -267,6 +268,7 @@ end
 
 local function Clear(spot)
     SP.cleared[spot.id] = Now() + spot.resp
+    SP.clears = SP.clears + 1   -- (the path line's trail is built again)
     SP.stats.cleared = SP.stats.cleared + 1
     SP.dirty = true
 end
@@ -488,25 +490,50 @@ local function Way(st)
     return sr
 end
 
--- For the path line: the way to the current spot (its walk points still ahead, then the spot).
-function SP.Ahead(t)
-    local st = SP.state
-    if not (st and st.active and st.target == t) then return nil end
+-- For the path line (UI\PathLine.lua): the way to the current spot (its walk points still ahead, then the spot), then
+-- the rest of the round from there (the user, 2026-12-03: "the dotted line between the spawn points ... remove the
+-- dotted line between the spawn points we're leading to"): every open spot after it in round order, once round,
+-- each with its baked walk when it follows the spot before it in the round. out.roundFrom = the current spot's
+-- index in out (the way there is a go-to line; the legs after it are the round's dots). Built once per change
+-- (the current spot, a spot cleared, the way moved on); the same table is the re-lay key (SP.RouteKey).
+local function Trail(st)
     local p, sr = st.spots[st.cur], Way(st)
-    if not sr then return { p } end
+    local key = ("%d:%d:%s:%d"):format(st.cur, SP.clears, tostring(sr and sr.route), sr and sr.i or 0)
+    if st.trail and st.trailKey == key then return st.trail end
     local out = {}
-    for k = sr.i, #sr.route - 1 do out[#out + 1] = sr.route[k] end
+    if sr then for k = sr.i, #sr.route - 1 do out[#out + 1] = sr.route[k] end end
     out[#out + 1] = p
+    out.roundFrom = #out
+    local n, prev = #st.spots, st.cur
+    for k = 1, n - 1 do
+        local j = (st.cur - 1 + k) % n + 1
+        local s = st.spots[j]
+        if not SP.Cleared(s) then
+            if s.walk and prev == (j - 2) % n + 1 then
+                for w = 2, #s.walk do
+                    local q = s.walk[w]
+                    out[#out + 1] = { map = q.map, x = q.x / 100, y = q.y / 100, floor = q.floor }
+                end
+            end
+            out[#out + 1] = s
+            prev = j
+        end
+    end
+    st.trail, st.trailKey = out, key
     return out
 end
 
--- For the path line's re-lay key: the way's route table + its place, else the spot list + the current spot.
+function SP.Ahead(t)
+    local st = SP.state
+    if not (st and st.active and st.target == t) then return nil end
+    return Trail(st)
+end
+
+-- For the path line's re-lay key: the trail table (a new one whenever it changes) + the current spot.
 function SP.RouteKey()
     local st = SP.state
     if not (st and st.active) then return nil, 0 end
-    local sr = Way(st)
-    if sr then return sr.route, sr.i end
-    return st.spots, st.cur
+    return Trail(st), st.cur
 end
 
 -- For UI\SpotDots.lua: the arrow's step target's spots (also before the spot arrow starts), the current spot.

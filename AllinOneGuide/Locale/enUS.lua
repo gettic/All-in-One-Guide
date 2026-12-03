@@ -310,6 +310,11 @@ ns.Locale.Add("enUS", {
     -- always an estimate ("~"); SPOT_VIA: {spot} = SPOT_HINT, {way} = the smart arrow's hint on the way there
     SPOT_HINT = "Spawn spot {i} of {n}",
     SPOT_VIA = "{spot}: {way}",
+    -- the arrow's what-next line when no door / walk point leads (UI\Arrow.lua A.NextLine; {n} = spots in the round)
+    SPOT_TO = "To spawn spot 1 of {n}",
+    ARROW_NEXT_STEP = "To this step's place",
+    ARROW_NEXT_WAYPOINT = "To your waypoint",
+    ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
     MENU_ARROW_MODE = "Spawn spot order: {mode}",
     VIA_KIND_STAIRS = "Take the stairs",

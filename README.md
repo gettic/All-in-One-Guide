@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.2.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.3.
 
 ## What you get
 
@@ -159,7 +159,8 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 The smart arrow is on by default. Switch it in the arrow's right-click menu or on the Arrow settings page.
 
-- While it leads to a door, cave mouth, gate or a point on the way, the arrow is light blue. Under it is a line like "Through the abbey door", and "Goal: 196 m".
+- While it leads to a door, cave mouth, gate or a point on the way, the arrow has the same red-to-green colour as everywhere else (red when facing away, green when on course). Under it is a line like "Through the abbey door", and "Goal: 196 m".
+- The arrow always says what comes next under the distance, for example "To spawn spot 1 of 12" or the next step's text.
 - The arrow gives one short pulse when you pass a door (not with "Stop flashing and pulsing", and not when it points straight).
 - "Point straight at the goal" in the arrow's right-click menu turns it off for that one spot.
 - It only shows the way. It never moves your character.
@@ -216,7 +217,7 @@ Setting: Settings > Arrow > "Smart travel" (on by default), also in the arrow's 
 
 ### Mob areas
 
-- On kill and collect steps the arrow leads you round the spots where the mobs spawn, in a fixed order. It says "Spawn spot 3 of 12". A spot is cleared when you get within 20 yd of it, and the arrow moves on to the next one at once. Spots boxed in by walls (inside houses) are left out. Where the way can't be walked straight, the arrow goes round houses, fences and slopes first ("Spawn spot 3 of 12: Go around"). The path line follows it.
+- On kill and collect steps the arrow leads you round the spots where the mobs spawn, in a fixed order. It says "Spawn spot 3 of 12". A spot is cleared when you get within 20 yd of it, and the arrow moves on to the next one at once. Spots under a roof (inside houses) are left out. A way between spots never runs through a house or wall: the arrow goes round, or points at the door first ("Spawn spot 3 of 12: Go around"). The path line follows it, and on the map and minimap the rest of the round shows as a dotted line ahead of the spot you are led to.
 - A cleared spot turns grey until its mobs respawn. The respawn time is an estimate, shown with "~".
 - Dots for the spots show on the world map and the minimap (Settings > Map pins: "Spawn spots on the world map" and "Spawn spots on the minimap", both on by default).
 - In combat the arrow keeps its spot.
