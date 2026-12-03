@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Spawn spot generator (v0.3): writes packs-src\spots\<pack id>.lua, the spawn spots the
--- arrow picks from on kill / collect steps (Engine\Spots.lua: the nearest spot you haven't cleared). Our own spots,
+-- arrow leads round on kill / collect steps (Engine\Spots.lua; the round itself: tools\import\spottour.lua). Our own spots,
 -- made from bare spawn position and respawn time FACTS of a LOCAL CMaNGOS classic-db SQL dump
 -- (https://github.com/cmangos/classic-db, GPL-3.0), read as text by tools\import\cmangos.lua. Creatures only (no
 -- game objects). Never used: waypoint / movement tables, other addons' or guides' points, the reference guides.
@@ -323,8 +323,9 @@ function SP.Text(packId, targets, fromQuestie)
 end
 
 -- The compiled addon file (Routes\Spots.lua) from every packs-src\spots\*.lua: one Register call per pack,
--- each target one string "x,y,r;..." (x / y in 0.1 %, r = respawn in 10 s).
-function SP.Compile(files)
+-- each target one string "x,y,r;..." (x / y in 0.1 %, r = respawn in 10 s). tours (optional, v0.3.1): the spot
+-- rounds table of packs-src\spottours\tours.lua (tools\import\spottour.lua), one RegisterTours call at the end.
+function SP.Compile(files, tours)
     local L = {
         "-- SPDX-License-Identifier: GPL-3.0-or-later",
         "-- Copyright (C) 2026 gettic",
@@ -348,6 +349,24 @@ function SP.Compile(files)
             L[#L + 1] = ("    [%q] = %q,"):format(k, table.concat(parts, ";"))
         end
         L[#L + 1] = "})"
+    end
+    if type(tours) == "table" and type(tours.tours) == "table" then
+        local keys = {}
+        for k in pairs(tours.tours) do keys[#keys + 1] = k end
+        table.sort(keys)
+        L[#L + 1] = "-- spawn spot rounds (packs-src\\spottours\\tours.lua; walks from Shortest Path Forever's walking grid, GPL-3.0-or-later)"
+        L[#L + 1] = "if ns.Spots.RegisterTours then ns.Spots.RegisterTours({"
+        for _, k in ipairs(keys) do
+            local t = tours.tours[k]
+            local wk = {}
+            for s in pairs(t.w or {}) do wk[#wk + 1] = s end
+            table.sort(wk)
+            local wp = {}
+            for _, s in ipairs(wk) do wp[#wp + 1] = ("[%q] = %q"):format(s, t.w[s]) end
+            L[#L + 1] = ("    [%q] = { o = %q%s%s },"):format(k, t.o, t.d and (", d = %q"):format(t.d) or "",
+                #wp > 0 and (", w = { " .. table.concat(wp, ", ") .. " }") or "")
+        end
+        L[#L + 1] = "}) end"
     end
     return table.concat(L, "\n") .. "\n"
 end

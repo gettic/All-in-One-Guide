@@ -510,7 +510,9 @@ local function WalkRoute(t, map, x, y, startRoom, goalRoom, dijkstra, minK)
     end
     local j = JoinIndex(line, not handGoal and goal or nil, from, minK, stacked)
     if not j then return nil end
-    local foot = Foot(line, not handGoal and goal or nil, from, j)
+    -- (a spawn spot's walk starts at the spot before it, which you only reach within its ARRIVE radius: no foot
+    -- back to that spot, t.noFoot; Engine\Spots.lua)
+    local foot = not t.noFoot and Foot(line, not handGoal and goal or nil, from, j)
     if foot then route[#route + 1] = foot end
     for k = j, #line do route[#route + 1] = line[k] end
     if handGoal then

@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.1.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.2.
 
 ## What you get
 
@@ -54,7 +54,7 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Tooltip step line | Mobs, NPCs and objects that are part of your current step get one line on their tooltip. See [Tooltip step line](#tooltip-step-line). |
 | Guide menu | One window for guides, settings, quest items, reports and About. See [The guide menu](#the-guide-menu). |
 | 3D view | The NPC or mob of your current step turns as a 3D model, by default inside the guide window. See [3D view](#3d-view). |
-| Mob areas | On kill and collect steps the arrow leads you to the nearest spot where the mobs spawn and you haven't cleared yet. See [Mob areas](#mob-areas). |
+| Mob areas | On kill and collect steps the arrow leads you round the spots where the mobs spawn, one after the other. See [Mob areas](#mob-areas). |
 | Ghost | Walking as a ghost doesn't tick travel steps. |
 | Full quest log | Shows which quests the route doesn't need. |
 | Travel steps | Fly, hearthstone, get a flight path, set your hearthstone, learn, train, use an item, notes, and grind as a last resort. A hearthstone step also ticks when you are bound at the innkeeper, not only by the inn's name. |
@@ -216,14 +216,14 @@ Setting: Settings > Arrow > "Smart travel" (on by default), also in the arrow's 
 
 ### Mob areas
 
-- On kill and collect steps the arrow points at the nearest spot where the mobs spawn that you haven't cleared yet (you were there and walked away). The arrow is orange and says "Kill as you go: spot 2 of 6". The path line follows it.
+- On kill and collect steps the arrow leads you round the spots where the mobs spawn, in a fixed order. It says "Spawn spot 3 of 12". A spot is cleared when you get within 20 yd of it, and the arrow moves on to the next one at once. Spots boxed in by walls (inside houses) are left out. Where the way can't be walked straight, the arrow goes round houses, fences and slopes first ("Spawn spot 3 of 12: Go around"). The path line follows it.
 - A cleared spot turns grey until its mobs respawn. The respawn time is an estimate, shown with "~".
 - Dots for the spots show on the world map and the minimap (Settings > Map pins: "Spawn spots on the world map" and "Spawn spots on the minimap", both on by default).
 - In combat the arrow keeps its spot.
-- Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spots where it has none), Nearest spot, or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
+- Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spawn spots where it has none), Spawn spots (round the spawn spots in order, cleared ones skipped), or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
 - When every spot is cleared, the arrow says "All cleared: they respawn here in ~N min".
 - Loops so far: the Northshire kobolds (the camp and Echo Ridge), and the Valley of Trials boars and vile familiars.
-- Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 686 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest, and "as you go" kill steps with no place of their own get an arrow to the nearest spot of the mobs you need. The rest are lone named mobs or zones without spawn data yet.
+- Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 686 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest, and "as you go" kill steps with no place of their own get an arrow to the spawn spots of the mobs you need. The rest are lone named mobs or zones without spawn data yet.
 - Spawn spots and respawn times come from CMaNGOS classic-db (GPL), and from Questie (GPL) for NPC positions, quest objectives and item drops, so WoW Forever's spawns may differ a little.
 
 ### Quest items

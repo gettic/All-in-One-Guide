@@ -238,7 +238,7 @@ end
 -- What the path line is made of now (a change re-lays its dots): the loop and its point, or the spot list and spot.
 function H.RouteKey()
     local sp = ns.Spots and ns.Spots.state
-    if sp and sp.active then return sp.spots, sp.cur end
+    if sp and sp.active then return ns.Spots.RouteKey() end
     local st = H.state
     if st then return st.pts, st.i end
     return nil, 0
@@ -260,7 +260,7 @@ end
 function H.Aim(t, map, x, y, source)
     local kind = t and (source == nil or source == "step") and H.On() and H.centreFor ~= t and H.Kind(t) or nil
     if kind == "spots" then
-        -- v0.3: the nearest spawn spot (Engine\Spots.lua) instead of a loop
+        -- v0.3: round the spawn spots in order (Engine\Spots.lua) instead of a loop
         if H.state then
             local st = H.state
             H.state = nil

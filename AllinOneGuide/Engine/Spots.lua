@@ -1,33 +1,35 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Spawn spot arrow (v0.3): on a kill / collect step whose
--- mob has spawn spots (Routes\Spots.lua, made by tools\import\spots.lua from CMaNGOS spawn facts), the arrow points
--- at the nearest spot you haven't cleared. A spot is cleared when you have been within its radius and walked away;
--- it stays grey for its respawn time (an estimate from the data), then comes back.
+-- mob has spawn spots (Routes\Spots.lua, made by tools\import\spots.lua from CMaNGOS spawn facts), the arrow leads
+-- round the spots in a fixed order, "Spawn spot 1 of n", "2 of n", ... (v0.3.1 fix: it used to jump to the nearest
+-- spot, and only after you walked away from it). It joins the round at the nearest open spot; reaching a spot (within
+-- ARRIVE yd) clears it at once and the arrow moves on to the next open spot of the round. A cleared spot stays grey
+-- for its respawn time (an estimate from the data) and is skipped until then.
+-- The order is the spot list's tour (Routes\Spots.lua RegisterTours, tools\import\spottour.lua on Shortest Path
+-- Forever's walking grid): spots boxed in by walls (in a house) are left out when the camp has enough open ones,
+-- and a leg that can't be walked straight carries a baked walk, which the smart arrow (Engine\SmartRoute.lua) follows
+-- to the spot (round the house, through the gate). No tour data: the round is worked out here (straight legs).
 -- Display only, like the hunt loops: static pack data + the player's own position.
 -- Never a live mob position, unit, nameplate, target, GUID or the combat log; nothing moves or targets for you.
 -- In combat the target is held and no new hint shows (no "next spot" in combat); clearing is noted quietly.
--- Steady (the stand-still lessons): at most one decision per poll, a switch to a nearer spot only after real
--- movement (MOVE yd since the last pick, STILL yd anchor) and only when it is clearly nearer (SWITCH_YD / SWITCH_PCT)
--- for SWITCH_POLLS polls in a row.
---   ns.Spots.Register(packId, { ["npc@map"] = "x,y,r;..." })   .For(t) -> spots | nil   .Has(t)
+--   ns.Spots.Register(packId, { ["npc@map"] = "x,y,r;..." })   .RegisterTours({ [key] = { o, d, w } })
+--   .For(t) -> spots in round order | nil   .Has(t)
 --   ns.Spots.Aim(t, map, x, y) -> point, info | nil   (called by ns.Hunt.Aim)   .Active(t)   .Ahead(t)   .Reset()
 --   .List() -> spots of the arrow's step target, target index, open(i) (for UI\SpotDots.lua)   .Cleared(spot)
 --   saved: char module "spots" { cleared = { [spot id] = until (server time) } }
 local _, ns = ...
 local Co = ns.Compat
 local SP = {
-    CLEAR_R = 25,        -- yards: inside = visited
-    LEAVE = 15,          -- ... cleared once you are this much farther away again
+    ARRIVE = 20,         -- yards: this close to a spot = reached (cleared, the arrow moves on to the next one)
     ACTIVE = 60,         -- within this of a spot (or inside the step's radius) = the spot arrow starts
     OUT = 120,           -- farther than this from every spot ...
     OUT_POLLS = 2,       -- ... for this many polls = back to the smart arrow
-    MOVE = 3, STILL = 1, -- yards of real movement before another switch (standing still never switches)
-    SWITCH_YD = 25, SWITCH_PCT = 0.3, SWITCH_POLLS = 2,
     MIN_RESP = 120, MAX_RESP = 900, MAX_SAVE = 200,
-    data = {}, maps = {}, cache = {}, cleared = {}, state = nil, inCombat = false,
-    stats = { polls = 0, picks = 0, switches = 0, cleared = 0 },
+    data = {}, maps = {}, cache = {}, cleared = {}, tours = {}, state = nil, inCombat = false,
+    stats = { polls = 0, picks = 0, advances = 0, cleared = 0 },
 }
+SP.CLEAR_R = SP.ARRIVE   -- (old name, kept for the stand-in radius and older tests)
 ns.Spots = SP
 
 local sqrt, floor = math.sqrt, math.floor
@@ -50,6 +52,37 @@ function SP.Register(packId, targets)
     return true
 end
 
+-- The rounds (tools\import\spottour.lua), per spot list key ("npc|npc@map", as For builds it):
+-- o = "npc#i npc#i ..." (the round), d = spots left out (boxed in), w = { ["npc#i"] = "x,y[,HINT];..." } the
+-- walk from the spot before in the round to this one (map %; a hint key only where it changes).
+function SP.RegisterTours(tours)
+    if type(tours) ~= "table" then return false end
+    for k, v in pairs(tours) do
+        if type(k) == "string" and type(v) == "table" and type(v.o) == "string" then SP.tours[k] = v end
+    end
+    SP.cache = {}
+    SP.stand = {}
+    return true
+end
+
+-- ------------------------------------------------------------------ geometry (world positions cached on our points)
+local function World(p)
+    if p.c == nil then
+        local c, wx, wy = ns.Geo.World(p.map, p.x, p.y)
+        p.c, p.wx, p.wy = c or false, wx, wy
+    end
+    if not p.c then return nil end
+    return p.c, p.wx, p.wy
+end
+
+local function Yards(a, b)
+    local ca, ax, ay = World(a)
+    local cb, bx, by = World(b)
+    if not ca or ca ~= cb then return nil end
+    return sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+end
+SP.Yards = Yards
+
 -- The step's mobs, in order, no repeats: targetNpc, npc, else (v0.2.10) every mob of its quest from
 -- Data\QuestMobs.lua (a kill step that names no mob, like the Tirisfal zombies dk-obj-364), or nil.
 local function Mobs(t)
@@ -71,7 +104,85 @@ function SP.Ids(t)
     return Mobs(t)
 end
 
--- The step's spots (our own tables, cached per mob list + map), or nil.
+-- The round from the tour data: the listed spots in its order, each with its walk from the spot before; nil when
+-- the data doesn't match the list (another pack's spots for the mob, older data): then the round is worked out here.
+local function Toured(list, tour, map)
+    local byShort, used, out = {}, {}, {}
+    for _, s in ipairs(list) do byShort[s.short] = s end
+    for tok in tour.o:gmatch("%S+") do
+        local s = byShort[tok]
+        if not s or used[tok] then return nil end
+        used[tok] = true
+        out[#out + 1] = s
+    end
+    for tok in (type(tour.d) == "string" and tour.d or ""):gmatch("%S+") do
+        if not byShort[tok] or used[tok] then return nil end
+        used[tok] = true
+    end
+    for _, s in ipairs(list) do if not used[s.short] then return nil end end
+    if #out == 0 then return nil end
+    local w = type(tour.w) == "table" and tour.w or {}
+    for k, s in ipairs(out) do
+        local text = w[s.short]
+        if type(text) == "string" and #out > 1 then
+            local prev = out[k - 1] or out[#out]
+            local walk = { { map = map, x = prev.x * 100, y = prev.y * 100 } }
+            -- "x,y[,HINT][,f<floor>][,m<map>]" (map % )
+            for part in text:gmatch("[^;]+") do
+                local x, y, rest = part:match("^([%d%.]+),([%d%.]+)(.*)$")
+                if x then
+                    local q = { map = map, x = tonumber(x), y = tonumber(y) }
+                    for tok in rest:gmatch("[^,]+") do
+                        if tok:match("^VIA_") then q.hint = tok
+                        elseif tok:match("^f[%d%.]+$") then q.floor = tonumber(tok:sub(2))
+                        elseif tok:match("^m%d+$") then q.map = tonumber(tok:sub(2)) end
+                    end
+                    walk[#walk + 1] = q
+                end
+            end
+            if #walk > 1 then s.walk, s.noFoot = walk, true end
+        end
+    end
+    return out
+end
+
+-- No tour data: a round worked out here (nearest neighbour from the first spot, then 2-opt), straight legs.
+local function Round(list)
+    local n = #list
+    if n < 4 then return list end
+    for _, s in ipairs(list) do if not World(s) then return list end end
+    local function D(a, b) return Yards(list[a], list[b]) or 0 end
+    local order, used = { 1 }, { [1] = true }
+    for _ = 2, n do
+        local last, best, bd = order[#order], nil, nil
+        for j = 1, n do
+            if not used[j] then
+                local d = D(last, j)
+                if not bd or d < bd then best, bd = j, d end
+            end
+        end
+        order[#order + 1], used[best] = best, true
+    end
+    local improved, passes = true, 0
+    while improved and passes < 50 do
+        improved, passes = false, passes + 1
+        for i = 1, n - 2 do
+            for k = i + 1, n - 1 do
+                local a, b, c, e = order[i], order[i + 1], order[k], order[k + 1]
+                if D(a, b) + D(c, e) > D(a, c) + D(b, e) + 0.01 then
+                    local lo, hi = i + 1, k
+                    while lo < hi do order[lo], order[hi] = order[hi], order[lo] lo, hi = lo + 1, hi - 1 end
+                    improved = true
+                end
+            end
+        end
+    end
+    local out = {}
+    for k, i in ipairs(order) do out[k] = list[i] end
+    return out
+end
+
+-- The step's spots in round order (our own tables, cached per mob list + map), or nil.
 function SP.For(t)
     local ids = SP.Ids(t)
     if not ids then return nil end
@@ -87,9 +198,14 @@ function SP.For(t)
                 i = i + 1
                 local resp = math.max(SP.MIN_RESP, math.min(SP.MAX_RESP, tonumber(r) * 10))
                 list[#list + 1] = { map = t.map, x = tonumber(x) / 1000, y = tonumber(y) / 1000, resp = resp,
-                    id = id .. "@" .. t.map .. "#" .. i, r = SP.CLEAR_R, spot = #list + 1 }
+                    id = id .. "@" .. t.map .. "#" .. i, short = id .. "#" .. i, r = SP.ARRIVE }
             end
         end
+    end
+    if #list > 0 then
+        local tour = SP.tours[key]
+        list = (tour and Toured(list, tour, t.map)) or Round(list)
+        for k, s in ipairs(list) do s.spot = k end
     end
     SP.cache[key] = #list > 0 and list or false
     return #list > 0 and list or nil
@@ -133,24 +249,6 @@ function SP.Stand(t)
     per[map] = p
     return p
 end
-
--- ------------------------------------------------------------------ geometry (world positions cached on our points)
-local function World(p)
-    if p.c == nil then
-        local c, wx, wy = ns.Geo.World(p.map, p.x, p.y)
-        p.c, p.wx, p.wy = c or false, wx, wy
-    end
-    if not p.c then return nil end
-    return p.c, p.wx, p.wy
-end
-
-local function Yards(a, b)
-    local ca, ax, ay = World(a)
-    local cb, bx, by = World(b)
-    if not ca or ca ~= cb then return nil end
-    return sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
-end
-SP.Yards = Yards
 
 -- ------------------------------------------------------------------ cleared marks
 local function Now() return Co.Now() end
@@ -263,30 +361,61 @@ local function OpenCount(st)
     return n
 end
 
+-- "Spawn spot 3 of 15": the place in this round (1 = where you joined it)
+local function Place(st)
+    return (st.pos - 1) % #st.spots + 1
+end
+
 local function Hint(st)
     local L = ns.L
     if SP.inCombat then return L.HUNT_COMBAT end
-    local n = OpenCount(st)
-    if n == 0 then
+    if OpenCount(st) == 0 then
         local s = st.spots[st.cur]
         local min = math.max(1, math.ceil(SP.Left(s) / 60))
         return ns.U.Fill(L.SPOT_RESPAWN, { min = min })
     end
-    return ns.U.Fill(L.SPOT_HINT, { n = n })
+    return ns.U.Fill(L.SPOT_HINT, { i = Place(st), n = #st.spots })
 end
 
-local function Info(st)
+-- The point to aim at: the current spot, or (smart arrow) the next point of the way to it: a baked walk round a
+-- house or fence between two spots, a room's door. info.index stays the spot's place in the list (the arrow pulses
+-- when it changes).
+local function Info(st, map, x, y)
     local p = st.spots[st.cur]
-    return p, { via = true, hunt = true, spot = true, point = p, hint = Hint(st), color = "arrowHunt", index = st.cur,
-        n = #st.spots, route = { p } }
+    local info = { via = true, hunt = true, spot = true, point = p, hint = Hint(st), color = "arrowHunt", index = st.cur,
+        n = #st.spots, place = Place(st), route = { p } }
+    local SR = ns.SmartRoute
+    if SR and SR.Aim and SR.On() and Num(map) then
+        local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, p, map, x, y)
+        if ok and a and v then
+            info.point, info.way, info.goalYards = a, v, v.goalYards
+            if not SP.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
+            return a, info
+        end
+    end
+    return p, info
 end
 
-local function Pick(st, d, player)
+-- Joins the round at the nearest open spot (place 1); none open: waits at the spot that opens first.
+local function Start(st, d)
     SP.stats.picks = SP.stats.picks + 1
     local i = NearestOpen(st, d)
     st.waiting = i == nil
-    st.cur = i or Soonest(st)
-    st.pickPos, st.cand, st.candN = player, nil, 0
+    st.cur, st.pos = i or Soonest(st), 1
+end
+
+-- On to the next open spot of the round (cleared ones are skipped); none open: wait at the one that opens first.
+local function Next(st)
+    local n = #st.spots
+    for k = 1, n do
+        local j = (st.cur - 1 + k) % n + 1
+        if not SP.Cleared(st.spots[j]) then
+            st.cur, st.pos, st.waiting = j, st.pos + k, false
+            SP.stats.advances = SP.stats.advances + 1
+            return
+        end
+    end
+    st.waiting, st.cur = true, Soonest(st)
 end
 
 function SP.Aim(t, map, x, y)
@@ -300,7 +429,7 @@ function SP.Aim(t, map, x, y)
     local st, key = SP.state, Key(t)
     if not st or st.key ~= key then
         SP.Reset()
-        st = { key = key, target = t, spots = spots, active = false, out = 0, inside = {} }
+        st = { key = key, target = t, spots = spots, active = false, out = 0, pos = 1 }
         SP.state = st
     end
     st.target = t
@@ -315,16 +444,10 @@ function SP.Aim(t, map, x, y)
         SetActive(st, false)
         return nil
     end
-    -- visits and clearing (also in combat: noted quietly, shown after the fight)
+    -- reached = cleared at once (v0.3.1 fix: it waited until you walked away again); also in combat, noted quietly
+    -- and shown after the fight
     for i, s in ipairs(st.spots) do
-        if d[i] then
-            if d[i] <= s.r then
-                st.inside[i] = true
-            elseif st.inside[i] and d[i] > s.r + SP.LEAVE then
-                st.inside[i] = nil
-                Clear(s)
-            end
-        end
+        if d[i] and d[i] <= SP.ARRIVE and not SP.Cleared(s) then Clear(s) end
     end
     if not st.active then
         if not st.spot and Num(t.x) and Num(t.y) then st.spot = { map = t.map, x = t.x, y = t.y } end
@@ -333,10 +456,9 @@ function SP.Aim(t, map, x, y)
         if not ((sd and sd <= r) or near <= SP.ACTIVE) then return nil end
         if SP.inCombat then return nil end   -- no new target in combat
         st.out = 0
-        Pick(st, d, player)
-        st.anchor = player
+        Start(st, d)
         SetActive(st, true)
-        return Info(st)
+        return Info(st, map, x, y)
     end
     if near > SP.OUT then
         st.out = st.out + 1
@@ -347,47 +469,44 @@ function SP.Aim(t, map, x, y)
     else
         st.out = 0
     end
-    if SP.inCombat then return Info(st) end   -- holds its spot, no new hint
-    local cur = st.spots[st.cur]
+    if SP.inCombat then return Info(st, map, x, y) end   -- holds its spot, no new hint
     if st.waiting then
-        -- all cleared: wait at the spot that opens first, until one is open again
-        if NearestOpen(st, d) then Pick(st, d, player) end
-        return Info(st)
+        -- all cleared: wait at the spot that opens first, until one is open again (then on round the order)
+        if not SP.Cleared(st.spots[st.cur]) then st.waiting = false
+        elseif OpenCount(st) > 0 then Next(st) end
+    elseif SP.Cleared(st.spots[st.cur]) then
+        Next(st)
     end
-    if SP.Cleared(cur) then
-        Pick(st, d, player)
-        return Info(st)
-    end
-    -- standing still never switches: real movement since the last pick, and past the anchor
-    local moved = true
-    if st.pickPos then
-        local m = Yards(player, st.pickPos)
-        moved = m == nil or m >= SP.MOVE
-    end
-    local a = st.anchor and Yards(player, st.anchor)
-    if a == nil or a > SP.STILL then st.anchor = player else moved = false end
-    if moved then
-        local b, bd = NearestOpen(st, d)
-        local dc = d[st.cur]
-        if b and b ~= st.cur and dc and bd < dc - math.max(SP.SWITCH_YD, SP.SWITCH_PCT * dc) then
-            st.candN = st.cand == b and (st.candN or 0) + 1 or 1
-            st.cand = b
-            if st.candN >= SP.SWITCH_POLLS then
-                st.cur, st.pickPos, st.cand, st.candN = b, player, nil, 0
-                SP.stats.switches = SP.stats.switches + 1
-            end
-        else
-            st.cand, st.candN = nil, 0
-        end
-    end
-    return Info(st)
+    return Info(st, map, x, y)
 end
 
--- For the path line: the way to the current spot (one point).
+-- The smart arrow's way to the current spot (its route state), when it leads by points first; else nil.
+local function Way(st)
+    local SR, p = ns.SmartRoute, st.spots[st.cur]
+    local sr = SR and SR.state
+    if not (sr and sr.target == p and type(sr.route) == "table" and sr.i and sr.i < #sr.route and SR.On()) then return nil end
+    return sr
+end
+
+-- For the path line: the way to the current spot (its walk points still ahead, then the spot).
 function SP.Ahead(t)
     local st = SP.state
     if not (st and st.active and st.target == t) then return nil end
-    return { st.spots[st.cur] }
+    local p, sr = st.spots[st.cur], Way(st)
+    if not sr then return { p } end
+    local out = {}
+    for k = sr.i, #sr.route - 1 do out[#out + 1] = sr.route[k] end
+    out[#out + 1] = p
+    return out
+end
+
+-- For the path line's re-lay key: the way's route table + its place, else the spot list + the current spot.
+function SP.RouteKey()
+    local st = SP.state
+    if not (st and st.active) then return nil, 0 end
+    local sr = Way(st)
+    if sr then return sr.route, sr.i end
+    return st.spots, st.cur
 end
 
 -- For UI\SpotDots.lua: the arrow's step target's spots (also before the spot arrow starts), the current spot.

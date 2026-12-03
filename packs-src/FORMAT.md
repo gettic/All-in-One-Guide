@@ -463,7 +463,7 @@ a loop over 600 yd (least travel) and two points closer than 5 yd.
 
 ## 10. Spawn spots (v0.3)
 
-Kill / collect steps whose mob (`targetNpc` or `npc`) has spawn spots on the step's map get a "nearest spot" arrow
+Kill / collect steps whose mob (`targetNpc` or `npc`) has spawn spots on the step's map get a spawn spot arrow
 (setting `huntMode`: `auto` keeps the step's loop, hand-made or generated, and uses spots only where there is no
 loop; `spots` prefers spots over any loop; `loops` only loops). Display only:
 static data plus the player's own position.
@@ -482,3 +482,24 @@ when unknown); spots inside a `known-exploits.lua` place are dropped. Only creat
 The build compiles every file to `AllinOneGuide\Routes\Spots.lua` (`"x,y,r;..."` with x / y in 0.1 % and r in 10 s);
 `--check` fails when the compiled file is out of date. Respawn times are estimates: the addon always shows them with
 "~" and never in combat.
+
+### Spawn spot rounds (v0.3.1)
+
+The arrow leads round a step's spots in a fixed order ("Spawn spot 1 of n", "2 of n", ...): it joins the round at the
+nearest open spot, a spot reached (20 yd) is cleared at once and the next open one of the round follows.
+`packs-src\spottours\tours.lua` (data only, generated) holds the round per spot list, keyed as the addon builds the
+list (`"npc|npc@uiMapID"`: the step's targetNpc / npc, else its quest's mobs):
+
+```lua
+return { formatVersion = 1, license = "GPL-3.0-or-later", spf = "1.49.2",
+  tours = { ["1890@1420"] = { o = "1890#1 1890#6 ...", d = "1890#2 1890#5",
+    w = { ["1890#6"] = "33.12,62.5;33.2,61.9,VIA_WALK_UP" } } } }
+```
+
+`o` = the round (`npc#i` = that npc's i-th spot in `packs-src\spots`), `d` = spots left out (boxed in by walls, e.g.
+in a house, while the camp has enough open ones), `w` = the walk to a spot from the one before it in the round
+(`x,y[,HINT][,f<floor>][,m<map>]` in map %, the hint only where it changes), only on legs that can't be walked
+straight. `luajit tools/import/spottour.lua --spf <SPF dir> --cache <unpacked grid> [--sql <cmangos dump>]
+[--report file] [--check]` writes it from Shortest Path Forever's walking grid (rerun after `spots.lua`); the build
+checks it against the spots and compiles it into `Routes\Spots.lua` (`ns.Spots.RegisterTours`). A list with no round
+(or one that no longer matches its spots) gets a round worked out by the addon (straight legs).

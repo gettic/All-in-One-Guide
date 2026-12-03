@@ -395,6 +395,51 @@ function W:Corridor(st, ak, an, bk, bn, D, anySurface)
     return false
 end
 
+-- Openness of a spot (spawn spot tours, tools\import\spottour.lua): the share of the grid cells in the ring
+-- OPEN_IN..OPEN_OUT yd round the spot's node that a short walk reaches (at most 1.25 x the straight line + 4 yd).
+-- Open ground is near 1; a spot boxed in by walls (inside a house, a walled yard) or against a cliff is low.
+-- Returns share, node (nil when the spot doesn't snap to the walkable grid).
+SW.OPEN_IN, SW.OPEN_OUT = 16, 32
+function W:Openness(st, wx, wy, z)
+    local a = self:Snap(st, wx, wy, z)
+    if not a then return nil end
+    local lim = SW.OPEN_OUT * 1.25 + 4
+    local g, open, buf, best = { [key(a.k, a.n)] = 0 }, { { a.k, a.n, 0 } }, {}, {}
+    while #open > 0 do
+        local bi = 1
+        for i = 2, #open do if open[i][3] < open[bi][3] then bi = i end end
+        local cur = open[bi]
+        open[bi] = open[#open] open[#open] = nil
+        local ck = key(cur[1], cur[2])
+        if cur[3] <= g[ck] then
+            local gx, gy = self:Global(st, cur[1], cur[2])
+            local cell = gx * 100000 + gy
+            if not best[cell] or cur[3] < best[cell] then best[cell] = cur[3] end
+            for q = 1, self:Steps(st, cur[1], cur[2], buf) do
+                local s = buf[q]
+                local nk = key(s[1], s[2])
+                local d = cur[3] + sqrt(s[3] * s[3] + s[4] * s[4]) * st.cs
+                if d <= lim and (not g[nk] or d < g[nk]) then
+                    g[nk] = d
+                    open[#open + 1] = { s[1], s[2], d }
+                end
+            end
+        end
+    end
+    local agx, agy = self:Global(st, a.k, a.n)
+    local R = math.ceil(SW.OPEN_OUT / st.cs)
+    local tot, ok = 0, 0
+    for dx = -R, R do for dy = -R, R do
+        local e = sqrt(dx * dx + dy * dy) * st.cs
+        if e >= SW.OPEN_IN and e <= SW.OPEN_OUT then
+            tot = tot + 1
+            local b = best[(agx + dx) * 100000 + agy + dy]
+            if b and b <= e * 1.25 + 4 then ok = ok + 1 end
+        end
+    end end
+    return tot > 0 and ok / tot or nil, a
+end
+
 -- Greedy pull: the farthest walk node the corridor check still reaches (galloping, then halving). Returns indexes.
 -- footSafe (P5): a piece must also pass W:FootOk (every spot on it reaches its end).
 function W:Pull(st, chain, D, footSafe)

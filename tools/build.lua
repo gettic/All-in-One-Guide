@@ -254,11 +254,24 @@ do
         for _, e in ipairs(errs) do print("ERROR spots " .. e) end
         if #errs > 0 then bad = true else files[#files + 1] = path end
     end
+    -- v0.3.1: the spot rounds (packs-src\spottours\tours.lua, tools\import\spottour.lua), checked against the spots
+    local tours
+    do
+        local path = "packs-src/spottours/tours.lua"
+        if L.ReadFile(path) then
+            local ST = assert(loadfile(toolsDir .. "/import/spottour.lua"))("--lib", toolsDir)
+            local d, err = L.LoadData(path)
+            local data = ST.LoadSpots()
+            local errs = d and ST.Check(d, data, path) or { path .. ": " .. tostring(err) }
+            for _, e in ipairs(errs) do print("ERROR spot rounds " .. e) end
+            if #errs > 0 then bad = true else tours = d end
+        end
+    end
     if bad then
         failed = failed + 1
     elseif #files > 0 then
         -- spots are per mob and map (shared by every pack), so they stay in the main addon
-        Out(mainOut .. "/Routes/Spots.lua", SP.Compile(files))
+        Out(mainOut .. "/Routes/Spots.lua", SP.Compile(files, tours))
     end
 end
 -- travel table -> <out>\Travel.lua (checked first; --check compares)
