@@ -16,7 +16,9 @@
 --   3. the round: nearest neighbour from the list's first spot (the one nearest the step), then 2-opt, closed
 --   4. each leg (spot before -> spot) the grid can't walk straight gets the walk's points (W.strict: the straight
 --      line itself must be walkable cell by cell and pass under no roof, W:Straight; a walk through a building
---      gets a point at each door)
+--      gets a point at each door); a walk follows a road only where it leads the same way (spfwalk W:Choose)
+--   5. entry walks (smart walk, 2026-12-03): for a kill step with no place of its own, from the step before it (out of
+--      its building by the connectors) to the round's spot that walk reaches best (ST.Entry)
 --   Our own facts: the order, which spots are left out, the walk points (map %).
 -- Run (from the repository folder; the SPF copy and its unpacked cache are arguments, never stored):
 --   luajit tools/import/spottour.lua --spf <SPF dir> --cache <cache dir> [--sql <ClassicDB.sql>] [--report file]
@@ -67,15 +69,34 @@ function ST.Mobs(s, questMobs)
 end
 
 -- Every spot list key ("npc|npc@map") of every pack's objective steps, with its spots { short, map, x, y } in the
--- addon's list order. Returns { [key] = list }, sorted keys.
+-- addon's list order. Returns { [key] = list }, sorted keys, entries { [key] = { { map, x, y } ... } }: where a kill
+-- step with no place of its own ("as you go": the arrow's stand-in target, Engine\Spots.lua SP.Stand) is started
+-- from (the step before it with a place on that map; smart walk 2026-12-03).
+local WL
 function ST.Lists(data, maps, questMobs, packFiles)
-    local lists, keys = {}, {}
+    WL = WL or assert(loadfile(toolsDir .. "/walklegs.lua"))()
+    local lists, keys, entries = {}, {}, {}
     for _, f in ipairs(packFiles) do
         local pack = Lib.LoadData(f)
         local routes = type(pack) == "table" and type(pack.routes) == "table" and Lib.Expand(pack) or {}
         for _, r in ipairs(routes) do
+            local prev
             for _, s in ipairs(r.steps) do
                 local ids = ST.Mobs(s, questMobs)
+                if ids and not Num(s.map) and prev then
+                    for _, id in ipairs(ids) do for m in pairs(maps[id] or {}) do
+                        if m == prev.map then
+                            local key = table.concat(ids, "|") .. "@" .. m
+                            entries[key] = entries[key] or {}
+                            local dup = false
+                            for _, e in ipairs(entries[key]) do if e.x == prev.x and e.y == prev.y then dup = true end end
+                            if not dup then entries[key][#entries[key] + 1] = { map = m, x = prev.x, y = prev.y } end
+                        end
+                    end end
+                end
+                if Num(s.map) and Num(s.x) and Num(s.y) and not WL.Side(s) and s.type ~= "fly" and s.type ~= "hearth" then
+                    prev = { map = s.map, x = s.x, y = s.y }
+                end
                 if ids then
                     local on = {}
                     if Num(s.map) then on[1] = s.map else
@@ -103,7 +124,105 @@ function ST.Lists(data, maps, questMobs, packFiles)
         end
     end
     table.sort(keys)
-    return lists, keys
+    return lists, keys, entries
+end
+
+-- The addon's own SmartRoute with the built connector rooms (as tools\import\walkbake.lua): a start inside a building
+-- leaves it by its connectors first. W = an open spfwalk handle.
+function ST.Rooms(W)
+    local repo = toolsDir .. "/.."
+    local sns = {
+        Bus = { Fire = function() end, On = function() end },
+        L = setmetatable({}, { __index = function(_, k) return k end }),
+        Locale = { en = {} },
+        Settings = { Get = function() return true end },
+        Compat = { Indoors = function() return nil end, Now = function() return 0 end },
+        Geo = { World = function(map, x, y)
+            local wx, wy, c = W:ToWorld(map, x * 100, y * 100)
+            if not wx then return nil end
+            return c, wx, wy
+        end },
+    }
+    local ok = pcall(function()
+        assert(loadfile(repo .. "/AllinOneGuide/Engine/SmartRoute.lua"))("AllinOneGuide", sns)
+        local conn = loadfile(repo .. "/AllinOneGuide/Routes/Connectors.lua")
+        if conn then conn("AllinOneGuide", sns) end
+        sns.SmartRoute.Build()
+    end)
+    return ok and sns.SmartRoute or nil
+end
+
+-- Entry walks (smart walk, 2026-12-03): from where an "as you go" kill step starts (from = { map, x, y }, the step
+-- before it) to the spot of the round the walk reaches best: the ENTRY_TRY nearest spots are walked (W:Leg, roads
+-- only where they lead the same way) and the one with the lowest length - ROAD_BONUS x yards on road wins (a road
+-- yard is easier to follow). A start in a building walks from its way out (the connectors lead there).
+-- Returns "x,y>npc#i>x,y[,HINT];..." (the walk's first point is where it starts: the way out, else nothing), or nil.
+ST.ENTRY_TRY, ST.ROAD_BONUS = 4, 0.5
+function ST.Entry(W, SR, from, round, memo)
+    local m = from.map
+    local start, anchor = { map = m, x = from.x, y = from.y, type = "accept" }, false
+    local room = SR and SR.RoomAt(m, from.x / 100, from.y / 100, nil)
+    if room then
+        local R = SR.rooms[room]
+        if not R or R.grid then room = nil
+        elseif not R.indoor then return nil end   -- a hand-made outdoor area: the connectors' job
+    end
+    local Fmt = ST.Fmt
+    local fwx, fwy = W:ToWorld(m, from.x, from.y)
+    if not fwx then return nil end
+    local cands = {}
+    for _, p in ipairs(round) do
+        cands[#cands + 1] = { p = p, d = p.wx and sqrt((p.wx - fwx) ^ 2 + (p.wy - fwy) ^ 2) or 1e9 }
+    end
+    table.sort(cands, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.p.short < b.p.short end)
+    if room then
+        local tgt = cands[1] and cands[1].p
+        if not tgt then return nil end
+        local ids = SR.Dijkstra({ map = m, x = from.x / 100, y = from.y / 100 }, { map = m, x = tgt.x / 100, y = tgt.y / 100 }, room, nil)
+        local k = 1
+        while ids and ids[k] and SR.nodes[ids[k]].inside == room do k = k + 1 end
+        if not (ids and ids[k]) then return nil end
+        local c = SR.nodes[ids[k]].src
+        if SR.RoomAt(c.map, c.x / 100, c.y / 100, nil) then return nil end
+        start, anchor = { map = c.map, x = c.x, y = c.y, type = "objective" }, true
+    end
+    local best
+    for i = 1, math.min(ST.ENTRY_TRY, #cands) do
+        local p = cands[i].p
+        local lk = "e" .. m .. ":" .. start.x .. ":" .. start.y .. ">" .. p.x .. ":" .. p.y
+        local r = memo.legs[lk]
+        if not r then
+            r = W:Leg(start, p)
+            local on = 0
+            if r.walk then on = W:ChainRoad(r.st, r.walk, 1, #r.walk)
+            elseif r.a and r.b then
+                local ax, ay = W:NodeWorld(r.st, r.a.k, r.a.n)
+                local bx, by = W:NodeWorld(r.st, r.b.k, r.b.n)
+                on = W:LineRoad(r.st, ax, ay, bx, by)
+            end
+            r = { status = r.status, points = r.points, len = r.len or r.yards, on = on, onRoad = r.onRoad }
+            memo.legs[lk] = r
+        end
+        if (r.status == "open" or r.status == "walk") and r.len then
+            local score = r.len - ST.ROAD_BONUS * (r.on or 0)
+            if not best or score < best.score then best = { score = score, p = p, r = r } end
+        end
+    end
+    if not best then return nil end
+    local parts, hint = {}, "VIA_WALK_AROUND"
+    if anchor then parts[1] = Fmt(start.x) .. "," .. Fmt(start.y) end
+    if best.r.status == "walk" then
+        if not anchor then parts[1] = Fmt(start.x) .. "," .. Fmt(start.y) end
+        for _, q in ipairs(best.r.points or {}) do
+            local s = Fmt(q[2]) .. "," .. Fmt(q[3])
+            if q[4] and q[4] ~= hint then s, hint = s .. "," .. q[4], q[4] end
+            if q[5] then s = s .. ",f" .. q[5] end
+            if q[1] ~= m then s = s .. ",m" .. q[1] end
+            parts[#parts + 1] = s
+        end
+    end
+    memo.entryRoad = (memo.entryRoad or 0) + (best.r.onRoad and 1 or 0)
+    return ("%s,%s>%s>%s"):format(Fmt(from.x), Fmt(from.y), best.p.short, table.concat(parts, ";"))
 end
 
 -- Nearest neighbour from the first spot, then 2-opt (deterministic). pts have wx / wy. Returns indexes.
@@ -143,9 +262,10 @@ function ST.Round(pts)
 end
 
 local function Fmt(v) return (("%.2f"):format(v):gsub("0+$", ""):gsub("%.$", "")) end
+ST.Fmt = Fmt
 
--- One list: { o, d, w }, notes. W = an open spfwalk handle.
-function ST.Tour(W, key, list, memo)
+-- One list: { o, d, w, e }, notes. W = an open spfwalk handle; starts = the list's entries (ST.Lists), SR = ST.Rooms.
+function ST.Tour(W, key, list, memo, starts, SR)
     local notes = {}
     local m = list[1].map
     local pts = {}
@@ -241,7 +361,16 @@ function ST.Tour(W, key, list, memo)
     end
     local o = {}
     for k, p in ipairs(round) do o[k] = p.short end
-    return { o = table.concat(o, " "), d = #dropped > 0 and table.concat(dropped, " ") or nil, w = w }, notes
+    -- entry walks (smart walk): one per place an "as you go" step of this list starts from
+    local e = {}
+    for _, from in ipairs(starts or {}) do
+        local text = ST.Entry(W, SR, from, round, memo)
+        if text then e[#e + 1] = text
+        else notes[#notes + 1] = ("  no entry walk %s from %.2f, %.2f"):format(key, from.x, from.y) end
+    end
+    memo.entries = (memo.entries or 0) + #e
+    return { o = table.concat(o, " "), d = #dropped > 0 and table.concat(dropped, " ") or nil, w = w,
+        e = #e > 0 and table.concat(e, "|") or nil }, notes
 end
 
 function ST.Text(tours, keys, version)
@@ -250,7 +379,8 @@ function ST.Text(tours, keys, version)
         "-- Copyright (C) 2026 gettic",
         "-- Spawn spot rounds (packs-src\\FORMAT.md \"Spawn spot rounds\"), per spot list (npc|npc@uiMapID as the addon",
         "-- builds it): o = the round (npc#i = the i-th spot of that npc in packs-src\\spots), d = spots left out (boxed in",
-        "-- by walls), w = the walk to a spot from the one before it in the round (map %, a hint key where it changes).",
+        "-- by walls), w = the walk to a spot from the one before it in the round (map %, a hint key where it changes),",
+        "-- e = entry walks \"from x,y>first spot>walk|...\" (where an \"as you go\" step starts -> the spot it joins at).",
         "-- Generated by tools\\import\\spottour.lua on Shortest Path Forever's walking grid (GPL-3.0-or-later, by Cillian",
         "-- Berragan; credited). Never edit by hand.",
         "return {",
@@ -264,8 +394,8 @@ function ST.Text(tours, keys, version)
         table.sort(wk)
         local wp = {}
         for _, s in ipairs(wk) do wp[#wp + 1] = ("[%q] = %q"):format(s, t.w[s]) end
-        L[#L + 1] = ("        [%q] = { o = %q,%s w = { %s } },"):format(k, t.o, t.d and (" d = %q,"):format(t.d) or "",
-            table.concat(wp, ", "))
+        L[#L + 1] = ("        [%q] = { o = %q,%s w = { %s }%s },"):format(k, t.o, t.d and (" d = %q,"):format(t.d) or "",
+            table.concat(wp, ", "), t.e and (", e = %q"):format(t.e) or "")
     end
     L[#L + 1] = "    },"
     L[#L + 1] = "}"
@@ -295,6 +425,16 @@ function ST.Check(d, data, name)
             for s, text in pairs(t.w or {}) do
                 if not seen[s] or type(text) ~= "string" or not text:match("^[%d%.]+,[%d%.]+") then E(k .. ": bad walk " .. tostring(s)) end
             end
+            if t.e ~= nil then
+                local inRound = {}
+                for tok in t.o:gmatch("%S+") do inRound[tok] = true end
+                for part in tostring(t.e):gmatch("[^|]+") do
+                    local s, walk = part:match("^[%d%.]+,[%d%.]+>(%d+#%d+)>(.*)$")
+                    if not s or not inRound[s] or not (walk == "" or walk:match("^[%d%.]+,[%d%.]+")) then
+                        E(k .. ": bad entry " .. part)
+                    end
+                end
+            end
         end
     end
     return errs
@@ -319,6 +459,11 @@ function ST.Main(argv)
     local SW = assert(loadfile(toolsDir .. "/import/spfwalk.lua"))()
     local W = assert(SW.Open({ spf = opts.spf, cache = opts.cache, sql = opts.sql }))
     W.strict = true   -- a leg is open only when its straight line is walkable (no wall, no house on it)
+    W.roads = true    -- (smart walk) a walk round something follows a road where the road leads the same way
+    if not W.roadCells then print("note: SPF copy has no Data/RoadCells.lua: no road facts") end
+    local SR = ST.Rooms(W)
+    if not SR then print("note: connector rooms not loaded: entry walks start where the step before is") end
+    W:SetRooms(SR)
     if not W.roofs then print("note: SPF copy has no Routing/PathCeiling.lua: no roof facts (spots in houses stay)") end
     local version
     do
@@ -336,12 +481,13 @@ function ST.Main(argv)
     local packFiles = {}
     for _, f in ipairs(Lib.ListDir("packs-src", "lua")) do packFiles[#packFiles + 1] = "packs-src/" .. f end
     table.sort(packFiles)
-    local lists, keys = ST.Lists(data, maps, questMobs, packFiles)
+    local lists, keys, entries = ST.Lists(data, maps, questMobs, packFiles)
     local tours, out, report = {}, {}, {}
     local memo = { open = {}, roof = {}, legs = {}, count = {} }
     local left, walks = 0, 0
+    local t0 = os.clock()
     for _, k in ipairs(keys) do
-        local t, notes = ST.Tour(W, k, lists[k], memo)
+        local t, notes = ST.Tour(W, k, lists[k], memo, entries[k], SR)
         for _, n in ipairs(notes) do report[#report + 1] = n end
         if t then
             tours[k] = t
@@ -350,9 +496,9 @@ function ST.Main(argv)
             for _ in pairs(t.w) do walks = walks + 1 end
         end
     end
-    local summary = ("spot rounds: %d lists, %d spots left out (%d under a roof), legs open %d / walk %d / nowalk %d / skip %d, %d walks kept (SPF %s)")
+    local summary = ("spot rounds: %d lists, %d spots left out (%d under a roof), legs open %d / walk %d / nowalk %d / skip %d, %d walks kept, %d entry walks (%d on a road) (SPF %s, %.0f s)")
         :format(#out, left, memo.roofed or 0, memo.count.open or 0, memo.count.walk or 0, memo.count.nowalk or 0, memo.count.skip or 0,
-            walks, tostring(version))
+            walks, memo.entries or 0, memo.entryRoad or 0, tostring(version), os.clock() - t0)
     print(summary)
     local errs = ST.Check({ tours = tours }, data, "tours")
     for _, e in ipairs(errs) do print("ERROR " .. e) end

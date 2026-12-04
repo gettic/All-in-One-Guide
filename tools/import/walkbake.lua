@@ -80,6 +80,10 @@ local folders = assert(Lib.LoadData(toolsDir .. "/data/pack-folders.lua"))
 local W, err = SW.Open({ spf = opts.spf, cache = opts.cache, sql = opts.sql })
 if not W then print("walkbake: " .. tostring(err)) os.exit(1) end
 for _, n in ipairs(W.notes) do print("walkbake: " .. n) end
+-- smart walk (2026-12-03): every leg strict like the spot rounds (a straight piece passes no wall and no house, a walk
+-- goes round houses), and a walk follows a road only where the road leads the same way (spfwalk W:Choose)
+W.strict, W.roads = true, true
+if not W.roadCells then print("walkbake: SPF copy has no Data/RoadCells.lua: no road facts") end
 
 -- the addon's own SmartRoute with the built connector rooms: a leg with an end inside a room (by its outline, also
 -- when the step has no `room` key) is the connectors' job, like a step with its own via
@@ -102,6 +106,7 @@ do
     if conn then conn("AllinOneGuide", sns) end
     SR = sns.SmartRoute
     SR.Build()
+    W:SetRooms(SR)   -- (smart walk) no piece through one of our own building outlines
 end
 
 -- a compiled route file, run in an empty sandbox that only offers RegisterPack

@@ -363,8 +363,8 @@ function SP.Compile(files, tours)
             table.sort(wk)
             local wp = {}
             for _, s in ipairs(wk) do wp[#wp + 1] = ("[%q] = %q"):format(s, t.w[s]) end
-            L[#L + 1] = ("    [%q] = { o = %q%s%s },"):format(k, t.o, t.d and (", d = %q"):format(t.d) or "",
-                #wp > 0 and (", w = { " .. table.concat(wp, ", ") .. " }") or "")
+            L[#L + 1] = ("    [%q] = { o = %q%s%s%s },"):format(k, t.o, t.d and (", d = %q"):format(t.d) or "",
+                #wp > 0 and (", w = { " .. table.concat(wp, ", ") .. " }") or "", t.e and (", e = %q"):format(t.e) or "")
         end
         L[#L + 1] = "}) end"
     end

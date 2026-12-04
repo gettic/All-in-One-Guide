@@ -5,6 +5,10 @@
 -- from a LOCAL copy given at run time: its Nav headers, Data\Zones.lua and its own unchanged Routing\PathGrid.lua
 -- run in an empty sandbox (only math / string / table / coroutine / os.clock), the clusters come from the cache
 -- tools\import\spf-unpack.py wrote. Nothing of SPF is copied into the repository; callers keep only coordinates.
+-- Roads (smart walk, 2026-12-03): SPF's Data\RoadCells.lua (road cover of each grid cell, made by SPF from the
+-- client's road ground textures, with Polestar's (Fitz) road texture list, GPL-3.0-or-later; credited) is read as
+-- data with our own reader of its documented format. A walk that must go round something prefers a road only when
+-- the road leads the same way (W:Choose).
 -- Optional facts from a LOCAL CMaNGOS classic-db SQL dump (GPL-3.0, read as text): creature spawn heights (to stand a
 -- step's end on the NPC's floor, not a roof) and door / gate game objects (for the "Through the gate" hint).
 -- Use: local SW = assert(loadfile(toolsDir .. "/import/spfwalk.lua"))()
@@ -159,6 +163,12 @@ function SW.Open(opts)
     local tns = { Docks = {}, Transports = {}, TransportRoutes = {}, Routes = {} }
     Run(spf .. "/Data/Transports.lua", env, "ShortestPathForever", tns)
     self.docks = tns.Docks
+    -- road cover (smart walk): Data\RoadCells.lua run as data in the same sandbox (only ns.RoadCells is read; never
+    -- RoadEdges.lua / RoadNodeCoverage, those are recorded trails); missing = no road facts (W:Road says 0)
+    local rns = {}
+    if Run(spf .. "/Data/RoadCells.lua", env, "ShortestPathForever", rns) and type(rns.RoadCells) == "table" then
+        self.roadCells = rns.RoadCells
+    end
     if opts.sql then
         self.db = ReadSql(opts.sql)
         if not self.db then self.notes[#self.notes + 1] = "CMaNGOS dump not found: ends stand on the ground layer" end
@@ -267,7 +277,8 @@ function W:Snap(st, wx, wy, zref)
 end
 
 -- A* (binary heap) over SPF's steps; a swum yard counts SW.SWIM yards
-function W:Walk(st, fk, fn, tk, tn, limit, maxExp)
+-- road: a yard off the road counts SW.ROAD_OFF yards (scaled by the cell's road cover), for W:Choose
+function W:Walk(st, fk, fn, tk, tn, limit, maxExp, road)
     local tgx, tgy = self:Global(st, tk, tn)
     local cs = st.cs
     local function h(k, n) local gx, gy = self:Global(st, k, n) return sqrt((gx - tgx) ^ 2 + (gy - tgy) ^ 2) * cs end
@@ -302,6 +313,9 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp)
     -- spot rounds (self.strict): a yard under a roof counts ROOF_COST yards (round a house, not through it), unless
     -- an end is under one (a spot in a cave camp's hut)
     local roofCost = self.strict and not (self:Roofed(st, fk, fn) or self:Roofed(st, tk, tn)) and SW.ROOF_COST or nil
+    -- (smart walk) and a cell beside a house (not a street: road cover under half) counts EDGE_COST: the walk keeps
+    -- off the garden fences and walls the 8-yd grid can miss
+    local roadOff = road and self.roadCells and SW.ROAD_OFF or nil
     local g, prev, closed = { [key(fk, fn)] = 0 }, {}, {}
     local goal = key(tk, tn)
     push(fk, fn, h(fk, fn))
@@ -320,10 +334,13 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp)
                 for q = 1, self:Steps(st, k, n, buf) do
                     local s = buf[q]
                     local nk = key(s[1], s[2])
-                    if not closed[nk] then
+                    -- (smart walk, self.roomHard: first try round our own building outlines, never into one)
+                    if not closed[nk] and not (self.roomHard and self:InRoom(st, s[1], s[2])) then
                         local wet = wetHere or self:Wet(st, s[1], s[2])
                         local d = gc + sqrt(s[3] * s[3] + s[4] * s[4]) * cs * (wet and SW.SWIM or 1)
-                            * ((roofCost and self:Roofed(st, s[1], s[2])) and roofCost or 1)
+                            * ((roofCost and (self:Roofed(st, s[1], s[2]) or self:InRoom(st, s[1], s[2], true))) and roofCost or 1)
+                            * ((roofCost and self:Edge(st, s[1], s[2]) and self:Road(st, s[1], s[2]) < 0.5) and SW.EDGE_COST or 1)
+                            * (roadOff and (1 + (1 - self:Road(st, s[1], s[2])) * (roadOff - 1)) or 1)
                         if not g[nk] or d < g[nk] then
                             g[nk], prev[nk] = d, ck
                             push(s[1], s[2], d + h(s[1], s[2]))
@@ -467,6 +484,216 @@ function W:Roofed(st, k, n)
     return hit ~= false, hit or nil
 end
 
+-- ------------------------------------------------------------------ roads (smart walk, 2026-12-03)
+-- A road is used only when it really leads the same way (the user: "only when it makes sens, dont have players go to
+-- a road just to go there"): W:Choose bakes the best house-free walk without roads (or takes the straight line when
+-- it can be walked) and the road walk, and keeps the road walk only when it is at most ROAD_EXTRA longer (min
+-- ROAD_EXTRA_MIN yd), runs at least ROAD_MIN yd and ROAD_SHARE_MIN of its length on road (the road leads the same
+-- way: a walk that only touches a road isn't one), and ROAD_GAIN yd more on road than the other. Legs shorter than
+-- ROAD_OPEN_MIN yd that can be walked straight stay straight.
+SW.ROAD_FULL, SW.ROAD_OFF, SW.EDGE_COST = 0.5, 2, 1.5
+SW.ROAD_EXTRA, SW.ROAD_EXTRA_MIN, SW.ROAD_MIN, SW.ROAD_GAIN, SW.ROAD_SHARE_MIN = 0.2, 8, 40, 20, 0.6
+SW.ROAD_OPEN_MIN = 60
+SW.ROAD_KEEP, SW.ROAD_BEND = 0.75, 6       -- Pull: a piece keeps 75 % of the road it replaces, unless within 6 yd of it
+SW.ROAD_HINT, SW.ROAD_SHARE = 40, 0.7      -- "Follow the road": a piece with 40+ yd on road and 70 % of its length
+
+local RB64 = {}
+do
+    local s = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    for i = 1, #s do RB64[s:byte(i)] = i - 1 end
+end
+-- cluster k's road cover { [local cell] = 0..1 } (runs of 2 base64 length symbols + 1 cover symbol, x-major)
+function W:RoadSet(st, k)
+    self.roadMemo = self.roadMemo or {}
+    local id = st.map * 1e7 + k
+    local set = self.roadMemo[id]
+    if set then return set end
+    set = {}
+    local list = self.roadCells and self.roadCells[st.map]
+    local s = list and list[k + 1] or ""
+    local lc, pos = 0, 1
+    while pos + 2 <= #s do
+        local a, b, c = RB64[s:byte(pos)], RB64[s:byte(pos + 1)], RB64[s:byte(pos + 2)]
+        if not (a and b and c) then break end
+        local run = a * 64 + b
+        if c > 0 then for cell = lc, lc + run - 1 do set[cell] = c / 63 end end
+        lc, pos = lc + run, pos + 3
+    end
+    self.roadMemo[id] = set
+    return set
+end
+-- road share of a node's cell, 0..1 (cover ROAD_FULL and up = 1)
+function W:Road(st, k, n)
+    if not self.roadCells then return 0 end
+    local lc = self.PG.cellOf(st, k, n)
+    local c = lc and self:RoadSet(st, k)[lc] or 0
+    return min(1, c / SW.ROAD_FULL)
+end
+function W:RoadAt(st, wx, wy)
+    if not self.roadCells then return 0 end
+    local k, lc = self.PG.locate(st, wx, wy)
+    if not k then return 0 end
+    return min(1, (self:RoadSet(st, k)[lc] or 0) / SW.ROAD_FULL)
+end
+-- a node beside a house: one of the 4 cells next to it has a roofed node near its height (the node itself not roofed)
+function W:Edge(st, k, n)
+    if not self.roofs then return false end
+    self.edgeMemo = self.edgeMemo or {}
+    local id = st.map * 1e9 + key(k, n)
+    local hit = self.edgeMemo[id]
+    if hit ~= nil then return hit end
+    hit = false
+    if not self:Roofed(st, k, n) then
+        local gx, gy = self:Global(st, k, n)
+        local z, C = st.z[k][n + 1], st.C
+        for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local tx, ty = gx + d[1], gy + d[2]
+            if tx >= 0 and ty >= 0 and tx < st.GX and ty < st.GY then
+                local k2, lc2 = floor(tx / C) * st.ny + floor(ty / C), (tx % C) * C + ty % C
+                if self.PG.grid(st, k2) then
+                    for _, n2 in ipairs(self:CellNodes(st, k2, lc2)) do
+                        if abs(st.z[k2][n2 + 1] - z) <= SW.CLIMB and self:Roofed(st, k2, n2) then hit = true break end
+                    end
+                end
+            end
+            if hit then break end
+        end
+    end
+    self.edgeMemo[id] = hit
+    return hit
+end
+-- yards of chain[i..j] (along the walk) and how many of them on road
+function W:ChainRoad(st, chain, i, j)
+    local len, road = 0, 0
+    for q = i + 1, j do
+        local d = sqrt((chain[q].wx - chain[q - 1].wx) ^ 2 + (chain[q].wy - chain[q - 1].wy) ^ 2)
+        len = len + d
+        road = road + d * self:Road(st, chain[q].k, chain[q].n)
+    end
+    return road, len
+end
+-- yards of the straight line on road (samples every half cell)
+function W:LineRoad(st, ax, ay, bx, by)
+    local len = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local n = max(1, math.ceil(len / (st.cs / 2)))
+    local road = 0
+    for i = 1, n do
+        local u = (i - 0.5) / n
+        road = road + self:RoadAt(st, ax + (bx - ax) * u, ay + (by - ay) * u)
+    end
+    return road * len / n, len
+end
+-- the road walk or the plain one (see SW.ROAD_*). plain = the house-free walk without roads (nil: the leg is
+-- straight-open, then its length is the straight line). Returns chain, onRoad (true = the road walk won), info.
+function W:Choose(st, a, b, yards, plain, limit, maxExp)
+    if not self.roadCells then return plain, false end
+    local open = plain == nil
+    if open and yards < SW.ROAD_OPEN_MIN then return nil, false end
+    local road = self:Walk(st, a.k, a.n, b.k, b.n, limit, maxExp, true)
+    if not road then return plain, false end
+    local rr, rl = self:ChainRoad(st, road, 1, #road)
+    local pr, pl
+    if plain then pr, pl = self:ChainRoad(st, plain, 1, #plain)
+    else
+        local ax, ay = self:NodeWorld(st, a.k, a.n)
+        local bx, by = self:NodeWorld(st, b.k, b.n)
+        pr, pl = self:LineRoad(st, ax, ay, bx, by)
+    end
+    local allowed = max(SW.ROAD_EXTRA_MIN, SW.ROAD_EXTRA * pl)
+    local info = { roadLen = rl, roadOn = rr, plainLen = pl, plainOn = pr, allowed = allowed }
+    if rl - pl <= allowed and rr >= SW.ROAD_MIN and rr >= SW.ROAD_SHARE_MIN * rl and rr >= pr + SW.ROAD_GAIN then
+        return road, true, info
+    end
+    return plain, false, info
+end
+
+-- Our own building outlines (smart walk): the indoor rooms of the connector data (a chapel, a crypt, a cave), as
+-- world polygons. The 8-yd grid can miss a building's corner; a walk piece never cuts through an outline we drew
+-- (more than ROOM_END yd from its own ends: a door point sits right at the wall), and the walk prices a yard inside
+-- one like a yard under a roof; a room holding an end of the leg is that walk's own (a camp in a cave, W:OwnRooms).
+-- SR = the addon's SmartRoute, built.
+SW.ROOM_END = 3
+SW.START_OFF = 10   -- a walk whose start node lies farther than this from the step's spot gets that node as point 1
+function W:SetRooms(SR)
+    self.rooms = {}
+    for _, r in pairs(SR and SR.rooms or {}) do
+        if r.indoor and not r.grid then
+            local poly, cont = {}, nil
+            for _, p in ipairs(r.poly) do
+                local wx, wy, c = self:ToWorld(r.map, p[1] * 100, p[2] * 100)
+                if not wx then poly = nil break end
+                cont = cont or c
+                poly[#poly + 1] = { wx, wy }
+            end
+            if poly then
+                local R = { id = r.id, cont = cont, poly = poly, minx = math.huge, maxx = -math.huge, miny = math.huge, maxy = -math.huge }
+                for _, p in ipairs(poly) do
+                    R.minx, R.maxx = min(R.minx, p[1]), max(R.maxx, p[1])
+                    R.miny, R.maxy = min(R.miny, p[2]), max(R.maxy, p[2])
+                end
+                self.rooms[#self.rooms + 1] = R
+            end
+        end
+    end
+    table.sort(self.rooms, function(a, b) return a.id < b.id end)
+end
+local function InPolyW(poly, x, y)
+    local inside, j = false, #poly
+    for i = 1, #poly do
+        local xi, yi, xj, yj = poly[i][1], poly[i][2], poly[j][1], poly[j][2]
+        if (yi > y) ~= (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi then inside = not inside end
+        j = i
+    end
+    return inside
+end
+-- a node inside one of our building outlines (any = also the leg's own: the walk prices every outline like a roof,
+-- so it goes into the goal's cave as late as it can and out of the start's as soon as it can; the arrow leads
+-- straight to a goal once you are in its room)
+function W:InRoom(st, k, n, any)
+    if not self.rooms or #self.rooms == 0 then return false end
+    self.roomMemo = self.roomMemo or {}
+    local id = st.map * 1e9 + key(k, n)
+    local hit = self.roomMemo[id]
+    if hit == nil then
+        local wx, wy = self:NodeWorld(st, k, n)
+        local R
+        for _, r in ipairs(self.rooms) do
+            if r.cont == st.map and wx >= r.minx and wx <= r.maxx and wy >= r.miny and wy <= r.maxy and InPolyW(r.poly, wx, wy) then
+                R = r.id break
+            end
+        end
+        hit = R or false
+        self.roomMemo[id] = hit
+    end
+    return hit ~= false and (any or not (self.ownRooms and self.ownRooms[hit]))
+end
+-- the leg's own rooms (an end inside a cave or a building: that walk goes in there), for RoomAtW / InRoom / CrossesRoom
+function W:OwnRooms(cont, ax, ay, bx, by)
+    local own = {}
+    for _, R in ipairs(self.rooms or {}) do
+        if R.cont == cont and (InPolyW(R.poly, ax, ay) or InPolyW(R.poly, bx, by)) then own[R.id] = true end
+    end
+    self.ownRooms = own
+end
+-- the room a straight piece cuts through (world coordinates on continent st.map), or nil
+function W:CrossesRoom(st, ax, ay, bx, by)
+    if not self.rooms or #self.rooms == 0 then return nil end
+    local len = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    if len <= 2 * SW.ROOM_END then return nil end
+    for _, R in ipairs(self.rooms) do
+        if R.cont == st.map and max(ax, bx) >= R.minx and min(ax, bx) <= R.maxx and max(ay, by) >= R.miny
+            and min(ay, by) <= R.maxy and not (self.ownRooms and self.ownRooms[R.id]) then
+            local s = SW.ROOM_END
+            while s <= len - SW.ROOM_END do
+                local u = s / len
+                if InPolyW(R.poly, ax + (bx - ax) * u, ay + (by - ay) * u) then return R.id end
+                s = s + 1
+            end
+        end
+    end
+    return nil
+end
+
 -- Straight (v0.3.1 spot fix 3): can the straight line from node a to node b ({ k, n }) be walked as the arrow points,
 -- cell by cell over SPF's own steps (walls, fences, steep slopes block a step)? A player who follows a straight
 -- arrow walks into a wall: the corridor check (12 yd to each side) lets a walk round a small house pass, this doesn't.
@@ -561,6 +788,22 @@ function W:Pull(st, chain, D, footSafe)
             -- (a walk that must go through a building gets a point where it goes in and where it comes out: a piece
             -- may only be under a roof at its own ends, so the arrow points at the door, not through the walls)
             if self.strict and not self:Straight(st, chain[i], chain[j]) then return false end
+            -- (smart walk) never through one of our own building outlines (unless the walk itself is in there)
+            if self.strict and not self.roomsCrossed
+                and self:CrossesRoom(st, chain[i].wx, chain[i].wy, chain[j].wx, chain[j].wy) then
+                return false
+            end
+            -- (smart walk) a road walk stays on its road: a piece may not cut a bend across the fields
+            if self.pullRoad and j - i > 1 then
+                local cr = self:ChainRoad(st, chain, i, j)
+                if cr >= 16 then
+                    local a, b, dev = chain[i], chain[j], 0
+                    for q = i + 1, j - 1 do dev = max(dev, SegDist(chain[q].wx, chain[q].wy, a.wx, a.wy, b.wx, b.wy)) end
+                    if dev > SW.ROAD_BEND and self:LineRoad(st, a.wx, a.wy, b.wx, b.wy) < SW.ROAD_KEEP * cr then
+                        return false
+                    end
+                end
+            end
             if footSafe and not self:FootOk(st, chain, i, j) then
                 self.footRejects = (self.footRejects or 0) + 1
                 return false
@@ -787,6 +1030,7 @@ end
 -- where a climb / drop says "upstairs" / "downstairs".
 function W:Points(st, chain, cont, prefer)
     local pts, prev = {}, 1
+    local onRoadBefore = false
     local stacked = self:Stacked(chain)
     local idx = self:Pull(st, chain, nil, true)
     local zs = {}
@@ -814,8 +1058,33 @@ function W:Points(st, chain, cont, prefer)
                 if h == "VIA_WALK_UP" and f1 > f0 then h = "VIA_WALK_UPSTAIRS" end
                 if h == "VIA_WALK_DOWN" and f1 < f0 then h = "VIA_WALK_DOWNSTAIRS" end
             end
-            pts[#pts + 1] = { m, floor(x * 100 + 0.5) / 100, floor(y * 100 + 0.5) / 100, h,
-                ranks and ranks[chain[i].z] or nil, z = chain[i].z }
+            -- (smart walk) "Follow the road" only on a piece that really runs along it (ROAD_HINT yd, ROAD_SHARE of
+            -- it), "Leave the road here" on the piece that turns off it
+            if self.pullRoad and (h == "VIA_WALK_AROUND" or h == "VIA_WALK_UP" or h == "VIA_WALK_DOWN") then
+                local on, len = self:ChainRoad(st, chain, prev, i)
+                -- (a short piece further along the same road keeps the hint: no flicker at every bend)
+                if on >= SW.ROAD_SHARE * len and (on >= SW.ROAD_HINT or onRoadBefore) then h = "VIA_WALK_ROAD"
+                elseif onRoadBefore and on < 0.3 * len and h == "VIA_WALK_AROUND" then h = "VIA_WALK_ROAD_OFF" end
+                onRoadBefore = h == "VIA_WALK_ROAD"
+            end
+            -- (smart walk) rounded to 0.01 % but kept in the node's own grid cell: by a cliff or a wall a point
+            -- rounded into the next cell stands on other ground than the walk found
+            local rx, ry = floor(x * 100 + 0.5) / 100, floor(y * 100 + 0.5) / 100
+            local tgx, tgy = self:Global(st, chain[i].k, chain[i].n)
+            local function CellOf(px, py)
+                local wx, wy = self:ToWorld(m, px, py)
+                if not wx then return nil end
+                return floor((wx - st.x0) / st.cs), floor((wy - st.y0) / st.cs)
+            end
+            local gx, gy = CellOf(rx, ry)
+            if gx and (gx ~= tgx or gy ~= tgy) then
+                local lx, ly = floor(x * 100) / 100, floor(y * 100) / 100
+                for _, c in ipairs({ { lx, ly }, { lx + 0.01, ly }, { lx, ly + 0.01 }, { lx + 0.01, ly + 0.01 } }) do
+                    local cx, cy = CellOf(c[1], c[2])
+                    if cx == tgx and cy == tgy then rx, ry = floor(c[1] * 100 + 0.5) / 100, floor(c[2] * 100 + 0.5) / 100 break end
+                end
+            end
+            pts[#pts + 1] = { m, rx, ry, h, ranks and ranks[chain[i].z] or nil, z = chain[i].z }
         end
         prev = i
     end
@@ -832,6 +1101,7 @@ function W:Leg(fromStep, toStep)
     local twx, twy, tc = self:ToWorld(toStep.map, toStep.x, toStep.y)
     if not fwx or not twx then return { status = "skip", why = "no zone box" } end
     if fc ~= tc then return { status = "skip", why = "other continent" } end
+    self:OwnRooms(fc, fwx, fwy, twx, twy)   -- (smart walk) a building outline holding an end is this walk's own
     local yards = sqrt((twx - fwx) ^ 2 + (twy - fwy) ^ 2)
     if yards < SW.MIN_YARDS then return { status = "skip", why = "short", yards = yards } end
     local st = self:State(fc)
@@ -848,9 +1118,31 @@ function W:Leg(fromStep, toStep)
         if open and self.strict then
             local ok, why = self:Straight(st, a, b)
             if not ok then open, r.blocked = false, why end
+            local ax, ay = self:NodeWorld(st, a.k, a.n)
+            local bx, by = self:NodeWorld(st, b.k, b.n)
+            if open and self:CrossesRoom(st, ax, ay, bx, by) then open, r.blocked = false, "room" end
         end
-        if open then r.status = "open" return r end
-        chain = self:Walk(st, a.k, a.n, b.k, b.n, yards * 4 + 400, 400000)
+        local onRoad
+        if open then
+            -- (smart walk, self.roads) a straight leg takes a road only when it costs next to nothing extra
+            if self.roads then chain, onRoad, r.road = self:Choose(st, a, b, yards, nil, yards * 4 + 400, 400000) end
+            if not chain then r.status = "open" return r end
+        else
+            -- (smart walk) round our own building outlines when there is a way round, else through them as priced
+            self.roomHard = self.strict and self.rooms ~= nil and #self.rooms > 0
+            chain = self:Walk(st, a.k, a.n, b.k, b.n, yards * 4 + 400, 400000)
+            if not chain and self.roomHard then
+                self.roomHard = false
+                chain = self:Walk(st, a.k, a.n, b.k, b.n, yards * 4 + 400, 400000)
+                r.roomsCrossed = chain and true or nil
+            end
+            if chain and self.roads then
+                local rc, ok, info = self:Choose(st, a, b, yards, chain, yards * 4 + 400, 400000)
+                chain, onRoad, r.road = rc or chain, ok, info
+            end
+            self.roomHard = false
+        end
+        r.onRoad = onRoad or nil
     end
     if not chain and yards > SW.RETRY_YARDS then
         -- far (another island, Moonglade: a flight, boat or portal's job, P3): no floor search
@@ -868,6 +1160,23 @@ function W:Leg(fromStep, toStep)
             return out
         end
         local fa, fb = Keep(self:Floors(st, fwx, fwy, fz), fsrc), Keep(self:Floors(st, twx, twy, tz), zsrc)
+        -- (smart walk) each floor as Snap stands it at that floor's height: the za / zb written for the walk lead
+        -- the arrow's tests (and a re-bake) back to the very node the walk starts / ends at
+        local function Stable(list, wx, wy)
+            local out, seen = {}, {}
+            for _, c in ipairs(list) do
+                local cz = st.z[c.k][c.n + 1]
+                local s = self:Snap(st, wx, wy, cz)
+                if not (s and abs(st.z[s.k][s.n + 1] - cz) <= SW.CLIMB) then s = c end
+                if not seen[s.id] then
+                    seen[s.id] = true
+                    s.gap = c.gap
+                    out[#out + 1] = s
+                end
+            end
+            return out
+        end
+        fa, fb = Stable(fa, fwx, fwy), Stable(fb, twx, twy)
         for _, ca in ipairs(fa) do
             for _, cb in ipairs(fb) do
                 if not chain and not (a and b and ca.id == a.id and cb.id == b.id) then
@@ -875,8 +1184,22 @@ function W:Leg(fromStep, toStep)
                         r.a, r.b, r.retry, r.status = ca, cb, "floor", "open"
                         return r
                     end
-                    chain = self:Walk(st, ca.k, ca.n, cb.k, cb.n, yards * 6 + 800, SW.RETRY_EXP)
-                    if chain then r.a, r.b, r.retry = ca, cb, "floor" end
+                    -- (smart walk) round our own building outlines first, as on the first try
+                    self.roomHard = self.strict and self.rooms ~= nil and #self.rooms > 0
+                    chain = self.roomHard and self:Walk(st, ca.k, ca.n, cb.k, cb.n, yards * 6 + 800, SW.RETRY_EXP) or nil
+                    local hard = chain ~= nil
+                    self.roomHard = false
+                    chain = chain or self:Walk(st, ca.k, ca.n, cb.k, cb.n, yards * 6 + 800, SW.RETRY_EXP)
+                    r.roomsCrossed = (chain and not hard) or nil
+                    if chain then
+                        r.a, r.b, r.retry = ca, cb, "floor"
+                        -- (smart walk) the same road rule as the first try
+                        if self.roads then
+                            local onRoad
+                            chain, onRoad, r.road = self:Choose(st, ca, cb, yards, chain, yards * 6 + 800, SW.RETRY_EXP)
+                            r.onRoad = onRoad or nil
+                        end
+                    end
                 end
             end
         end
@@ -890,7 +1213,23 @@ function W:Leg(fromStep, toStep)
     for i = 2, #chain do
         r.len = r.len + sqrt((chain[i].wx - chain[i - 1].wx) ^ 2 + (chain[i].wy - chain[i - 1].wy) ^ 2)
     end
+    self.pullRoad = r.onRoad
+    -- (a walk that found no way round an outline: its pieces may cross it, so the points stay outside where they can)
+    self.roomsCrossed = r.roomsCrossed
     r.points, r.stacked = self:Points(st, chain, fc, { toStep.map, fromStep.map })
+    self.pullRoad, self.roomsCrossed = nil, nil
+    -- (smart walk) the walk starts at the grid node of the start's floor; when that lies away from the step's spot
+    -- (a cave's floor next to the spot, a spot over a ledge) the walk goes there first: the arrow would else lead
+    -- back to the spot and onto the wrong floor
+    local c1 = chain[1]
+    if c1 and sqrt((c1.wx - fwx) ^ 2 + (c1.wy - fwy) ^ 2) > SW.START_OFF then
+        local mx, my = self:ToMap(fromStep.map, c1.wx, c1.wy)
+        local p1 = r.points[1]
+        if mx and not (p1 and p1[1] == fromStep.map and abs(p1[2] - mx) < 0.05 and abs(p1[3] - my) < 0.05) then
+            table.insert(r.points, 1, { fromStep.map, floor(mx * 100 + 0.5) / 100, floor(my * 100 + 0.5) / 100, nil,
+                r.points[1] and r.points[1][5] or nil, z = st.z[c1.k][c1.n + 1] })
+        end
+    end
     if #r.points == 0 then r.status = "open" end
     return r
 end

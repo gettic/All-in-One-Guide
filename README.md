@@ -167,6 +167,8 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 
 **Round obstacles.** On outdoor walks between steps, the arrow leads round fences, walls, cliffs and water. The line under it says what to do: "Go around", "Follow the path up", "Follow the path down" or "Swim across". Where no walk is known, it points as before.
 
+**Roads.** Walks go round houses and fences, and follow a road when the road leads the same way (never a detour just to reach one). The line under the arrow says "Follow the road" and, where the walk leaves it, "Leave the road here". An "as you go" kill step starts at the quest giver's door and leads to the best spawn spot.
+
 **Floors and lifts.** The arrow also finds the way on several floors:
 
 - inside the cities (Undercity, Ironforge, Thunder Bluff, Orgrimmar, Stormwind), and to and from buildings and caves;
@@ -177,7 +179,7 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 
 **Doors, caves and gates.** It knows Northshire Abbey, Echo Ridge Mine, Fargodeep Mine, Jasperlode Mine, the Goldshire inn, the Den and Burning Blade Coven in the Valley of Trials, Dustwind Cave, Skull Rock, the Razor Hill inn, and the main gates of Stormwind and Orgrimmar. Their positions are first estimates and get better as testers check them. In the undead start (Deathknell), the arrow leads you out of the crypt point by point (to the stairs, up both flights, out), and to the chapel through the gap in the fence and in by its door.
 
-The walks come from Shortest Path Forever's walking map (GPL).
+The walks come from Shortest Path Forever's walking map (GPL), and the road cover from it too, with Polestar's list of road textures.
 
 ### Smart travel
 

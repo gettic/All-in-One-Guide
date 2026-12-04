@@ -493,8 +493,19 @@ list (`"npc|npc@uiMapID"`: the step's targetNpc / npc, else its quest's mobs):
 ```lua
 return { formatVersion = 1, license = "GPL-3.0-or-later", spf = "1.49.2",
   tours = { ["1890@1420"] = { o = "1890#1 1890#6 ...", d = "1890#2 1890#5",
-    w = { ["1890#6"] = "33.12,62.5;33.2,61.9,VIA_WALK_UP" } } } }
+    w = { ["1890#6"] = "33.12,62.5;33.2,61.9,VIA_WALK_UP" },
+    e = "30.8,66.2>1890#6>31.5,66.2;31.98,65.15;32.16,62.77,VIA_WALK_ROAD" } } }
 ```
+
+`e` (smart walk, 2026-12-03) = entry walks, `|`-separated: `from x,y>spot>walk`. `from` = where an "as you go" kill
+step (no place of its own) starts: the step before it with a place on that map (map %); `spot` = the round's spot the
+arrow joins at (of the nearest 4, the one with the lowest walk length minus half its yards on road); `walk` = the
+points from where the walk starts (a building's way out by its connectors, else `from`) to that spot, same form as
+`w`, empty when the straight line can be walked. The addon (`Engine\Spots.lua` `SP.Stand`) uses an entry when the
+player is within 60 yd of its `from`. Walks follow a road only where it leads the same way (`tools\import\spfwalk.lua`
+`W:Choose`: at most 20 % longer than the best walk without roads, 60 %+ of it and 40 yd+ on road); hints
+`VIA_WALK_ROAD` ("Follow the road") and `VIA_WALK_ROAD_OFF` ("Leave the road here"). Step walks (`walk`, section 8)
+follow the same rule.
 
 `o` = the round (`npc#i` = that npc's i-th spot in `packs-src\spots`), `d` = spots left out (boxed in by walls, e.g.
 in a house, while the camp has enough open ones), `w` = the walk to a spot from the one before it in the round

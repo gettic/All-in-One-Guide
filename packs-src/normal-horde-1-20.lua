@@ -1258,7 +1258,7 @@ return {
                   qname = "Thazz'ril's Pick",
                   text = "Grab Thazz'ril's pick near the cave at the valley's north end for {quest}", da = "Saml Thazz'rils hakke op ved hulen nord i dalen til {quest}",
                   src = "forevdb", seen = "2026-11", confirmed = false },
-                { id = "dur-go-den2", type = "goto", map = 1411, x = 42.0, y = 69.0, r = 15,
+                { id = "dur-go-den2", type = "goto", map = 1411, x = 42.8, y = 68.5, r = 15,
                   text = "Go back south to the Den", da = "Gå tilbage sydpå til hulen",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "dur-ti-794", type = "turnin", quest = 794, xp = 675, npc = 3145, map = 1411, x = 42.9, y = 69.2,

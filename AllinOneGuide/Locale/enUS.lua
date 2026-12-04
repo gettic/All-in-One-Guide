@@ -328,6 +328,9 @@ ns.Locale.Add("enUS", {
     VIA_WALK_UP = "Follow the path up",
     VIA_WALK_DOWN = "Follow the path down",
     VIA_WALK_SWIM = "Swim across",
+    -- smart walk (2026-12-03): a walk that runs along a road for a good stretch, and where it turns off it
+    VIA_WALK_ROAD = "Follow the road",
+    VIA_WALK_ROAD_OFF = "Leave the road here",
     -- v0.3.1 P2: on a walk that passes over or under itself (a city's rings, a cleft under a valley)
     VIA_WALK_UPSTAIRS = "Upstairs",
     VIA_WALK_DOWNSTAIRS = "Downstairs",

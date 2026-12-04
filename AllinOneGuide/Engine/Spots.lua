@@ -14,7 +14,7 @@
 -- Display only, like the hunt loops: static pack data + the player's own position.
 -- Never a live mob position, unit, nameplate, target, GUID or the combat log; nothing moves or targets for you.
 -- In combat the target is held and no new hint shows (no "next spot" in combat); clearing is noted quietly.
---   ns.Spots.Register(packId, { ["npc@map"] = "x,y,r;..." })   .RegisterTours({ [key] = { o, d, w } })
+--   ns.Spots.Register(packId, { ["npc@map"] = "x,y,r;..." })   .RegisterTours({ [key] = { o, d, w, e } })
 --   .For(t) -> spots in round order | nil   .Has(t)
 --   ns.Spots.Aim(t, map, x, y) -> point, info | nil   (called by ns.Hunt.Aim)   .Active(t)   .Ahead(t)   .Reset()
 --   .List() -> spots of the arrow's step target, target index, open(i) (for UI\SpotDots.lua)   .Cleared(spot)
@@ -35,6 +35,7 @@ ns.Spots = SP
 
 local sqrt, floor = math.sqrt, math.floor
 local function Num(v) return type(v) == "number" and v == v end
+local entries = {}   -- parsed entry walks per list key (Entries below; cleared by RegisterTours)
 
 -- ------------------------------------------------------------------ data
 function SP.Register(packId, targets)
@@ -61,6 +62,7 @@ function SP.RegisterTours(tours)
     for k, v in pairs(tours) do
         if type(k) == "string" and type(v) == "table" and type(v.o) == "string" then SP.tours[k] = v end
     end
+    entries = {}
     SP.cache = {}
     SP.stand = {}
     return true
@@ -145,6 +147,41 @@ local function Toured(list, tour, map)
         end
     end
     return out
+end
+
+-- Entry walks (smart walk, 2026-12-03): tour.e = "x,y>npc#i>x,y[,HINT];...|..." - where an "as you go" kill step
+-- starts (the step before it, map %), the spot of the round it joins at, and the walk there (its first point is
+-- where the walk starts: a building's way out; empty = straight). Parsed once per list key.
+SP.ENTRY = 60   -- yards: the player this close to an entry's start uses it
+local function Entries(key, map)
+    local hit = entries[key]
+    if hit ~= nil then return hit or nil end
+    local tour = SP.tours[key]
+    local out = {}
+    if tour and type(tour.e) == "string" then
+        for part in tour.e:gmatch("[^|]+") do
+            local fx, fy, short, text = part:match("^([%d%.]+),([%d%.]+)>(%d+#%d+)>(.*)$")
+            if fx then
+                local walk = {}
+                for pt in text:gmatch("[^;]+") do
+                    local x, y, rest = pt:match("^([%d%.]+),([%d%.]+)(.*)$")
+                    if x then
+                        local q = { map = map, x = tonumber(x), y = tonumber(y) }
+                        for tok in rest:gmatch("[^,]+") do
+                            if tok:match("^VIA_") then q.hint = tok
+                            elseif tok:match("^f[%d%.]+$") then q.floor = tonumber(tok:sub(2))
+                            elseif tok:match("^m%d+$") then q.map = tonumber(tok:sub(2)) end
+                        end
+                        walk[#walk + 1] = q
+                    end
+                end
+                out[#out + 1] = { from = { map = map, x = tonumber(fx) / 100, y = tonumber(fy) / 100 }, short = short,
+                    walk = #walk > 1 and walk or nil }
+            end
+        end
+    end
+    entries[key] = #out > 0 and out or false
+    return #out > 0 and out or nil
 end
 
 -- No tour data: a round worked out here (nearest neighbour from the first spot, then 2-opt), straight legs.
@@ -244,6 +281,19 @@ function SP.Stand(t)
         for _, s in ipairs(spots) do
             local d = (s.x - px) ^ 2 + (s.y - py) ^ 2
             if not bd or d < bd then best, bd = s, d end
+        end
+        -- (smart walk) started where the route comes from: the baked entry's spot and its walk (out of the building,
+        -- along the road where it leads that way)
+        local key = table.concat(SP.Ids(p) or {}, "|") .. "@" .. map
+        local player = { map = map, x = px, y = py }
+        for _, e in ipairs(Entries(key, map) or {}) do
+            local d = Yards(player, e.from)
+            if d and d <= SP.ENTRY then
+                for _, s in ipairs(spots) do
+                    if s.short == e.short then best, p.walk, p.entry = s, e.walk, s.short end
+                end
+                if p.entry then break end
+            end
         end
     end
     p.x, p.y, p.r, p.standIn = best.x, best.y, SP.CLEAR_R, true
@@ -388,7 +438,9 @@ local function Info(st, map, x, y)
         n = #st.spots, place = Place(st), route = { p } }
     local SR = ns.SmartRoute
     if SR and SR.Aim and SR.On() and Num(map) then
-        local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, p, map, x, y)
+        -- (the first spot after an entry walk: still along that walk)
+        local aim = (st.entryT and st.entryAt == st.cur and st.pos == 1) and st.entryT or p
+        local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, aim, map, x, y)
         if ok and a and v then
             info.point, info.way, info.goalYards = a, v, v.goalYards
             if not SP.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
@@ -399,8 +451,25 @@ local function Info(st, map, x, y)
 end
 
 -- Joins the round at the nearest open spot (place 1); none open: waits at the spot that opens first.
+-- (smart walk) a stand-in that came with an entry walk joins at that walk's spot while it is open and not far off
+-- (ENTRY_KEEP), and the arrow goes on along the entry walk (st.entryT: the spot with the entry walk as its walk).
+SP.ENTRY_KEEP = 200
 local function Start(st, d)
     SP.stats.picks = SP.stats.picks + 1
+    local t = st.target
+    st.entryAt, st.entryT = nil, nil
+    if t and t.entry then
+        for i, s in ipairs(st.spots) do
+            if s.short == t.entry and not SP.Cleared(s) and d[i] and d[i] <= SP.ENTRY_KEEP then
+                st.waiting, st.cur, st.pos = false, i, 1
+                if t.walk then
+                    st.entryAt = i
+                    st.entryT = setmetatable({ walk = t.walk, noFoot = false }, { __index = s })
+                end
+                return
+            end
+        end
+    end
     local i = NearestOpen(st, d)
     st.waiting = i == nil
     st.cur, st.pos = i or Soonest(st), 1
@@ -486,7 +555,8 @@ end
 local function Way(st)
     local SR, p = ns.SmartRoute, st.spots[st.cur]
     local sr = SR and SR.state
-    if not (sr and sr.target == p and type(sr.route) == "table" and sr.i and sr.i < #sr.route and SR.On()) then return nil end
+    local own = sr and (sr.target == p or (st.entryT ~= nil and sr.target == st.entryT))
+    if not (own and type(sr.route) == "table" and sr.i and sr.i < #sr.route and SR.On()) then return nil end
     return sr
 end
 
