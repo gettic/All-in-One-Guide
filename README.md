@@ -165,21 +165,25 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 - "Point straight at the goal" in the arrow's right-click menu turns it off for that one spot.
 - It only shows the way. It never moves your character.
 
-**Round obstacles.** On outdoor walks between steps, the arrow leads round fences, walls, cliffs and water. The line under it says what to do: "Go around", "Follow the path up", "Follow the path down" or "Swim across". Where no walk is known, it points as before.
+**Walking map.** The arrow plans the walk from where you stand, every time you move. It never leads you back to where a walk started. The map is the `AllinOneGuide_WalkMap` addon (see [Install](#install); it loads while the loading screen is up). It knows several levels (a bridge and the road under it, a cave under a hill, a ledge), follows which level you are on, and leads into the building or cave a goal is in. If the folder is missing, turned off or doesn't match the guide's version, the guide says so once per login in chat (not again after a `/reload`) and the arrow points straight. `/aog selftest` shows the map's state.
+
+**Round obstacles.** The arrow leads round houses, fences, walls, cliffs and water. The line under it says what to do: "Go around", "Follow the path up", "Follow the path down" or "Swim across". It notices at once when you run into something or slide along it, and plans again. It never cuts a corner onto a ledge. While a long walk is still being worked out, it leads round a hut right beside you. When you take two ways of equal length, it keeps the one you follow unless a new one is clearly shorter.
+
+**Danger.** In every mode the arrow walks round towns and guard posts of the other faction and round camps of creatures well above your level and elites. It goes by your real standing with each faction and by how creatures react to you this session. It never shows an alert.
 
 **Roads.** Walks go round houses and fences, and follow a road when the road leads the same way (never a detour just to reach one). The line under the arrow says "Follow the road" and, where the walk leaves it, "Leave the road here". An "as you go" kill step starts at the quest giver's door and leads to the best spawn spot.
 
 **Floors and lifts.** The arrow also finds the way on several floors:
 
-- inside the cities (Undercity, Ironforge, Thunder Bluff, Orgrimmar, Stormwind), and to and from buildings and caves;
-- by lift (Undercity, Thunder Bluff, Freewind Post, the Great Lift): it says "Take the lift" and waits until you are up or down;
+- inside the cities (all the capital cities: Stormwind, Ironforge, Orgrimmar, Thunder Bluff and the Undercity), through halls, streets and round canals, and to and from buildings and caves (Cathedral of Light by its real doors, Grommash Hold by its east ramp, zeppelin towers up to the platform);
+- by lift (Undercity in both directions, from Tirisfal down to it too, Thunder Bluff, Freewind Post, the Great Lift): it points at the lift, says "Take the lift" and waits until you have ridden it, then goes on. It also walks you on from a ship or zeppelin landing;
 - where a walk passes over or under itself, it says "Upstairs" or "Downstairs".
 
 **Back to the path.** When you are more than about 12 yd off the walk, the arrow first leads back to the nearest spot on it ("Back to the path"), not straight through what the walk goes round. When you wander off, it finds a new way sooner. In combat it keeps the way it has.
 
 **Doors, caves and gates.** It knows Northshire Abbey, Echo Ridge Mine, Fargodeep Mine, Jasperlode Mine, the Goldshire inn, the Den and Burning Blade Coven in the Valley of Trials, Dustwind Cave, Skull Rock, the Razor Hill inn, and the main gates of Stormwind and Orgrimmar. Their positions are first estimates and get better as testers check them. In the undead start (Deathknell), the arrow leads you out of the crypt point by point (to the stairs, up both flights, out), and to the chapel through the gap in the fence and in by its door.
 
-The walks come from Shortest Path Forever's walking map (GPL), and the road cover from it too, with Polestar's list of road textures.
+The walking map is built from Shortest Path Forever's navigation data (GPL), with Polestar's list of road textures for the roads (see [Credits](#credits)).
 
 ### Smart travel
 
@@ -256,6 +260,8 @@ Use the Addon Manager (v0.24.0 or newer). Install three things:
 | All-in-One Guide: Horde | The Horde routes |
 
 Install the guide and the routes for your faction (or both). Only the routes a character needs are loaded. If a routes addon is missing or turned off, the Guides page and the guide window say so (your progress is kept). To try a beta, switch the Addon Manager to its beta channel for All-in-One Guide; to go back, switch it to stable.
+
+The [walking map](#smart-arrow) (`AllinOneGuide_WalkMap`, about 7 MB to download) is its own download. The newest Addon Manager installs, updates and removes it together with the guide. With an older Addon Manager it isn't there, and the arrow points straight (the chat line says to update the Addon Manager).
 
 The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
@@ -387,7 +393,7 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 **Game data is recorded by default.** There is no notice in the game. The addon keeps game facts on your PC: quest XP, NPC spots, item drops, gold looted, professions, reputation gains, dungeon run and flight times, mob levels, how you use the guide (skips, stuck steps, settings), quests the guide misses, deaths, fight times, gear item levels at level-ups, flight paths learned, addon errors and speed. It also notes:
 
 - **Walking:** which coarse squares of the map you cross on foot, riding or swimming, indoors and water spots, doors, falls, height levels, rides on boats, zeppelins and trams, teleports, flight costs and mount speed. Walking is kept as squares of half a map percent, without times and without the order you walked.
-- **Creatures:** how close they come before they attack, packs, how far they chase, rares seen on the minimap, and how they react to you (never other players or pets).
+- **Creatures:** how close they come before they attack, packs, how far they chase, rares seen on the minimap, and how they react to you (hostile, unfriendly, neutral or friendly, and whether one attacked you first; read from your target, the creature under your mouse and new nameplates; never other players, pets or your reputation standing).
 - **Quests:** what a quest giver offers, quest tags and goals, and quests the guide misses.
 - **Loot:** drops from mobs, fishing and opened boxes.
 - **Shops and trainers:** vendor and trainer lists, recipes, and services such as banks and stable masters (the spot only, never what is in your mail, bank or auction house).

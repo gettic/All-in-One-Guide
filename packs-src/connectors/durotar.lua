@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Contains position facts from CMaNGOS classic-db (GPL-3.0), see CREDITS.txt
+-- Contains position facts from CMaNGOS classic-db (GPL-3.0) and from Shortest Path Forever's walking grid
+-- (GPL-3.0-or-later), see CREDITS.txt
 -- Smart arrow connectors: Valley of Trials and Durotar (uiMapID 1411). Format: packs-src\FORMAT.md, section 8.
 -- src = "own": our own estimate from public facts (the step spots in our packs and the general layout);
 -- src = "cmangos": a bare position fact from CMaNGOS classic-db (a gate game object, or a cave's size from where
@@ -12,11 +13,13 @@ return {
     formatVersion = 1,
     license = "GPL-3.0-or-later",
     connectors = {
-        -- Valley of Trials: the Den (Gornek inside), entrance on the east side.
-        { id = "vot-den-in", map = 1411, x = 42.4, y = 68.4, r = 4, kind = "cave", hint = "VIA_DEN_ENTRANCE",
-          inside = "vot-den", link = { "vot-den-out" }, src = "own", confirmed = false },
-        { id = "vot-den-out", map = 1411, x = 42.8, y = 68.5, r = 4, kind = "cave", hint = "VIA_DEN_ENTRANCE",
-          link = { "vot-den-in" }, src = "own", confirmed = false },
+        -- Valley of Trials: the Den (Gornek inside), entrance on the east side. Round 14: on Shortest Path Forever's
+        -- walking grid's own step into it at the floor's height (z 40; the Den's roof is a
+        -- walkable surface 30 yd over it) (src = "spf"; own measurement)
+        { id = "vot-den-in", map = 1411, x = 42.45, y = 68.34, r = 4, kind = "cave", hint = "VIA_DEN_ENTRANCE",
+          inside = "vot-den", link = { "vot-den-out" }, src = "spf", confirmed = false },
+        { id = "vot-den-out", map = 1411, x = 42.66, y = 68.34, r = 4, kind = "cave", hint = "VIA_DEN_ENTRANCE",
+          link = { "vot-den-in" }, src = "spf", confirmed = false },
         -- Burning Blade Coven (north of the valley): the cave mouth, the warlock at the back.
         { id = "vot-coven-in", map = 1411, x = 44.6, y = 55.4, r = 5, kind = "cave", hint = "VIA_CAVE_ENTRANCE",
           inside = "vot-coven", link = { "vot-coven-out" }, src = "own", confirmed = false },
@@ -56,5 +59,28 @@ return {
         -- sized from where the Burning Blade and their leader spawn (CMaNGOS, 0.5 % grid)
         { id = "dur-skullrock", map = 1411, indoor = true, subzone = "Skull Rock",
           poly = { { 50.8, 7.5 }, { 52.9, 7.5 }, { 52.9, 11.5 }, { 50.8, 11.5 } }, src = "cmangos", confirmed = false },
+    },
+    ramps = {
+        -- (round 16) the zeppelin tower north of Orgrimmar, the Undercity side (dock 51.03,13.92 z54): a spiral ramp
+        -- climbing round one spot three times (up to 4 heights per 8 yd spot), so the arrow walks it point by point.
+        -- Our own measurements from Shortest Path Forever's walking grid (each point a cell middle on the ramp, every
+        -- pair one of its steps straight ahead, the one a walker takes; z for the checker): in at the south-west foot
+        -- (z24), round the spiral, out onto the platform (z54); down = the way down (the walker's steps differ on the
+        -- way down). (round 18) The Grom'gol zeppelin boards from the same platform (its master, CMaNGOS creature
+        -- 12136, stands on it at z53.6; travel legs.lua dock 4): this ramp leads there too. The z72 surface north-west
+        -- of it has no walk up in the grid and is not used.
+        { id = "dur-zep-tower-uc", map = 1411, hint = "VIA_RAMP_UP", hintDown = "VIA_RAMP_DOWN",
+          pins = { "dock:orgrimmar>undercity", "dock:orgrimmar>gromgol" },
+          points = { { 50.583, 13.692, 24 }, { 50.583, 13.466, 26 }, { 50.733, 13.466, 25 }, { 50.733, 13.240, 25 },
+              { 50.733, 13.014, 26 }, { 50.884, 13.014, 28 }, { 51.034, 13.014, 30 }, { 51.034, 13.240, 30 },
+              { 50.884, 13.240, 31 }, { 50.884, 13.466, 31 }, { 50.733, 13.466, 32 }, { 50.733, 13.240, 34 },
+              { 50.733, 13.014, 35 }, { 50.884, 13.014, 38 }, { 50.884, 13.240, 41 }, { 50.733, 13.240, 54 },
+              { 50.733, 13.466, 54 }, { 50.733, 13.692, 54 }, { 50.733, 13.917, 54 }, { 50.884, 13.917, 54 } },
+          down = { { 51.034, 13.692, 54 }, { 50.884, 13.692, 54 }, { 50.733, 13.692, 54 }, { 50.733, 13.466, 54 },
+              { 50.733, 13.240, 54 }, { 50.884, 13.240, 50 }, { 50.884, 13.014, 47 }, { 50.733, 13.014, 45 },
+              { 50.733, 13.240, 43 }, { 50.884, 13.240, 41 }, { 50.884, 13.014, 38 }, { 50.733, 13.014, 35 },
+              { 50.733, 13.240, 34 }, { 50.884, 13.240, 31 }, { 50.884, 13.014, 28 }, { 50.733, 13.014, 26 },
+              { 50.733, 13.240, 25 }, { 50.733, 13.466, 25 }, { 50.583, 13.466, 26 }, { 50.583, 13.692, 24 } },
+          src = "spf", confirmed = false },
     },
 }

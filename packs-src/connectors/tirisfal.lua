@@ -86,4 +86,18 @@ return {
           poly = { { 30.68, 65.82 }, { 31.39, 65.82 }, { 31.39, 66.58 }, { 30.68, 66.58 } },
           src = "spf", confirmed = false },
     },
+    ramps = {
+        -- (round 16) the zeppelin tower by the Undercity (both docks 61.23,58.81 z81): its ramp winds round itself
+        -- (61.23,58.81 is passed at z69 under the docks), so the arrow walks it point by point. Own measurements from
+        -- Shortest Path Forever's walking grid (cell middles on the ramp, every pair one of its steps, the one a
+        -- walker takes from the point before; z for the checker): foot on the slope (z58), top by the platform (z77).
+        { id = "tir-zep-tower", map = 1420, hint = "VIA_RAMP_UP", hintDown = "VIA_RAMP_DOWN",
+          pins = { "dock:undercity>orgrimmar", "dock:undercity>gromgol" },
+          points = { { 60.877, 59.338, 58 }, { 60.877, 59.073, 60 }, { 60.877, 58.809, 60 }, { 61.053, 58.809, 65 },
+              { 61.053, 59.073, 65 }, { 61.229, 59.073, 68 }, { 61.405, 59.073, 72 }, { 61.405, 59.338, 74 },
+              { 61.229, 59.338, 76 }, { 61.229, 59.073, 77 } },
+          down = { { 61.229, 59.073, 77 }, { 61.229, 59.338, 76 }, { 61.405, 59.338, 74 }, { 61.405, 59.073, 72 },
+              { 61.229, 59.073, 68 }, { 61.053, 59.073, 65 }, { 60.877, 59.073, 60 }, { 60.877, 59.338, 58 } },
+          src = "spf", confirmed = false },
+    },
 }

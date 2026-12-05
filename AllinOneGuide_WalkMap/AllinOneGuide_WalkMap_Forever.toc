@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+## Interface: 16001
+## Title: All-in-One Guide: walking map
+## Notes: Walking map for the All-in-One Guide smart arrow (houses, fences, cliffs, water, roads). Loaded only when the arrow needs it.
+## Author: gettic
+## Version: 1.0.0-beta.1
+## Dependencies: AllinOneGuide
+## LoadOnDemand: 1
+## X-License: GPL-3.0-or-later
+
+LiveSearch.lua
+WalkMap0.lua
+WalkMap1.lua
+Danger.lua

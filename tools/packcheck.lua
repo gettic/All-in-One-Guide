@@ -1209,6 +1209,8 @@ function PC.Main(argv)
                     end
                 end
             end
+            -- (tos B9) baked walk / via points never at a known exploit place
+            for _, e in ipairs(PC.PH().WalkCheck(routes, exploits)) do errs[#errs + 1] = f .. ": " .. e end
             for _, e in ipairs(errs) do print("ERROR " .. e) end
             total = total + #errs
             steps = steps + rep.steps
@@ -1224,6 +1226,11 @@ function PC.Main(argv)
             if opts.verbose then print(string.format("%s: %d steps, grind %d, zone changes %d, returns %d, backtracks %d, long texts %d, texts not starting with a verb %d, route warnings %d, npc warnings %d, travel %%: %s",
                 f, rep.steps, rep.grind, rep.zoneChanges, rep.returns, rep.backtracks, rep.long, rep.style, #(rep.lint or {}), #(rep.npc or {}), table.concat(travel, " "))) end
         end
+    end
+    -- (tos B9) the live arrow's walking map leaves every known exploit place out (tools\import\walkmap.lua)
+    for _, e in ipairs(PC.PH().WalkMapCheck(exploits, "AllinOneGuide_WalkMap")) do
+        print("ERROR " .. e)
+        total = total + 1
     end
     if not opts.verbose then
         local TL = assert(loadfile(Here("textlint.lua")))("--lib", toolsDir)

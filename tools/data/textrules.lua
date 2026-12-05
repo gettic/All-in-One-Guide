@@ -31,6 +31,9 @@ return {
         { key = "^ABOUT_", en = 200, why = "About page lines (they wrap)" },
         { key = "^DATA_KIND_", en = 32, why = "Game data page list rows" },
         { key = "^DATA_", en = 260, why = "Game data page lines (they wrap)" },
+        -- (2026-12-05) the walking-map notice: said once a session in chat, where a line wraps; the user's chosen
+        -- wording (beta.5 look check #3) names the addon and what to do, which doesn't fit 120
+        { key = "^WALKMAP_", en = 160, why = "walking-map chat notice, once a session (it wraps)" },
         { key = ".", en = 120, why = "chat lines" },
     },
     daFactor = 1.4,

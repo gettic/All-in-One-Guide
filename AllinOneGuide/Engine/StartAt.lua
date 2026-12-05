@@ -164,16 +164,44 @@ local function Judge(g, s, cut, i)
     return ql >= cut
 end
 
+-- (perf, 2026-12-04) Each step's type read straight from the packed row (its 2nd field), no decode: ByXp, Find and
+-- XpShare decode only the accepts / hand-ins they judge (a full decode of a 60-level chain took 20+ ms). Only a
+-- filter: the decoded step is still checked as before (a bad row decodes to "manual"). Cached per route table (weak),
+-- built again when the step count changes. ACCEPT / TURNIN = the codes in it, false = any other type.
+local ACCEPT, TURNIN = 1, 2
+local KIND = { accept = ACCEPT, turnin = TURNIN }
+local kinds = setmetatable({}, { __mode = "k" })
+local function Kinds(route)
+    local n = P.Count(route)
+    local k = kinds[route]
+    if k and k.n == n then return k end
+    k = { n = n }
+    local rows = not route.steps and route.rows
+    for i = 1, n do
+        if rows then
+            local row = rows[i]
+            k[i] = type(row) == "string" and KIND[row:match("^[^|]*|([^|]*)") or ""] or false
+        else
+            local s = P.GetStep(route, i)
+            k[i] = s and KIND[s.type] or false
+        end
+    end
+    kinds[route] = k
+    return k
+end
+SA.Kinds = Kinds
+
 local function Find(g, from, cut)
     local n = g:Count()
+    local kind = Kinds(g.route)
     for i = from, n do
-        local s = g:Step(i)
+        local s = kind[i] == ACCEPT and g:Step(i)
         if s and Judge(g, s, cut, i) then
             -- a stray higher quest early in the route doesn't count: the next judged accepts must pass too (SLACK
             -- levels lower allowed; the sweep found 0 closest to the model, 1-3 put the spot earlier)
             local ok, seen, k = true, 1, i + 1
             while seen < SA.RUN and k <= n do
-                local t = g:Step(k)
+                local t = kind[k] == ACCEPT and g:Step(k) or nil   -- (nil, never false: false means "below the cut")
                 local j = t and Judge(g, t, cut - SA.SLACK, i)
                 if j == false then ok = false break end
                 if j then seen = seen + 1 end
@@ -256,8 +284,9 @@ local function XpShare(g, route)
     local v = xpShare[route]
     if v then return v end
     local n, with = 0, 0
+    local kind = Kinds(g.route)
     for i = 1, g:Count() do
-        local s = g:Step(i)
+        local s = kind[i] == TURNIN and g:Step(i)
         if s and s.type == "turnin" then
             n = n + 1
             if type(s.xp) == "number" then with = with + 1 end
@@ -276,10 +305,11 @@ local function ByXp(chain, level, cut)
         -- (a link not loaded: the cut below loads only the pack the level is in, never the earlier ones)
         if not route or XpShare(g, route) < SA.XP_SHARE then return nil, "none" end
         local n, i = g:Count(), from
+        local kind = Kinds(g.route)
         if not reached then
             i = nil
             for j = from, n do
-                local s = g:Step(j)
+                local s = kind[j] == TURNIN and g:Step(j)
                 if s and s.type == "turnin" and type(s.xp) == "number" and not (s.flags and s.flags.optional)
                     and g:Applicable(s, true) then
                     local ql, d = QuestLevel(s), 0
@@ -298,7 +328,7 @@ local function ByXp(chain, level, cut)
         end
         if i then
             for j = i, n do
-                local s = g:Step(j)
+                local s = kind[j] == ACCEPT and g:Step(j)
                 if s and Judge(g, s, cut, j) then
                     local b = BackUp(g, j, from, cut)
                     if k == 1 and not link.noStart and b <= from then return nil, "atstart" end

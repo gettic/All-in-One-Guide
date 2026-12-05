@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Contains position facts from CMaNGOS classic-db (GPL-3.0), see CREDITS.txt
+-- Contains position facts from CMaNGOS classic-db (GPL-3.0) and from Shortest Path Forever's walking grid
+-- (GPL-3.0-or-later), see CREDITS.txt
 -- Smart arrow connectors: Northshire Valley and Elwynn Forest (uiMapID 1429). Format: packs-src\FORMAT.md,
 -- section 8. src = "own": our own estimate from public facts (the step spots in our packs and the general
 -- layout); src = "cmangos": a bare position fact from CMaNGOS classic-db (a gate game object, or a mine's size
@@ -12,12 +13,17 @@ return {
     formatVersion = 1,
     license = "GPL-3.0-or-later",
     connectors = {
-        -- Northshire Abbey: front door on the yard side (the deputy stands outside it). CMaNGOS has no door
-        -- object here (an open doorway), so the door is our estimate.
-        { id = "nsh-abbey-door-in", map = 1429, x = 48.7, y = 42.3, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
-          inside = "nsh-abbey", link = { "nsh-abbey-door-out" }, src = "own", confirmed = false },
-        { id = "nsh-abbey-door-out", map = 1429, x = 48.5, y = 42.8, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
-          link = { "nsh-abbey-door-in" }, src = "own", confirmed = false },
+        -- Northshire Abbey: front door on the west side (the deputy stands outside it). CMaNGOS has no door
+        -- object here (an open doorway). Round 14: moved onto Shortest Path Forever's walking grid's own step into the
+        -- hall (src = "spf"; own measurement, the step from the last open spot to the first spot under the roof).
+        -- Round 16: the step straight north (48.25,42.33 -> 48.25,41.98), not the diagonal one: a walk joining the
+        -- pair from the east cut the diagonal into the wall; the outline follows the hall's covered cells there
+        -- (west wall x 48.13, the open strip south of the west part left out; its edge 2 yd inside the wall line, y 42.10,
+        -- so standing in the doorway never flips in and out of the outline)
+        { id = "nsh-abbey-door-in", map = 1429, x = 48.25, y = 41.98, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
+          inside = "nsh-abbey", link = { "nsh-abbey-door-out" }, src = "spf", confirmed = false },
+        { id = "nsh-abbey-door-out", map = 1429, x = 48.25, y = 42.33, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
+          link = { "nsh-abbey-door-in" }, src = "spf", confirmed = false },
         -- Echo Ridge Mine (north of the abbey): the kobold laborers are inside.
         { id = "nsh-echo-mine-in", map = 1429, x = 47.6, y = 31.2, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
           inside = "nsh-echo-mine", link = { "nsh-echo-mine-out" }, src = "own", confirmed = false },
@@ -48,7 +54,7 @@ return {
         -- the abbey: main hall plus the north wing (the trainers in our packs stand inside)
         { id = "nsh-abbey", map = 1429, indoor = true, subzone = "Northshire Abbey",
           poly = { { 48.4, 40.8 }, { 49.3, 40.8 }, { 49.3, 39.3 }, { 50.2, 39.3 }, { 50.2, 40.8 }, { 50.7, 40.8 },
-              { 50.7, 42.5 }, { 48.4, 42.5 } }, src = "own", confirmed = false },
+              { 50.7, 42.5 }, { 48.83, 42.5 }, { 48.83, 42.10 }, { 48.13, 42.10 }, { 48.13, 41.47 }, { 48.4, 41.47 } }, src = "own", confirmed = false },
         { id = "nsh-echo-mine", map = 1429, indoor = true, subzone = "Echo Ridge Mine",
           poly = { { 46.5, 27.0 }, { 50.5, 27.0 }, { 50.5, 31.4 }, { 46.5, 31.4 } }, src = "own", confirmed = false },
         { id = "gsh-inn", map = 1429, indoor = true, subzone = "Lion's Pride Inn",

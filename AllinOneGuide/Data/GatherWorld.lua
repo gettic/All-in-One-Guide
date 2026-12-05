@@ -24,7 +24,7 @@ local W = { TICK = 1, EVERY = 5, JUMP = 20, FALL_MIN = 5, ZB = 5, STILL = 3, SPE
 G.World = W
 
 -- kinds written sorted by key (no walking order on the page) and the per-batch caps (pages hold 3000 characters)
-for _, k in ipairs({ "walk", "ind", "wat", "door", "ledge", "stuck", "chase" }) do G.SORTED[k] = true end
+for _, k in ipairs({ "walk", "ind", "wat", "door", "ledge", "stuck", "chase", "tele", "ride" }) do G.SORTED[k] = true end
 for k, n in pairs({ walk = 8, ind = 4, wat = 4, door = 30, ledge = 20, stuck = 30, chase = 30, ride = 10, tele = 20,
     fcost = 60, gwp = 40, aggro = 40, pack = 40, mspd = 20, vig = 40, apoi = 30, hday = 10 }) do G.KCAP[k] = n end
 

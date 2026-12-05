@@ -396,14 +396,18 @@ ns.Slash.Add("guides", function()
     if not ns.Hub.Open("guides") then ns.Print(ns.U.Fill(L().GUIDE_LIST, { list = (E.GuideList()) })) end
 end, "HELP_GUIDES", { main = true })
 
+local function RelayoutIfOpen()
+    if ns.Hub.IsShown() and ns.Hub.current == "guides" and HG.page then HG.Layout() end
+end
 -- the open guide changed somewhere else (title menu, /aog guide): the Active card follows
-ns.Bus.On("StepChanged", HG, function()
-    if ns.Hub.IsShown() and ns.Hub.current == "guides" and HG.page then HG.Layout() end
-end, "hub", 90)
+ns.Bus.On("StepChanged", HG, RelayoutIfOpen, "hub", 90)
 -- v0.2.9: a guide pack addon loaded (or failed) while the Guides page is open: the cards follow at once
-ns.Bus.On("PacksChanged", HG, function()
-    if ns.Hub.IsShown() and ns.Hub.current == "guides" and HG.page then HG.Layout() end
-end, "hub", 90)
+ns.Bus.On("PacksChanged", HG, RelayoutIfOpen, "hub", 90)
+-- the "Start at my level" card follows the quest log and the level (Engine\StartAt.lua CacheKey; messy-play fix:
+-- an abandoned quest dropped the card while the page still showed it). Order 90: after StartAt's own listeners.
+ns.Bus.On("QuestsChanged", HG, RelayoutIfOpen, "hub", 90)
+ns.Bus.On("QuestTurnedIn", HG, RelayoutIfOpen, "hub", 90)
+ns.Bus.On("LevelChanged", HG, RelayoutIfOpen, "hub", 90)
 
 -- Self-test: every installed route pack has a card on the list, at most one is Active, planned ones aren't
 -- installed, and a shown page has its cards laid out.

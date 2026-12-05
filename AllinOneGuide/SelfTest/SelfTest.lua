@@ -594,6 +594,9 @@ local function CheckPerf()
     -- v0.3 game data recording: its own capped part (Data\Gather.lua, up to ~115 KB) is not counted in the budget
     local mods = ns.DB.account and ns.DB.account.modules
     if type(mods) == "table" and type(mods.gather) == "table" then acc = acc - Size(mods.gather) end
+    -- recorder kind react (Data\GatherMore.lua): creatures read, records made, skips (you / unit / secret / cap)
+    local more = ns.Gather and ns.Gather.More
+    if more and more.ReactState then Info(more.ReactState()) end
     Info(("saves %.1f/%.1f KB"):format(acc / 1024, char / 1024))
     Count()
     if acc > BUDGET.accKB * 1024 * SLACK then Problem("PERF", "account save", ("%d KB"):format(math.floor(acc / 1024))) end

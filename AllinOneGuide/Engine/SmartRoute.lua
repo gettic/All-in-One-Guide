@@ -61,7 +61,114 @@ local function Num(v) return type(v) == "number" and v == v end
 
 -- ------------------------------------------------------------------ data
 -- Data stays as given until the first plan (Build); a later Register marks it dirty again.
+-- (speed fix 2026-12-05, login time) Routes\Connectors.lua hands its data over as one packed text (SR.Later): it is
+-- unpacked into the same Register calls on the first Build or the next Register, not at login (a Lua table of the
+-- same data cost 0.6 ms to compile at every login). Same tables, same order. One record a line (tools\connectors.lua
+-- CC.Compile), empty field = not set:
+--   A area | C id|map|x|y|r|kind|hint|inside|oneWay|links | R id|map|flags|poly | P id|map|r|hint|hintDown|upLead|pins|points|down
+--   links "to" or (a link table) "to:[cost][!]" (! = oneWay) joined by ","; points "x,y" (ramp down "x,y,z") joined by
+--   ";"; pins joined by ",";
+--   booleans 1 / 0; room flags: i c g o = indoor, chain, grid, openRoofs true (upper case = false)
+SR.later = {}
+local function Str(s) return s ~= "" and s or nil end
+local function Bool(s) if s == "1" then return true elseif s == "0" then return false end return nil end
+local function Points2(s)
+    local out = {}
+    for a, b in s:gmatch("([^,;]+),([^,;]+)") do out[#out + 1] = { tonumber(a), tonumber(b) } end
+    return out
+end
+local function Points(s)
+    local out = {}
+    for p in s:gmatch("[^;]+") do
+        local a, b, c = p:match("^([^,]*),([^,]*),?(.*)$")
+        out[#out + 1] = c ~= "" and { tonumber(a), tonumber(b), tonumber(c) } or { tonumber(a), tonumber(b) }
+    end
+    return out
+end
+local FLAGS = { i = "indoor", c = "chain", g = "grid", o = "openRoofs" }
+local C_LINE = "^C " .. ("([^|]*)|"):rep(9) .. "(.*)$"
+local R_LINE = "^R ([^|]*)|([^|]*)|([^|]*)|(.*)$"
+local P_LINE = "^P " .. ("([^|]*)|"):rep(8) .. "(.*)$"
+local function Unpack(text)
+    local list, data, bad = {}, nil, 0
+    for line in text:gmatch("[^\r\n]+") do
+        local k = line:sub(1, 1)
+        if k == "A" then
+            data = { area = line:sub(3), connectors = {}, rooms = {} }
+            list[#list + 1] = data
+        elseif k == "C" and data then
+            local id, map, x, y, r, kind, hint, inside, oneWay, links = line:match(C_LINE)
+            if id then
+                -- (only the fields that are set: a table made with empty keys holds twice the room - memory)
+                local c = { id = id, map = tonumber(map), x = tonumber(x), y = tonumber(y) }
+                if r ~= "" then c.r = tonumber(r) end
+                c.kind, c.hint, c.inside, c.oneWay = Str(kind), Str(hint), Str(inside), Bool(oneWay)
+                if links ~= "" then
+                    local l = {}
+                    for item in links:gmatch("[^,]+") do
+                        local to, colon, cost, one = item:match("^([^:!]*)(:?)([^!]*)(!?)$")
+                        if colon == "" then l[#l + 1] = to
+                        else
+                            local lt = { to }
+                            lt.cost = tonumber(cost)
+                            if one == "!" then lt.oneWay = true end
+                            l[#l + 1] = lt
+                        end
+                    end
+                    c.link = l
+                end
+                data.connectors[#data.connectors + 1] = c
+            else bad = bad + 1 end
+        elseif k == "R" and data then
+            local id, map, flags, poly = line:match(R_LINE)
+            if id then
+                local r = { id = id, map = tonumber(map), poly = Points2(poly) }
+                for f in flags:gmatch(".") do
+                    local key = FLAGS[f:lower()]
+                    if key then r[key] = f == f:lower() end
+                end
+                data.rooms[#data.rooms + 1] = r
+            else bad = bad + 1 end
+        elseif k == "P" and data then
+            local id, map, r, hint, hintDown, upLead, pins, pts, down = line:match(P_LINE)
+            if id then
+                local rp = { id = id, map = tonumber(map), pins = {}, points = Points2(pts) }
+                rp.r, rp.hint, rp.hintDown, rp.upLead = tonumber(r), Str(hint), Str(hintDown), Bool(upLead)
+                if down ~= "" then rp.down = Points(down) end
+                for pin in pins:gmatch("[^,]+") do rp.pins[#rp.pins + 1] = pin end
+                data.ramps = data.ramps or {}
+                data.ramps[#data.ramps + 1] = rp
+            else bad = bad + 1 end
+        elseif k ~= "" then
+            bad = bad + 1
+        end
+    end
+    return list, bad
+end
+SR.Unpack = Unpack
+local function Expand()
+    if not SR.later[1] then return end
+    local list = SR.later
+    SR.later = {}
+    for _, item in ipairs(list) do
+        local ok, areas, bad = pcall(Unpack, item.text)
+        if ok then for _, data in ipairs(areas) do SR.Register(data) end end
+        -- (kept for Build's problem list)
+        if not ok or bad > 0 then
+            SR.unpackNotes[#SR.unpackNotes + 1] = "data " .. item.name .. ": " .. (ok and (bad .. " bad lines") or "not read")
+        end
+    end
+end
+SR.unpackNotes = {}
+SR.Expand = Expand
+function SR.Later(text, name)
+    if type(text) ~= "string" then return false, "bad data" end
+    SR.later[#SR.later + 1] = { text = text, name = type(name) == "string" and name or "data" }
+    SR.dirty = true
+    return true
+end
 function SR.Register(data)
+    Expand()
     if type(data) ~= "table" or type(data.area) ~= "string" then return false, "bad data" end
     if not SR.sources[data.area] then SR.order[#SR.order + 1] = data.area end
     SR.sources[data.area] = data
@@ -73,30 +180,50 @@ local function Problem(text)
     if #SR.problems < 50 then SR.problems[#SR.problems + 1] = text end
 end
 
-local function PolyArea(poly)
-    local a = 0
-    for i = 1, #poly do
-        local p, q = poly[i], poly[i % #poly + 1]
-        a = a + p[1] * q[2] - q[1] * p[2]
-    end
-    return math.abs(a) / 2
-end
-
+-- (round 18, memory) SR.adj[from] is one flat list { to1, cost1, to2, cost2, ... } (cost false = by distance),
+-- not a table per link: read it with `for i = 1, #l, 2 do local to, cost = l[i], l[i + 1] ... end`
 local function AddEdge(adj, from, to, cost)
     local list = adj[from]
     if not list then list = {} adj[from] = list end
-    for _, e in ipairs(list) do
-        if e.to == to then
-            if cost then e.cost = cost end
+    for i = 1, #list, 2 do
+        if list[i] == to then
+            if cost then list[i + 1] = cost end
             return
         end
     end
-    list[#list + 1] = { to = to, cost = cost }
+    list[#list + 1] = to
+    list[#list + 1] = cost or false
 end
+
+-- a room's outline (x / y 0-1), made from its data on first read and kept
+-- (and its box minx / maxx / miny / maxy, the same way: a room table stays at 8 fields until its map is walked)
+local BOX = { minx = true, maxx = true, miny = true, maxy = true }
+local RoomMeta = { __index = function(room, k)
+    if k == "poly" then
+        local poly = {}
+        for i, p in ipairs(Items(rawget(room, "raw"))) do poly[i] = { p[1] / 100, p[2] / 100 } end
+        rawset(room, "poly", poly)
+        return poly
+    elseif BOX[k] then
+        local minx, maxx, miny, maxy = huge, -huge, huge, -huge
+        for _, p in ipairs(Items(rawget(room, "raw"))) do
+            local x, y = p[1] / 100, p[2] / 100
+            if x < minx then minx = x end
+            if x > maxx then maxx = x end
+            if y < miny then miny = y end
+            if y > maxy then maxy = y end
+        end
+        rawset(room, "minx", minx) rawset(room, "maxx", maxx) rawset(room, "miny", miny) rawset(room, "maxy", maxy)
+        return rawget(room, k)
+    end
+    return nil
+end }
 
 -- Turns the registered data into nodes (x / y 0-1), rooms per map and the link list (both ways unless oneWay).
 function SR.Build()
-    SR.nodes, SR.rooms, SR.roomsByMap, SR.adj, SR.problems = {}, {}, {}, {}, {}
+    Expand()
+    SR.nodes, SR.rooms, SR.roomsByMap, SR.adj, SR.problems, SR.ramps = {}, {}, {}, {}, {}, {}
+    for _, text in ipairs(SR.unpackNotes) do Problem(text) end
     local byInside = {}
     for _, area in ipairs(SR.order) do
         local data = SR.sources[area]
@@ -112,26 +239,52 @@ function SR.Build()
             end
         end
         for _, r in ipairs(Items(data.rooms)) do
-            local poly, ok = {}, type(r) == "table" and type(r.id) == "string" and Num(r.map)
-            for _, p in ipairs(ok and Items(r.poly) or {}) do
-                if type(p) == "table" and Num(p[1]) and Num(p[2]) then poly[#poly + 1] = { p[1] / 100, p[2] / 100 }
+            local ok = type(r) == "table" and type(r.id) == "string" and Num(r.map)
+            local pts = ok and Items(r.poly) or {}
+            local a = 0
+            for i, p in ipairs(pts) do
+                if type(p) == "table" and Num(p[1]) and Num(p[2]) then
+                    local x, y = p[1] / 100, p[2] / 100
+                    local q = pts[i % #pts + 1]
+                    if type(q) == "table" and Num(q[1]) and Num(q[2]) then a = a + x * q[2] / 100 - q[1] / 100 * y end
                 else ok = false end
             end
-            if ok and #poly >= 3 then
-                local room = { id = r.id, map = r.map, poly = poly, indoor = r.indoor == true, chain = r.chain == true,
-                    grid = r.grid == true,
-                    area = PolyArea(poly),
-                    minx = huge, maxx = -huge, miny = huge, maxy = -huge }
-                for _, p in ipairs(poly) do
-                    room.minx, room.maxx = math.min(room.minx, p[1]), math.max(room.maxx, p[1])
-                    room.miny, room.maxy = math.min(room.miny, p[2]), math.max(room.maxy, p[2])
-                end
+            if ok and #pts >= 3 then
+                -- (round 15, memory) the outline (room.poly, x / y 0-1) is made from the data the first time it is
+                -- read (RoomPoly): only the rooms by where you go ever need it
+                -- (flags only when set: nil reads as false everywhere)
+                local room = setmetatable({ id = r.id, map = r.map, indoor = r.indoor == true or nil,
+                    chain = r.chain == true or nil, grid = r.grid == true or nil, openRoofs = r.openRoofs == true or nil,
+                    area = math.abs(a) / 2, raw = r.poly }, RoomMeta)
                 SR.rooms[r.id] = room
                 local list = SR.roomsByMap[r.map] or {}
                 list[#list + 1] = room
                 SR.roomsByMap[r.map] = list
             else
                 Problem("bad room in " .. area)
+            end
+        end
+        -- (round 16) tower ramps: points foot first (x / y 0-1), the dock pins on its top
+        for _, rp in ipairs(Items(data.ramps)) do
+            local pts, pins, down = {}, {}, {}
+            for _, p in ipairs(type(rp) == "table" and Items(rp.points) or {}) do
+                if type(p) == "table" and Num(p[1]) and Num(p[2]) then pts[#pts + 1] = { p[1] / 100, p[2] / 100 } end
+            end
+            -- (the way down, top first: a walker's steps down can differ from the ones up; none = no lead down)
+            for _, p in ipairs(type(rp) == "table" and Items(rp.down) or {}) do
+                -- (round 21: with its height, when given - LivePlan starts down at the platform point nearest you)
+                if type(p) == "table" and Num(p[1]) and Num(p[2]) then down[#down + 1] = { p[1] / 100, p[2] / 100, Num(p[3]) and p[3] or nil } end
+            end
+            for _, pin in ipairs(type(rp) == "table" and Items(rp.pins) or {}) do
+                if type(pin) == "string" then pins[pin] = true end
+            end
+            if type(rp) == "table" and type(rp.id) == "string" and Num(rp.map) and #pts >= 2 then
+                SR.ramps[#SR.ramps + 1] = { id = rp.id, map = rp.map, pts = pts, pins = pins, down = down[2] and down or nil,
+                    r = Num(rp.r) and rp.r or nil, hint = type(rp.hint) == "string" and rp.hint or nil,
+                    hintDown = type(rp.hintDown) == "string" and rp.hintDown or nil,
+                    noUp = rp.upLead == false or nil }   -- (round 18: a lead down only)
+            else
+                Problem("bad ramp in " .. area)
             end
         end
     end
@@ -206,13 +359,15 @@ end
 SR.InPoly = InPoly
 
 -- The smallest room whose polygon holds the point. An indoor room needs indoors ~= false (nil = unknown, then
--- the polygon decides alone).
+-- the polygon decides alone), but a whole city's (grid) only its map.
 function SR.RoomAt(map, x, y, indoors)
     if not (Num(map) and Num(x) and Num(y)) then return nil end
     Ready()
     local best
     for _, r in ipairs(SR.roomsByMap[map] or {}) do
-        if x >= r.minx and x <= r.maxx and y >= r.miny and y <= r.maxy and not (r.indoor and indoors == false)
+        -- (a whole city's room, grid: its own zone map tells you are in it, the flag doesn't - an open canal or
+        -- square in the Undercity / Ironforge)
+        if x >= r.minx and x <= r.maxx and y >= r.miny and y <= r.maxy and not (r.indoor and not r.grid and indoors == false)
             and InPoly(r.poly, x, y) and (not best or r.area < best.area) then
             best = r
         end
@@ -246,7 +401,6 @@ local function RoomYards(r, map, x, y)
     end
     return best
 end
-
 -- The game says indoors but no indoor outline holds the point (our outlines are rough, bug 2026-11-27 "it stops
 -- working in the middle of the room"): the nearest indoor room on this map within `yards`; `prefer` (the room
 -- you were in) wins when it is that close too. A room is skipped while you stand in one of its ways out to the
@@ -255,8 +409,9 @@ end
 local function NearExit(r, map, x, y)
     local p = { map = map, x = x, y = y }
     for _, n in ipairs(SR.byInside and SR.byInside[r.id] or {}) do
-        for _, e in ipairs(SR.adj and SR.adj[n.id] or {}) do
-            local o = SR.nodes[e.to]
+        local l = SR.adj and SR.adj[n.id] or {}
+        for i = 1, #l, 2 do
+            local o = SR.nodes[l[i]]
             local orr = o and o.inside and SR.rooms[o.inside]
             if o and o.map == n.map and (not orr or not orr.indoor) then
                 local len = Yards(n, o)
@@ -291,12 +446,13 @@ local function Point(n)
 end
 
 local function GoalPoint(t, room)
-    return { map = t.map, x = t.x, y = t.y, r = t.r, room = room, goal = true }
+    return { map = t.map, x = t.x, y = t.y, r = t.r, room = room, goal = true, pin = t.pin or SR.RidePin(t) }
 end
 
 local function Linked(a, b)
-    for _, e in ipairs(SR.adj and SR.adj[a] or {}) do
-        if e.to == b then return true end
+    local l = SR.adj and SR.adj[a] or {}
+    for i = 1, #l, 2 do
+        if l[i] == b then return true end
     end
     return false
 end
@@ -308,11 +464,14 @@ end
 -- The node's own data is untouched (planning still uses it); only this route's aim point moves.
 -- Stairs are not doorways: the bottom and the top of a flight (a landing, a turn) are each a point to walk to
 -- (bug 2026-11-27, Deathknell crypt: "i want way points on the stairs").
-local function Doorways(route)
+-- A live walk that ends at a door's outer point (round 10, Stormwind Cathedral: the walk ended beside the outer point
+-- and the middle lay past a wall corner) keeps the pair as two points: the outer one the walk leads to, then the inner
+-- one straight through the doorway (`keep` = that outer point's index).
+local function Doorways(route, keep)
     for k = 1, #route - 1 do
         local a, b = route[k], route[k + 1]
         if a.id and b.id and not a.door and a.kind ~= "stairs" and a.room ~= b.room and a.map == b.map
-            and Linked(a.id, b.id) then
+            and Linked(a.id, b.id) and k ~= keep then
             a.x, a.y, a.door = (a.x + b.x) / 2, (a.y + b.y) / 2, true
             a.c, a.wx, a.wy = nil, nil, nil
         end
@@ -321,6 +480,12 @@ local function Doorways(route)
     -- doesn't draw a line over the land between its two ends
     for k = 2, #route do
         local a, b = route[k - 1], route[k]
+        -- a lift of the graph between two maps (both landings often right over each other): its far landing is
+        -- held until you are on its map, as a baked walk's (Aim)
+        if not b.gapFar and a.id and b.id and a.kind == "lift" and b.kind == "lift" and a.map ~= b.map
+            and Linked(a.id, b.id) then
+            b.gapFar, b.gapFrom = true, a
+        end
         if b.gapFar or (a.id and b.id and (a.kind == "tram" or a.kind == "portal") and a.kind == b.kind
             and Linked(a.id, b.id)) then
             b.ride = true
@@ -558,8 +723,9 @@ local function StartLinks(start, startRoom)
         local cs, sx, sy = World(start)
         local best
         for _, a in ipairs(list) do
-            for _, e in ipairs(SR.adj[a.id] or {}) do
-                local b = SR.nodes[e.to]
+            local l = SR.adj[a.id] or {}
+            for i = 1, #l, 2 do
+                local b = SR.nodes[l[i]]
                 local ca, ax, ay = World(a)
                 local cb, bx, by = World(b)
                 if b.inside == startRoom and cs and ca == cs and cb == cs then
@@ -598,7 +764,14 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
         dist[id], open[id] = d, true
     end
     local goalNodes = {}
-    for _, n in ipairs(SR.byInside[goalRoom or ""] or {}) do goalNodes[n.id] = true end
+    local gRoom = goalRoom and SR.rooms[goalRoom]
+    if gRoom and gRoom.chain then
+        -- (round 15) a goal in a stairwell / ramp: reached from the leg it stands on only (a ramp's foot and its top
+        -- are one spot on the map; a straight line from the foot to a goal up top would aim under your feet)
+        for id in pairs(StartLinks(goal, goalRoom)) do goalNodes[id] = true end
+    else
+        for _, n in ipairs(SR.byInside[goalRoom or ""] or {}) do goalNodes[n.id] = true end
+    end
     local bestGoal, bestLast = huge, nil
     while true do
         local cur, cd = nil, huge
@@ -613,16 +786,18 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
             local g = Yards(node, goal)
             if g and cd + g < bestGoal then bestGoal, bestLast = cd + g, cur end
         end
-        for _, e in ipairs(SR.adj[cur] or {}) do
-            if not done[e.to] then
-                local to = SR.nodes[e.to]
-                local c = e.cost
+        local l = SR.adj[cur] or {}
+        for i = 1, #l, 2 do
+            local tid = l[i]
+            if not done[tid] then
+                local to = SR.nodes[tid]
+                local c = l[i + 1]
                 if not c then
                     c = Yards(node, to)
                     if c then c = c * (SR.FACTOR[node.kind] or SR.FACTOR[to.kind] or 1) end
                 end
-                if c and (dist[e.to] == nil or cd + c < dist[e.to]) then
-                    dist[e.to], prev[e.to], open[e.to] = cd + c, cur, true
+                if c and (dist[tid] == nil or cd + c < dist[tid]) then
+                    dist[tid], prev[tid], open[tid] = cd + c, cur, true
                 end
             end
         end
@@ -637,12 +812,22 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
 end
 SR.Dijkstra = Dijkstra -- (tools\import\walkbake.lua: a building's way out / in)
 
+-- (round 15) two spots in one room that may be aimed at straight: always, but in a `chain` room (stairwell / ramp)
+-- only on the same leg of its points
+local function SameLeg(a, b, room)
+    local r = room and SR.rooms[room]
+    if not (r and r.chain) then return true end
+    local la, lb = StartLinks(a, room), StartLinks(b, room)
+    for id in pairs(la) do if not lb[id] then return false end end
+    for id in pairs(lb) do if not la[id] then return false end end
+    return true
+end
+SR.SameLeg = SameLeg
+
 -- The route from the player to the target: a list of points, the last one the goal. why = "straight" (same
 -- room / no data / via = false), "via" (the step's own list), "walk" (the step's baked walk), "graph", "nopath"
 -- (fell back to straight).
-function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
-    SR.stats.plans = SR.stats.plans + 1
-    if not (type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y)) then return nil, "notarget" end
+local function PlanBase(t, map, x, y, indoors, fromRoom, minK)
     local hasData = Ready()
     local goalRoom = type(t.room) == "string" and SR.rooms[t.room] and t.room or SR.RoomAt(t.map, t.x, t.y, nil)
     if t.via == false then return { GoalPoint(t, goalRoom) }, "straight" end
@@ -654,15 +839,582 @@ function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
         if route then return route, "walk" end
     end
     if not hasData then return { GoalPoint(t, goalRoom) }, "straight" end
-    if startRoom == goalRoom then return { GoalPoint(t, goalRoom) }, "straight" end
     local start = { map = map, x = x, y = y }
     local goal = GoalPoint(t, goalRoom)
+    if startRoom == goalRoom and not SameLeg(start, goal, goalRoom) then
+        -- (round 15) in a stairwell / ramp: on along its points to the goal's leg (one spot on the map, two floors)
+        local ids = Dijkstra(start, goal, startRoom, goalRoom)
+        if ids then
+            local route = {}
+            for _, id in ipairs(ids) do route[#route + 1] = Point(SR.nodes[id]) end
+            route[#route + 1] = goal
+            return route, "graph"
+        end
+    end
+    if startRoom == goalRoom then return { goal }, "straight" end
     local ids = Dijkstra(start, goal, startRoom, goalRoom)
     if not ids then return { goal }, "nopath" end
     local route = {}
     for _, id in ipairs(ids) do route[#route + 1] = Point(SR.nodes[id]) end
     route[#route + 1] = goal
     return Doorways(route), "graph"
+end
+
+-- ------------------------------------------------------------------ live walk (2026-12-04)
+-- Outdoors the walk is planned from where you stand now on the walking map (Engine\LiveWalk.lua), every time you
+-- move: round houses, fences, cliffs and water, along a road when it leads the same way, never back to where a baked
+-- walk started. A goal in a building (an indoor room) is walked to its way in, then the connectors lead inside.
+-- Indoors (a room of ours), on a step's own `via`, or a baked walk with floors / lifts: as before. Baked walks are
+-- only used without the walking map (the data addon off or missing) or while the first live walk is still found.
+SR.LIVE = true
+SR.LIVE_MIN = 3         -- yards: a goal this close is aimed at straight
+-- maps with no live walk (the connectors and baked walks lead there as before). Since 2026-12-04 Ironforge and the
+-- Undercity walk live (their lifts / the tram are rides of the connectors' graph: LivePlan walks up to them).
+-- Orgrimmar walks live since 2026-12-04 round 9 (a diagonal past a roof corner joined to the roof you step under),
+-- Stormwind since round 10 (the Cathedral's door aimed outer point, then inner: LIVE_DOOR_LINE), Thunder Bluff
+-- since round 12 (LIVE_KEEP_MID on, with the hairpin rule that kept the Desolace switchback walking into a wall).
+SR.LIVE_SKIP = {}
+-- from inside a whole city out by a ride (the Undercity's lifts up, Thunder Bluff's down): walked live to the lift
+-- (on since round 11: the landings pinned to their surface, the tracker never on the ruins over the Undercity -
+-- LW.Here `under`); false = the graph leads there as before
+SR.LIVE_RIDE_OUT = true
+-- graph links that are rides (no walking way on the map between their two ends)
+SR.RIDES = { lift = true, tram = true, portal = true, boat = true, zeppelin = true }
+SR.LIVE_EVERY = 2       -- s: planned again from where you are after moving ...
+SR.LIVE_MOVE = 8        -- ... at least this far
+SR.LIVE_OFF = 15        -- off the leg by more than this for OFF_POLLS polls: planned again at once ...
+SR.LIVE_OFF_EVERY = 1   -- ... at most once a second
+SR.LIVE_R = 6           -- yards: a live point counts as reached this close (less near the next one: corners stay tight)
+SR.LIVE_TIGHT = 2.5     -- yards: ... and a turn right next to a wall or a house only this close
+SR.AROUND_TURN = 30     -- degrees: a live point's "Go around" only where the way turns more than this
+SR.LIVE_STUCK = 1       -- s: trying to move this long without getting LIVE_GAIN yd closer to the point = stuck (Aim)
+SR.LIVE_LOOK = 4        -- a walk found after you moved on: of its first this many points, on from the farthest in view
+SR.LIVE_GAIN = 1
+SR.LIVE_BLOCKED = 3     -- running without moving (LIVE_STILL yd: 2 a read) or sliding (1 a read) = stuck at once
+SR.LIVE_STILL = 0.1
+SR.LIVE_SLIDE = 0.65    -- sliding: moving less than this share of your speed (a slope this steep is a wall)
+SR.LIVE_SEE_AIM = false
+SR.LIVE_UNSEEN = 1      -- s: a point you can't walk to straight from here re-plans at most this often
+SR.LIVE_FIRST = 40      -- yards: while a long walk is still being found, a quick one this far along the line leads ...
+SR.LIVE_FIRST_NODES = 400 -- ... found in at most this many cells (one slice)
+SR.LIVE_DOOR_LINE = true -- a walk ending at a door's outer point: that point, then the inner one (LiveRoute)
+
+-- a world point as map 0-1 on `map` (zone maps are axis-aligned: map x follows world y, map y world x)
+local function ToMap(map, c, wx, wy)
+    if not Num(map) then return nil end
+    local c0, x0, y0 = ns.Geo.World(map, 0, 0)
+    local c1, x1, y1 = ns.Geo.World(map, 1, 1)
+    if not c0 or c0 ~= c or c1 ~= c or x1 == x0 or y1 == y0 then return nil end
+    return (wy - y0) / (y1 - y0), (wx - x0) / (x1 - x0)
+end
+SR.ToMap = ToMap
+
+-- (round 13) on that walk map node's surface (LW.OnSurface): true / false, nil = can't tell
+local function OnSurface(cont, node)
+    local LW = ns.LiveWalk
+    if not (LW and LW.OnSurface and cont and node) then return nil end
+    return LW.OnSurface(cont, node)
+end
+-- ... on the surface a connector / dock id is pinned to (walk map pins); nil = no pin or can't tell
+local function OnPin(cont, pin)
+    local LW = ns.LiveWalk
+    local D = LW and LW.raw and LW.raw[cont]
+    local node = D and type(D.pins) == "table" and D.pins[pin]
+    if type(node) ~= "number" then return nil end
+    return OnSurface(cont, node)
+end
+SR.OnPin = OnPin
+
+-- the route from a finished live walk: its points (on the player's map, else the goal's), then `rest`
+local function LiveRoute(job, map, rest, pre)
+    local route = {}
+    -- (round 16) pre: the points before the walk (down a tower's ramp to the walk's start)
+    for _, v in ipairs(pre or {}) do route[#route + 1] = v end
+    local first = #route + 1
+    local tmap = rest[#rest] and rest[#rest].map
+    for _, p in ipairs(job.points or {}) do
+        local m, x, y = map, ToMap(map, job.cont, p[1], p[2])
+        if not x or x < 0 or x > 1 or y < 0 or y > 1 then
+            local x2, y2 = ToMap(tmap, job.cont, p[1], p[2])
+            if x2 and x2 >= 0 and x2 <= 1 and y2 >= 0 and y2 <= 1 then m, x, y = tmap, x2, y2 end
+        end
+        if x then
+            route[#route + 1] = { map = m, x = x, y = y, r = SR.RADIUS.path, kind = "path", hint = p[3], via = true,
+                walk = true, live = true, road = p[4] or nil, tight = p.tight or nil, c = job.cont, wx = p[1], wy = p[2],
+                node = p.cell, drop = p.drop }
+        end
+    end
+    -- a point close to the one before or after is reached only near it (never skipped from the point before)
+    for k = first, #route do
+        local v = route[k]
+        local n = route[k + 1] or rest[1]
+        local d = n and Yards(v, n)
+        local b = k > first and Yards(route[k - 1], v) or nil
+        if b and (not d or b < d) then d = b end
+        if d then v.r = math.max(3, math.min(SR.LIVE_R, d / 3)) end
+        if v.tight then v.r = SR.LIVE_TIGHT end
+        -- (beta.5 look check #6, the user's choice 2026-12-05: "Only on sharp turns") "Go around" only where the way
+        -- turns by more than SR.AROUND_TURN degrees there; an easy bend shows the step's own line (Arrow A.NextLine)
+        if v.hint == "VIA_WALK_AROUND" and n then
+            local px, py
+            if k > first then px, py = route[k - 1].wx, route[k - 1].wy else px, py = job.ax, job.ay end
+            local nc, nx, ny = World(n)
+            if px and nc == job.cont and nx then
+                local ax, ay, bx, by = v.wx - px, v.wy - py, nx - v.wx, ny - v.wy
+                local la, lb = sqrt(ax * ax + ay * ay), sqrt(bx * bx + by * by)
+                if la > 0.5 and lb > 0.5 then
+                    local c = (ax * bx + ay * by) / (la * lb)
+                    if c > 1 then c = 1 elseif c < -1 then c = -1 end
+                    if math.deg(math.acos(c)) <= SR.AROUND_TURN then v.hint = nil end
+                end
+            end
+        end
+    end
+    local keep = #route + 1
+    for _, v in ipairs(rest) do route[#route + 1] = v end
+    route.lw = job
+    -- (planned again from inside the doorway - no farther from the inner point than the outer one is: the middle as
+    -- before, never back out to the outer point; Grommash Hold looped there)
+    local a, b = route[keep], route[keep + 1]
+    if a and b and job.ax then
+        local ca, ax, ay = World(a)
+        local cb, bx, by = World(b)
+        if ca and ca == cb and ca == job.cont
+            and sqrt((job.ax - bx) ^ 2 + (job.ay - by) ^ 2) <= sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) + 1 then
+            keep = nil
+        end
+    end
+    -- (the walk's own goal is the door's outer point: aimed at, then the inner one - a door pair met later in the
+    -- connectors' way is aimed at its middle as before)
+    return Doorways(route, SR.LIVE_DOOR_LINE and keep or nil)
+end
+SR.LiveRoute = LiveRoute
+
+-- (live walk) a live point counts as reached only when the next one can be walked to straight from where you stand
+-- (the reach radius cuts corners: never into a wall or through a house); right at it always
+SR.LIVE_AT = 2
+local function LiveSees(route, p, n, player)
+    if not (p.live and route.lw and ns.LiveWalk and ns.LiveWalk.Sees) then return true end
+    local d = Yards(player, p)
+    if d and d <= SR.LIVE_AT then return true end
+    local cp, px, py = World(player)
+    local cn, nx, ny = World(n)
+    if not (cp and cn and cp == cn and cp == route.lw.cont) then return true end
+    return ns.LiveWalk.Sees(route.lw, px, py, nx, ny)
+end
+
+-- (round 12) the walk turns back on itself at v (coming from a, on to n): a turn sharper than a right angle
+-- (cos of the turn below LIVE_HAIRPIN)
+SR.LIVE_HAIRPIN = 0
+local function Hairpin(a, v, n)
+    if not (a and v and n) then return false end
+    local ca, ax, ay = World(a)
+    local cv, vx, vy = World(v)
+    local cn, nx, ny = World(n)
+    if not (ca and ca == cv and cv == cn) then return false end
+    local ux, uy, wx, wy = vx - ax, vy - ay, nx - vx, ny - vy
+    local lu, lw = sqrt(ux * ux + uy * uy), sqrt(wx * wx + wy * wy)
+    if lu < 1 or lw < 1 then return false end
+    return (ux * wx + uy * wy) / (lu * lw) < SR.LIVE_HAIRPIN
+end
+SR.Hairpin = Hairpin
+-- (round 12) p has come as far as turn v along the way from a (at most LIVE_SHORT yd short of it)
+SR.LIVE_SHORT = 0.75
+local function AtTurn(p, a, v)
+    local ca, ax, ay = World(a)
+    local cv, vx, vy = World(v)
+    local cp, px, py = World(p)
+    if not (ca and ca == cv and cv == cp) then return true end
+    local ux, uy = vx - ax, vy - ay
+    local lu = sqrt(ux * ux + uy * uy)
+    if lu < 1 then return true end
+    return ((px - vx) * ux + (py - vy) * uy) / lu >= -SR.LIVE_SHORT
+end
+
+-- (live walk) world boxes of the whole cities under a roof (an indoor grid room: Ironforge, the Undercity) on
+-- continent c: their halls cost as open ground (LW.Start `free`). A grid city with `openRoofs` (Stormwind) is not one
+-- of them since round 13: the walk map marks its streets as open ground by the city's own street lines (connector
+-- room key streets, tools\import\streets.lua), so its houses cost as houses.
+-- Made once per Build.
+local cityBoxes, cityBuilt = {}, nil
+local function CityBoxes(c)
+    if cityBuilt ~= SR.built then cityBoxes, cityBuilt = {}, SR.built end
+    local list = cityBoxes[c]
+    if list then return list end
+    list = {}
+    for _, r in pairs(SR.rooms) do
+        if r.grid and r.indoor then
+            local b, ok = nil, true
+            for _, p in ipairs(r.poly) do
+                local cc, wx, wy = ns.Geo.World(r.map, p[1], p[2])
+                if cc ~= c then ok = false break end
+                if not b then b = { wx, wy, wx, wy } end
+                b[1], b[2] = math.min(b[1], wx), math.min(b[2], wy)
+                b[3], b[4] = math.max(b[3], wx), math.max(b[4], wy)
+            end
+            if ok and b then list[#list + 1] = b end
+        end
+    end
+    cityBoxes[c] = list
+    return list
+end
+SR.CityBoxes = CityBoxes
+
+-- (round 14) a building on one floor: an indoor room (not a whole city) with no stairs, lift, portal or tram among
+-- its points and no `chain`. The walking map holds its floor, so the walk is planned live inside it too (round the
+-- inner walls to the NPC, out to its door) instead of straight across from the door. Rooms with floors (the
+-- Deathknell crypt's stairs) keep their connectors.
+SR.LIVE_FLAT = true
+local FLOORS = { stairs = true, lift = true, portal = true, tram = true }
+local function Flat(id)
+    local r = id and SR.rooms[id]
+    if not (SR.LIVE_FLAT and r and r.indoor and not r.grid and not r.chain) then return false end
+    for _, n in ipairs(SR.byInside and SR.byInside[id] or {}) do
+        if FLOORS[n.kind] then return false end
+    end
+    return true
+end
+SR.Flat = Flat
+
+-- (round 16) tower ramps (connector key `ramps`): a zeppelin tower's spiral walks round several loops over one spot of
+-- the map, so neither the walking map's layers nor the arrow (no height) can tell the loops apart. Its points are
+-- walked in order, each reached only by standing at it (never cut, never planned again on it): up to a dock on its
+-- top the live walk leads to the foot first; from its platform down the same points, then the live walk from the foot.
+SR.RAMP_R = 3       -- reach radius of a ramp point (yards) when the ramp gives none
+SR.RAMP_NEAR = 40   -- on the platform: this near (2-D) the ramp's top and over the land (walking map's floor tracker)
+SR.RAMP_LEAVE = 25  -- led along a ramp: no re-plan while within this many yards of the point aimed at
+SR.RAMP_FOOT = 12   -- this near (2-D) a ramp's foot, and nearer it than its top: down already (round 18)
+local function RampPoints(rp, up)
+    local out = {}
+    for k, p in ipairs(up and rp.pts or rp.down) do
+        out[k] = { map = rp.map, x = p[1], y = p[2], r = rp.r or SR.RAMP_R, kind = "ramp",
+            hint = (up and rp.hint or rp.hintDown) or nil, via = true, ramp = rp.id, ri = up and k or -k }
+    end
+    return out
+end
+-- the ramp up to a goal pinned on its top (a dock)
+local function RampTo(goal)
+    if not (goal and goal.pin and Ready()) then return nil end
+    for _, rp in ipairs(SR.ramps) do if rp.pins[goal.pin] and not rp.noUp then return rp end end
+    return nil
+end
+-- the ramp down from the platform you stand on (nil: none, or the walking map can't tell you are up there)
+local function RampFrom(cp, map, x, y)
+    local LW = ns.LiveWalk
+    if not (cp and Ready() and SR.ramps[1] and LW and LW.Upper) then return nil end
+    local me = { map = map, x = x, y = y }
+    for _, rp in ipairs(SR.ramps) do
+        local top = rp.down and rp.down[1] or rp.pts[#rp.pts]
+        local d = Yards(me, { map = rp.map, x = top[1], y = top[2] })
+        -- (round 18) by its foot, nearer the foot than the top: walked down already (the floor tracker isn't read
+        -- while led down the ramp, so it may still say "up")
+        local foot = rp.down and rp.down[#rp.down]
+        local df = foot and Yards(me, { map = rp.map, x = foot[1], y = foot[2] })
+        local below = df and d and df <= SR.RAMP_FOOT and df < d
+        -- (round 21: or in the one-surface cell of one of its pinned docks - just off a zeppelin there)
+        if d and d <= SR.RAMP_NEAR and not below
+            and (LW.Upper(cp) or (LW.AtPin and LW.AtPin(cp, rp.pins))) then return rp end
+    end
+    return nil
+end
+SR.RampTo, SR.RampFrom = RampTo, RampFrom
+-- the point aimed at is on a ramp (or the dock right after its top) and you are still by it
+local function OnRamp(route, i, player)
+    local v, pv = route and route[i], route and route[i - 1]
+    if not (v and (v.ramp or (v.goal and pv and pv.ramp))) then return false end
+    local d = Yards(player, v)
+    -- (or by the ramp point just reached: its top, the platform's way to the dock)
+    local d2 = pv and pv.ramp and Yards(player, pv)
+    if d2 and (not d or d2 < d) then d = d2 end
+    return d ~= nil and d <= SR.RAMP_LEAVE
+end
+
+-- The live plan: route (or nil), the job (nil = not live), args to finish a job still running.
+-- (round 15) where the walk's danger price is off (LiveSearch Danger: DANGER_END yd round each): the walk's own end,
+-- the real goal and the goal building's ways in (a quest giver in a guarded town is reached by its nearest door, not
+-- by the one door the graph took) - world { x, y } on continent cp
+-- (a walk's end that is only on the way - a lift, a ride, another building's door - only LW.DANGER_START yd: a wide
+-- free circle there drew the walk the long way round to it through the camp)
+local function DangerFree(cp, gx, gy, goal, goalRoom)
+    local LW = ns.LiveWalk
+    local list = {}
+    local cg, wx, wy = World(goal)
+    if cg == cp then list[#list + 1] = { wx, wy } end
+    if not (cg == cp and math.abs(wx - gx) < 1 and math.abs(wy - gy) < 1) then
+        list[#list + 1] = { gx, gy, LW and LW.DANGER_START or 12 }
+    end
+    local R = goalRoom and SR.rooms[goalRoom]
+    if R and R.indoor and not R.grid then
+        for _, n in ipairs(SR.byInside[goalRoom] or {}) do
+            local l = SR.adj[n.id] or {}
+            for i = 1, #l, 2 do
+                local o = SR.nodes[l[i]]
+                if o and o.inside ~= goalRoom then
+                    local co, ox, oy = World(o)
+                    if co == cp then list[#list + 1] = { ox, oy } end
+                end
+            end
+        end
+    end
+    return list
+end
+SR.DangerFree = DangerFree
+
+local function LivePlan(t, map, x, y, startRoom, goalRoom)
+    local LW = ns.LiveWalk
+    if not (SR.LIVE and LW) then return nil end
+    local sRoom = startRoom and SR.rooms[startRoom]
+    local flatStart = Ready() and Flat(startRoom)
+    -- in a building (a room of ours) with floors: its connectors lead out; a whole city under a roof (grid) and a
+    -- building on one floor walk live
+    if sRoom and sRoom.indoor and not sRoom.grid and not flatStart then return nil end
+    -- a baked walk with lifts, portals or floors (a city's rings) still leads
+    if type(t.walk) == "table" and t.walk[1] ~= nil then
+        local line, stacked = WalkLine(t)
+        if line then
+            if stacked then return nil end
+            for _, v in ipairs(line) do if v.id then return nil end end
+        end
+    end
+    local goal = GoalPoint(t, goalRoom)
+    local first, rest = goal, { goal }
+    local gRoom = goalRoom and SR.rooms[goalRoom]
+    local house = gRoom and gRoom.indoor and not gRoom.grid
+    if startRoom ~= goalRoom and Ready() and (sRoom or gRoom) then
+        -- the graph's way between the two rooms: walked live up to its first ride (a lift up a mesa, the tram: the
+        -- map has no walking way there), or into a building up to its way in; then the connectors lead. Past the
+        -- ride / the door you are in the next room and the walk is planned live again from there.
+        local ids = Dijkstra({ map = map, x = x, y = y }, goal, startRoom, goalRoom)
+        -- (round 15) no graph way from your room to the goal's building (a city's gate links to the zone, not on to
+        -- a tower or a hut out there): the live walk leads to the building's nearest way in, the graph on from there
+        if house and not (ids and ids[1]) then
+            local bestD
+            for _, n in ipairs(SR.byInside[goalRoom] or {}) do
+                local l = SR.adj[n.id] or {}
+                for i = 1, #l, 2 do
+                    local o = SR.nodes[l[i]]
+                    if o and o.inside ~= goalRoom then
+                        local d0 = Yards({ map = map, x = x, y = y }, o)
+                        local ids2, d1 = Dijkstra(o, goal, o.inside, goalRoom)
+                        if d0 and ids2 and ids2[1] and (not bestD or d0 + d1 < bestD) then
+                            bestD = d0 + d1
+                            ids = ids2
+                            if ids[1] ~= o.id then table.insert(ids, 1, o.id) end
+                        end
+                    end
+                end
+            end
+        end
+        local cut
+        for k, id in ipairs(ids or {}) do
+            if SR.RIDES[SR.nodes[id].kind] then cut = k break end
+        end
+        if cut and sRoom and sRoom.grid and not SR.LIVE_RIDE_OUT then return nil end
+        if house or cut then
+            if not ids or not ids[1] then return nil end
+            local from = cut or 1
+            if not cut then
+                -- (round 14) walked live up to the goal building's way in: the graph point just before its room (the
+                -- door's outer point). The points on the way there - a whole city's streets, the gaps of a fence we
+                -- drew round an outdoor area (Deathknell's hill), the door of a one-floor building you start in - are
+                -- the live walk's job (it knows the real gaps)
+                for k, id in ipairs(ids) do
+                    if SR.nodes[id].inside == goalRoom then from = math.max(1, k - 1) break end
+                end
+            end
+            rest = {}
+            for k = from, #ids do rest[#rest + 1] = Point(SR.nodes[ids[k]]) end
+            local r1 = rest[1].room and SR.rooms[rest[1].room]
+            if r1 and r1.indoor and not (r1.grid and rest[1].room == startRoom)
+                and not (flatStart and rest[1].room == startRoom) then
+                return nil
+            end
+            rest[#rest + 1] = goal
+            first = rest[1]
+        end
+    elseif house and not (flatStart and startRoom == goalRoom) then
+        return nil
+    end
+    -- cities built on several levels (a city over / under another, lifts, tunnels): the 2-D map can't tell the levels
+    -- apart there, the connectors and baked walks lead as before
+    if SR.LIVE_SKIP[map] or SR.LIVE_SKIP[first.map] then return nil end
+    local cp, px, py = World({ map = map, x = x, y = y })
+    -- (round 16) a tower's ramp: up to a dock on its top (the live walk to its foot, then its points), down from its
+    -- platform (its points, then the live walk from its foot); both on one tower: the platform's own way
+    local up = RampTo(first)
+    local down = cp and LW.Ready(cp) and RampFrom(cp, map, x, y) or nil
+    if up and up == down then up, down = nil, nil end
+    -- (round 18: a lead-down-only ramp never leads down to a dock on its own top)
+    if down and first.pin and down.pins[first.pin] then down = nil end
+    -- (a ramp with no way down listed: the live walk leads down as before)
+    if down and not down.down then down = nil end
+    local pre
+    if up then
+        local pts = RampPoints(up, true)
+        for k = #pts, 1, -1 do table.insert(rest, 1, pts[k]) end
+        first = rest[1]
+    end
+    if down then
+        pre = RampPoints(down, false)
+        -- (round 21) on the platform the way down starts at its point nearest you among those at the platform's own
+        -- height (the first ones): off the Grom'gol zeppelin, at the platform's north end, the first point (by the
+        -- Undercity dock) was aimed at straight across the tower's middle and you walked into its wall
+        local top = down.down[1][3]
+        if top then
+            local me, best, bd = { map = map, x = x, y = y }, 1, nil
+            for k, p in ipairs(down.down) do
+                if p[3] ~= top then break end
+                local dk = Yards(me, pre[k])
+                if dk and (not bd or dk < bd) then best, bd = k, dk end
+            end
+            for _ = 2, best do table.remove(pre, 1) end
+        end
+        local cf, fx, fy = World(pre[#pre])
+        if cf ~= cp then return nil end
+        px, py = fx, fy
+    end
+    local cg, gx, gy = World(first)
+    if not cp or cp ~= cg or not LW.Ready(cp) then return nil end
+    local d = sqrt((gx - px) ^ 2 + (gy - py) ^ 2)
+    local job
+    -- (round 13) a goal pinned to a surface (a zeppelin tower's platform) right over you is no goal reached: the walk
+    -- leads up to it
+    if d < SR.LIVE_MIN and not (first.pin and OnPin(cp, first.pin) == false) then
+        job = { done = true, points = {}, cont = cp, short = true, ax = px, ay = py }
+    else
+        -- from every surface you may stand on (a bridge or the road under it, a cave or the hill over it)
+        local Co = ns.Compat
+        -- (a whole city under the land - an indoor grid room: the Undercity, Ironforge - never on the land over it;
+        -- the game's indoors flag holds all over it, so it can't tell its floors apart: not used there)
+        local under = sRoom and sRoom.grid and sRoom.indoor and true or false
+        local indoors
+        if not under and Co and Co.Indoors then indoors = Co.Indoors() end
+        -- (down a ramp: from its foot, on the land there)
+        local starts = not pre and LW.Here and LW.Here(cp, px, py, indoors, under) or nil
+        -- (first.id: a connector the map may pin to one surface - a lift's landing over the canal under it;
+        -- first.pin: a dock on a tower, round 12)
+        -- (round 19: the step's own open-air goal, in no room of ours and with no pin, is on its cell's land surface
+        -- unless only much dearer - not on a hill over it)
+        job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id,
+            first.goal and not first.room and not first.pin or nil)
+        if not job then return nil end
+        job.free = DangerFree(cp, gx, gy, goal, goalRoom)
+        -- (round 19) re-planned on the way (NewPlan why "live") while within a camp's reach: the free circle round
+        -- you (LW.DANGER_START, for a walk that starts in a camp) let the new walk cut deeper into it (Brill 47.3,36.8)
+        if SR.planOnWay and job.danger then job.danger.startIn = false end
+        LW.Run(job, 1)
+    end
+    local args = { map = map, rest = rest, pre = pre }
+    if not job.done then
+        LW.Queue(job)
+        return nil, job, args
+    end
+    return LiveRoute(job, map, rest, pre), job, args
+end
+
+-- (round 20, tester beta.5 #2 / #3) a plan without the live walk (a route's own ride step with its baked walk, the
+-- walking map off or missing): up to a dock on a ramp's top (the goal's pin: SR.RidePin for a ride step) the plan's
+-- points near the tower are left out and the ramp's own points lead up; with no ramp in the plan, a point on a ramp's
+-- way says the ramp (up or down by the way it goes), not "Through the door"
+SR.RAMP_HINT_YD = 8
+function SR.RampFix(route, map, x, y)
+    if type(route) ~= "table" or not (SR.ramps and SR.ramps[1]) then return route end
+    for _, p in ipairs(route) do if p.ramp then return route end end
+    local goal = route[#route]
+    local up = goal and goal.goal and RampTo(goal)
+    if up then
+        local top = up.pts[#up.pts]
+        local topP = { map = up.map, x = top[1], y = top[2] }
+        local me = map and { map = map, x = x, y = y }
+        local dMe = me and Yards(me, topP)
+        -- (on its platform by the walking map: no ramp)
+        local LW = ns.LiveWalk
+        local cp = me and World(me)
+        local mapOn = cp and LW and LW.Ready and LW.Ready(cp) and LW.Upper
+        if dMe and dMe <= SR.RAMP_NEAR and mapOn and LW.Upper(cp) then return route end
+        -- (no walking map: a plan made within the dock's own radius - you came up already, or you were put there - is
+        -- on the platform; on the way up the plan made below is kept while you are on the ramp, OnRamp)
+        local dGoal = me and Yards(me, goal)
+        if not mapOn and dGoal and dGoal <= (goal.r or 15) then return route end
+        local out = {}
+        for k = 1, #route - 1 do
+            local d = Yards(route[k], topP)
+            if d and d <= SR.RAMP_NEAR then break end
+            out[#out + 1] = route[k]
+        end
+        -- (by the tower already: on from the ramp point nearest you, the higher one of two over each other)
+        local pts, from = RampPoints(up, true), 1
+        if dMe and dMe <= SR.RAMP_NEAR then
+            local bd
+            for k, p in ipairs(pts) do
+                local d = Yards(me, p)
+                if d and (not bd or d <= bd + 1) then from, bd = k, math.min(d, bd or d) end
+            end
+        end
+        for k = from, #pts do out[#out + 1] = pts[k] end
+        out[#out + 1] = goal
+        return out
+    end
+    for _, rp in ipairs(SR.ramps) do
+        local first, last
+        for k = 1, #route - 1 do
+            local p = route[k]
+            for _, q in ipairs(rp.pts) do
+                local d = Yards(p, { map = rp.map, x = q[1], y = q[2] })
+                if d and d <= SR.RAMP_HINT_YD then
+                    first, last = first or k, k
+                    break
+                end
+            end
+        end
+        if first then
+            local top = rp.pts[#rp.pts]
+            local topP = { map = rp.map, x = top[1], y = top[2] }
+            local d1, d2 = Yards(route[first], topP), Yards(route[last], topP)
+            local down = d1 and d2 and d1 < d2
+            for k = first, last do
+                -- (a copy: plan points may be shared / read-only tables)
+                local c = {}
+                for key, v in pairs(route[k]) do c[key] = v end
+                c.hint = (down and rp.hintDown or rp.hint) or c.hint
+                route[k] = c
+            end
+        end
+    end
+    return route
+end
+-- the dock pin of a route's own ride step (its leg's dock with a height, as TravelPick's docks): "dock:<leg>"
+function SR.RidePin(t)
+    if type(t) ~= "table" or t.type ~= "ride" or type(t.leg) ~= "string" then return nil end
+    local T = ns.Travel
+    local leg = T and type(T.Leg) == "table" and T.Leg[t.leg]
+    return type(leg) == "table" and type(leg.dock) == "table" and type(leg.dock[5]) == "number" and ("dock:" .. t.leg) or nil
+end
+-- (tester beta.5 #2) still led up a ramp to the step's dock (Engine\Ride.lua: not "at the dock" yet)
+-- (map, x, y: where you are - nearer the ramp point aimed at than the dock: on the ramp under it, not on top)
+function SR.Climbing(t, map, x, y)
+    local st = SR.state
+    local p = st and st.target == t and st.route and st.route[st.i]
+    if not (p and p.ramp and (p.ri or 0) > 0) then return false end
+    if not map then return true end
+    local me = { map = map, x = x, y = y }
+    local dp, dg = Yards(me, p), Yards(me, { map = t.map, x = t.x, y = t.y })
+    return not (dp and dg and dg < dp)
+end
+
+function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
+    SR.stats.plans = SR.stats.plans + 1
+    if not (type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y)) then return nil, "notarget" end
+    local job, args
+    if t.via == nil and SR.On() then
+        local startRoom = fromRoom or (Ready() and SR.RoomAt(map, x, y, indoors)) or nil
+        local goalRoom = type(t.room) == "string" and SR.rooms[t.room] and t.room or SR.RoomAt(t.map, t.x, t.y, nil)
+        local route
+        route, job, args = LivePlan(t, map, x, y, startRoom, goalRoom)
+        if route then return route, "live", job, args end
+    end
+    local route, how = PlanBase(t, map, x, y, indoors, fromRoom, minK)
+    return SR.RampFix(route, map, x, y), how, job, args
 end
 
 -- ------------------------------------------------------------------ following the route
@@ -698,12 +1450,153 @@ local function WalkProgress(st, t)
     return nil
 end
 
+-- (live walk) the long walk is still being found and nothing else leads but the straight line: a quick short walk
+-- (LIVE_FIRST yd along the line, at most LIVE_FIRST_NODES cells, done at once) leads the first steps round what stands
+-- right beside you (a hut, a fence) until the long one is ready. nil when it can't be found in one go.
+local function QuickLive(job, player, args)
+    local LW = ns.LiveWalk
+    if not (LW and LW.Start and SR.LIVE_FIRST and args) then return nil end
+    -- (round 16) down a tower's ramp first: its points lead meanwhile (NewPlan)
+    if args.pre then
+        local route = {}
+        for _, v in ipairs(args.pre) do route[#route + 1] = v end
+        route[#route + 1] = args.rest[#args.rest]
+        return route
+    end
+    local cp, px, py = World(player)
+    if not cp or cp ~= job.cont or not (Num(job.bx) and Num(job.by)) then return nil end
+    local d = sqrt((job.bx - px) ^ 2 + (job.by - py) ^ 2)
+    if d < SR.LIVE_MIN then return nil end
+    local u = math.min(1, SR.LIVE_FIRST / d)
+    local h = LW.here
+    local starts = h and h.cont == cp and h.nodes or nil
+    local q = LW.Start(cp, px, py, px + (job.bx - px) * u, py + (job.by - py) * u, starts, SR.CityBoxes(cp))
+    if not q then return nil end
+    -- (round 15) the danger price is off round the long walk's end, not round this short walk's own end (that let
+    -- the first steps cut into a camp on the straight line)
+    q.free = job.free or { { job.bx, job.by } }
+    q.cap = SR.LIVE_FIRST_NODES
+    if not LW.Run(q, 2) or not q.points or #q.points == 0 then return nil end
+    return LiveRoute(q, args.map, args.rest)
+end
+
+SR.LIVE_KEEP = 0.97     -- a walk planned again on the way takes over only at most this share of the old one's length
+SR.LIVE_KEEP_MID = true -- ... nor when you stand on its piece (KeepOld; round 12: on again, a hairpin is only
+-- reached right at its turn - round 11's Desolace switchback wall came from cutting that turn)
+-- route length from the player along route from point i (nil when a leg can't be measured)
+local function RouteLeft(route, i, player)
+    local total = route[i] and Yards(player, route[i])
+    if not total then return nil end
+    for k = i, #route - 1 do
+        local d = Yards(route[k], route[k + 1])
+        if not d then return nil end
+        total = total + d
+    end
+    return total
+end
+local function KeepOld(old, t, room, route, player)
+    if not (old and old.target == t and old.how == "live" and old.room == room and old.route and old.route.lw) then
+        return false
+    end
+    local a = RouteLeft(old.route, old.i, player)
+    local b = RouteLeft(route, 1, player)
+    if not (a and b and b > a * SR.LIVE_KEEP) then return false end
+    -- (only while the old walk's next point can still be walked to straight from here: its length is measured in
+    -- straight lines, and a point behind a wall is farther than that)
+    local LW, p = ns.LiveWalk, old.route[old.i]
+    if not (LW and LW.Sees and p) then return true end
+    local cp, px, py = World(player)
+    local cv, vx, vy = World(p)
+    if not (cp and cv == cp and cp == old.route.lw.cont) then return true end
+    if LW.Sees(old.route.lw, px, py, vx, vy) then return true end
+    -- (you stand right on the straight piece the walk was cleared along - its point before to its next one - next to
+    -- a corner the line brushes: the one you follow stays, no step back to your cell's middle; off it, you cut a
+    -- corner by the reach radius: the new walk leads)
+    -- (never right after running into something: that line may be the wall)
+    if not SR.LIVE_KEEP_MID or (old.blockAt and Now() - old.blockAt < 2 * SR.LIVE_EVERY) then return false end
+    local ca, ax, ay = World(old.prev)
+    if not (ca and ca == cp) then return false end
+    local ux, uy = vx - ax, vy - ay
+    local len = sqrt(ux * ux + uy * uy)
+    if len < 1 then return false end
+    local u = ((px - ax) * ux + (py - ay) * uy) / (len * len)
+    -- (not near its end: stuck against a wall right before the point, a new walk leads)
+    if u < 0 or u > 0.8 then return false end
+    local side = math.abs((px - ax) * uy - (py - ay) * ux) / len
+    if side <= SR.LIVE_ON_LINE then return true end
+    -- (round 12) a little more to the side, but the new walk only puts one point (your cell's middle) before the
+    -- one you aim at: it leads to the same point, the one you follow stays (Auberdine's pier walk)
+    local r2 = route[2]
+    local d2 = r2 and Yards(r2, p)
+    return side <= SR.LIVE_ON_SIDE and d2 ~= nil and d2 <= 1
+end
+SR.LIVE_ON_LINE = 0.5   -- yards off a walk's straight piece that still count as standing on it (KeepOld)
+SR.LIVE_ON_SIDE = 2     -- (round 12) ... as far, when the new walk only adds your cell's middle before that point
+
 local function NewPlan(t, player, indoors, room, why, snapped)
-    local route, how = SR.Plan(t, player.map, player.x, player.y, indoors, snapped and room or nil,
-        WalkProgress(SR.state, t))
+    local old = SR.state
+    -- (round 16) led along a tower's ramp (connector `ramps`): its points still ahead stay, whatever made the re-plan
+    if old and old.target == t and old.route and old.i and why ~= "target" and OnRamp(old.route, old.i, player) then
+        if old.liveJob and ns.LiveWalk then ns.LiveWalk.Drop(old.liveJob) end
+        old.liveJob, old.liveWhy = nil, nil
+        old.at, old.from, old.room = Now(), player, room
+        if old.how == "stuck" then old.how = "live" end
+        return old
+    end
+    -- (round 15) planned again on a stairwell / ramp (a `chain` room) you are already being led up or down: its
+    -- flights lie over each other on the map, so the nearest leg can be the one above you; the points still ahead
+    -- of you in it stay (never sent to the top from the foot, or back down from half way)
+    local cr = room and SR.rooms[room]
+    if cr and cr.chain and old and old.target == t and old.route and old.i and why ~= "target" then
+        for k = old.i, #old.route do
+            if old.route[k].room == room and not old.route[k].goal then
+                old.at, old.from, old.room = Now(), player, room
+                if old.liveJob and ns.LiveWalk then ns.LiveWalk.Drop(old.liveJob) end
+                old.liveJob, old.liveWhy = nil, nil
+                return old
+            end
+        end
+    end
+    if old and old.liveJob and ns.LiveWalk then ns.LiveWalk.Drop(old.liveJob) end
+    -- (round 17) just off a lift onto another map (its far landing ahead in the walk you had): the floor tracker
+    -- starts again there - top and foot share one spot on the walking map, and the land under Thunder Bluff's lift
+    -- top was taken for the one you stand on (the walk map pins the landing: LiveSearch DockPin)
+    local lp = old and old.route and old.i and old.route[old.i]
+    local offLift = lp and lp.gapFar and lp.gapFrom and lp.gapFrom.map ~= lp.map and player.map == lp.map
+    if offLift
+        and ns.LiveWalk and ns.LiveWalk.Forget then
+        ns.LiveWalk.Forget()
+    end
+    -- (a stairwell / ramp you are on counts whatever the indoors flag says: round 15)
+    local onChain = room and SR.rooms[room] and SR.rooms[room].chain
+    -- (round 19) a re-plan on the way along a walk you follow: no free circle round you in a camp's reach (LivePlan)
+    SR.planOnWay = why == "live" and old and old.target == t or nil
+    local route, how, job, args = SR.Plan(t, player.map, player.x, player.y, indoors,
+        (snapped or onChain) and room or nil, WalkProgress(old, t))
+    SR.planOnWay = nil
+    -- (round 17: also just off a lift, when the walk you had isn't kept: Thunder Bluff's top was led
+    -- straight at the goal into the landing's rail while the long walk was found)
+    if job and not job.done and (how == "straight" or (args and args.pre))
+        and not (old and old.target == t and old.how == "live" and not offLift) then
+        local quick = QuickLive(job, player, args)
+        if quick then route, how = quick, "live" end
+    end
+    -- (live walk) a new walk for the same target still being found: keep following the one you have meanwhile
+    if job and not job.done and old and old.target == t and old.how == "live" and old.room == room then
+        old.liveJob, old.liveArgs, old.at, old.from, old.liveWhy = job, args, Now(), player, why
+        return old
+    end
+    -- (live walk) the walk planned again on the way (why "live": every LIVE_EVERY s) only takes over when it is
+    -- clearly shorter than what is left of the one you follow (LIVE_KEEP): two walks about as long, found from two
+    -- surfaces the tracker can't tell apart (a hill top, a roof beside it), never swap back and forth
+    if why == "live" and how == "live" and route and KeepOld(old, t, room, route, player) then
+        old.at, old.from = Now(), player
+        return old
+    end
     SR.state = { target = t, key = Key(t), route = route or { GoalPoint(t, nil) }, i = 1, room = room,
-        how = how, why = why, prev = player, off = 0, offAt = SR.state and SR.state.offAt or -huge, c = player.c,
-        roomAt = why ~= "target" and SR.state and SR.state.roomAt or -huge, pendN = 0 }
+        how = how, why = why, prev = player, off = 0, offAt = old and old.offAt or -huge, c = player.c,
+        roomAt = why ~= "target" and old and old.roomAt or -huge, pendN = 0,
+        liveJob = job and not job.done and job or nil, liveArgs = args, at = Now(), from = player, liveOff = 0 }
     ns.Bus.Fire("SmartRouteChanged", why)
     return SR.state
 end
@@ -731,14 +1624,32 @@ end
 -- A baked walk point (v.walk) is a turn round something in the way (a switchback up a slope, the end of a fence):
 -- it only counts as cut once the player is also past it coming from `from` (the point before / where the plan
 -- started), never from the far side of a sharp turn; a player who cuts the corner off the line re-plans instead.
-local function Passed(p, v, n, room, from)
+local function Passed(p, v, n, room, from, how)
+    -- (round 16) a tower ramp's point: only ever reached (its loops lie over each other)
+    if v.ramp then return false end
     local through = v.room ~= n.room and room ~= n.room
     if through and not v.door then return false end
+    -- (round 15) a stairwell / ramp's point (a `chain` room: flights over each other) is only ever reached, never
+    -- cut: from the foot of a ramp the turn above looks "passed"
+    local vr = v.room and SR.rooms[v.room]
+    if vr and vr.chain then return false end
     local cv, vx, vy = World(v)
     local cn, nx, ny = World(n)
     local cp, px, py = World(p)
     if not (cv and cn and cp) or cv ~= cn or cn ~= cp then return false end
-    if v.walk and from then
+    -- (round 16) a building's inner door point is never cut from outside the building while still more than twice
+    -- its radius away: standing at the outer point, a goal across the hall made the inner one (straight through
+    -- the doorway, 90 degrees off the way on) look passed. Close by (a doorway beside the way) it may be cut.
+    if v.kind == "door" and not v.door and v.room and room ~= v.room and not through and vr and vr.indoor
+        and (px - vx) ^ 2 + (py - vy) ^ 2 > (2 * (v.r or 3)) ^ 2 then
+        return false
+    end
+    -- (round 17) nor right after its own doorway's middle on a walk we made (baked, the graph): the goal across the
+    -- hall made it look passed from there (Northshire Abbey's trainers). A live walk knows the walls: left as it was.
+    if how ~= "live" and v.kind == "door" and not v.door and vr and vr.indoor and room ~= v.room and from and from.door
+        and Linked(from.id, v.id) then
+        return false
+    end    if v.walk and from then
         local cf, fx, fy = World(from)
         if cf == cv and (px - vx) * (vx - fx) + (py - vy) * (vy - fy) <= 0 then return false end
     end
@@ -775,8 +1686,12 @@ function SR.Aim(t, map, x, y)
     if not (Num(map) and Num(x) and Num(y)) then return t, nil end
     SR.stats.polls = SR.stats.polls + 1
     local player = { map = map, x = x, y = y }
-    if not World(player) then return t, nil end
+    local pc, pwx, pwy = World(player)
+    if not pc then return t, nil end
     local indoors = Indoors()
+    -- (live walk) the surface you stand on is followed on every read (several levels: a walk starts on yours)
+    local LWk = ns.LiveWalk
+    if SR.LIVE and LWk and LWk.raw and LWk.raw[pc] and LWk.Here then LWk.Here(pc, pwx, pwy, indoors) end
     local room = SR.RoomAt(map, x, y, indoors)
     local st = SR.state
     -- indoors, but just outside every outline (rough outlines, a wide hall): the nearest indoor room, so the
@@ -800,6 +1715,16 @@ function SR.Aim(t, map, x, y)
     -- leaving the outline does (entering an indoor room still needs the flag, as before).
     if st and st.room and room ~= st.room and indoors == false and SR.RoomAt(map, x, y, nil) == st.room then
         room = st.room
+    end
+    -- (round 15) led onto a stairwell / ramp (a `chain` room: the point aimed at is on it) and inside its outline:
+    -- on it, whatever the indoors flag says (an open zeppelin tower's ramp); its points then lead on in order
+    if st and room == nil and st.target == t and st.route then
+        local p = st.route[st.i]
+        local pr = p and p.room and SR.rooms[p.room]
+        if pr and pr.chain and pr.map == map and x >= pr.minx and x <= pr.maxx and y >= pr.miny and y <= pr.maxy
+            and SR.InPoly(pr.poly, x, y) then
+            room, snapped = p.room, true
+        end
     end
     local follow = true
     if not st or st.target ~= t or st.key ~= Key(t) then
@@ -842,6 +1767,62 @@ function SR.Aim(t, map, x, y)
     else
         st.pendRoom, st.pendN = nil, 0
     end
+    -- (live walk) the walk being found in the background (one slice a frame, and one more on each poll) is ready:
+    -- follow it from here
+    -- (round 15) a walk found from outside that reaches you once you are on a stairwell / ramp (a `chain` room):
+    -- its points lead you there, in order; the walk would start again from the 2-D spot under / over you
+    local onChainNow = room and SR.rooms[room] and SR.rooms[room].chain
+    if follow and st.liveJob and onChainNow then
+        if ns.LiveWalk and ns.LiveWalk.Drop then ns.LiveWalk.Drop(st.liveJob) end
+        st.liveJob, st.liveWhy = nil, nil
+    end
+    if follow and st.liveJob and not st.liveJob.done and ns.LiveWalk then
+        local job = st.liveJob
+        if ns.LiveWalk.Run(job, 1) then ns.LiveWalk.Drop(job) end
+    end
+    if follow and st.liveJob and st.liveJob.done then
+        local job, args = st.liveJob, st.liveArgs
+        st.liveJob = nil
+        local why = st.liveWhy
+        st.liveWhy = nil
+        -- (round 16) on a tower's ramp meanwhile: the new walk only when it holds the ramp point you are led to (down
+        -- the ramp: the walk on from its foot), from that point on
+        local cur = st.route and st.route[st.i]
+        local rampAt
+        if job.points and args and cur and cur.ramp and OnRamp(st.route, st.i, player) then
+            local nr = LiveRoute(job, args.map, args.rest, args.pre)
+            for k, v in ipairs(nr) do
+                if v.ramp == cur.ramp and v.ri == cur.ri then rampAt = k break end
+            end
+            if not rampAt then job = { done = true } end
+        end
+        if job.points and args and why == "live" and not rampAt
+            and KeepOld(st, t, st.room, LiveRoute(job, args.map, args.rest, args.pre), player) then
+            -- (planned again on the way, not clearly shorter: the walk you follow stays, LIVE_KEEP)
+            st.at, st.from = Now(), player
+        elseif job.points and args then
+            st.route, st.i, st.how, st.prev, st.off, st.liveOff = LiveRoute(job, args.map, args.rest, args.pre), 1, "live",
+                player, 0, 0
+            st.stuckD = nil
+            if rampAt then st.i = rampAt end
+            -- the walk was found from where you stood a moment ago (a long one takes a few frames): on from the
+            -- farthest of its first points you can walk to straight from here; none (you dropped off a ledge
+            -- meanwhile): planned again at once
+            local moved = st.from and Yards(player, st.from)
+            if moved and moved > SR.LIVE_AT and ns.LiveWalk.Sees and not rampAt and not st.route[1].ramp then
+                local cp, px, py = World(player)
+                local seen
+                for k = 1, math.min(#st.route, SR.LIVE_LOOK) do
+                    local v = st.route[k]
+                    local cv, vx, vy = World(v)
+                    if cp and cv == cp and ns.LiveWalk.Sees(job, px, py, vx, vy) then seen = k end
+                    if not v.live then break end
+                end
+                if seen then st.i = seen else st.replanNow = true end
+            end
+            ns.Bus.Fire("SmartRouteChanged", "live")
+        end
+    end
     if follow then
         local route = st.route
         while st.i < #route do
@@ -856,15 +1837,147 @@ function SR.Aim(t, map, x, y)
             elseif n.gapFar then
                 reached = d ~= nil and d <= (p.r or 3) -- the lift itself: only by standing at it
             else
-                reached = (d and d <= (p.r or 3)) or Passed(player, p, n, room, st.prev)
+                local a = route[st.i - 1] or st.prev
+                if p.live and Hairpin(a, p, n) then
+                    -- (round 12) a live walk's hairpin (a switchback's turn, round a wall's end): its inside is the
+                    -- wall or the drop between the two ramps, and the walking map's cells are too coarse to tell
+                    -- a line past its tip from one into it: only right at the turn and not short of it
+                    reached = d ~= nil and d <= SR.LIVE_AT and AtTurn(player, a, p)
+                else
+                    reached = (d and d <= (p.r or 3)) or Passed(player, p, n, room, st.prev, st.how)
+                    if reached and p.live then reached = LiveSees(route, p, n, player) end
+                    -- (round 13) a live point on a cell with surfaces over each other (a tower's spiral ramp, a
+                    -- bridge over a road) is reached only on its own surface: never from the floor under it
+                    if reached and p.node and OnSurface(p.c, p.node) == false then reached = false end
+                end
             end
             if reached then
+                -- (round 18) a ramp walked down to its foot: the floor tracker followed the walk map's own steps, not
+                -- the ramp, so it may still hold the platform; it starts over from every surface of the cell
+                if p.ramp and p.ri and p.ri < 0 and not n.ramp and ns.LiveWalk then ns.LiveWalk.here = nil end
                 st.prev, st.i, st.off = p, st.i + 1, 0
             else
                 break
             end
         end
-        if st.i < #route then
+        if st.how == "live" then
+            local now, fight = Now(), InCombat()
+            -- (round 16) led along a tower's ramp: never planned again there (its loops lie over each other)
+            local onRamp = OnRamp(route, st.i, player)
+            if onRamp then st.replanNow = nil end
+            -- the point aimed at can't be walked to straight from where you stand now (you went on past it round a
+            -- corner, slid along a wall, stand on another surface): on to the farthest of the next LIVE_LOOK points
+            -- that can; none: planned again from here (at most every LIVE_UNSEEN s). Checked once a cell.
+            local aimP = route[st.i]
+            if SR.LIVE_SEE_AIM and aimP and aimP.live and route.lw and ns.LiveWalk.Sees and ns.LiveWalk.here then
+                local h = ns.LiveWalk.here
+                local key = h.gx * 65536 + h.gy
+                if st.seeKey ~= key or st.seeI ~= st.i then
+                    st.seeKey, st.seeI = key, st.i
+                    local cp, px, py = World(player)
+                    local cv, vx, vy = World(aimP)
+                    if cp and cp == cv and cp == route.lw.cont and not ns.LiveWalk.Sees(route.lw, px, py, vx, vy) then
+                        local seen
+                        for k = st.i + 1, math.min(#route, st.i + SR.LIVE_LOOK) do
+                            local v = route[k]
+                            local cw, wx, wy = World(v)
+                            if cw == cp and ns.LiveWalk.Sees(route.lw, px, py, wx, wy) then seen = k end
+                            if not v.live then break end
+                        end
+                        if seen then
+                            st.prev, st.i, st.off, st.seeI = route[seen - 1], seen, 0, seen
+                        elseif not st.liveJob and now - (SR.unseenAt or -huge) >= SR.LIVE_UNSEEN then
+                            SR.unseenAt, st.replanNow = now, true
+                        end
+                    end
+                end
+            end
+            -- planned again from where you are: after moving LIVE_MOVE yd (every LIVE_EVERY s), at once when off the
+            -- leg (in combat only as far off as before: OFF_YARDS / OFF_EVERY, tos)
+            local off = st.i <= #route and OffLeg(player, st.prev, route[st.i]) or nil
+            if off and off > (fight and SR.OFF_YARDS or SR.LIVE_OFF) then st.liveOff = (st.liveOff or 0) + 1
+            else st.liveOff = 0 end
+            local moved = st.from and Yards(player, st.from)
+            -- stuck: trying to move (sliding along something, running against it) for LIVE_STUCK s without getting
+            -- closer to the point: the walk started on a surface you aren't on (a ledge over you, the hollow under
+            -- it): that one is dropped and the walk planned again from the others
+            local aim = route[st.i]
+            local da = aim and Yards(player, aim)
+            local replanned = false
+            -- (trying to move: moved since the last read, or running against something: the game's speed > 0)
+            local step = st.lastP and Yards(player, st.lastP) or 0
+            local dt = st.lastT and now - st.lastT or 0
+            st.lastP, st.lastT = player, now
+            local trying = (step or 0) > 0.2
+            local running, speed
+            speed = 0
+            do
+                local Co = ns.Compat
+                local ok, _, cur = false, nil, nil
+                if Co and Co.RunSpeed then ok, _, cur = pcall(Co.RunSpeed) end
+                running = ok and type(cur) == "number" and cur > 0
+                if running then speed = cur end
+            end
+            trying = trying or running
+            -- running against something: not moving at all (pressed into a wall, a ledge you can't step off: 2 a
+            -- read) or sliding along it (moving less than LIVE_SLIDE of your speed: 1 a read); LIVE_BLOCKED in a
+            -- row = stuck at once, also while a new walk is still being found (it starts on the same wrong surface)
+            if running and dt > 0 and da and da > SR.LIVE_AT then
+                local s = step or 0
+                if s <= SR.LIVE_STILL then st.blockN = (st.blockN or 0) + 2 st.blockAt = now
+                elseif s < speed * dt * SR.LIVE_SLIDE then st.blockN = (st.blockN or 0) + 1 st.blockAt = now
+                else st.blockN = 0 end
+            else
+                st.blockN = 0
+            end
+            if da and not fight and not onRamp then
+                if st.blockN >= SR.LIVE_BLOCKED then
+                    st.blockN = 0
+                    local lw = route.lw
+                    -- (round 17) the step you ran into is remembered for the session: later walks go round it
+                    if lw and ns.LiveWalk.Block then
+                        local cp, px, py = World(player)
+                        local ca, ax, ay = World(aim)
+                        if cp and cp == ca and cp == lw.cont then ns.LiveWalk.Block(lw, px, py, ax, ay) end
+                    end
+                    if lw and ns.LiveWalk.Doubt then ns.LiveWalk.Doubt(lw) end
+                    -- (not kept while the new walk is found: that route is the one you are stuck on; a quick
+                    -- short walk from the surfaces left leads meanwhile)
+                    st.how = "stuck"
+                    st = NewPlan(t, player, indoors, room, "stuck", snapped)
+                    st.offAt = now
+                    replanned = true
+                elseif not st.stuckD or st.stuckI ~= st.i or da < st.stuckD - SR.LIVE_GAIN then
+                    st.stuckD, st.stuckI, st.stuckTry = da, st.i, 0
+                else
+                    if trying then st.stuckTry = (st.stuckTry or 0) + dt end
+                    if st.stuckTry >= SR.LIVE_STUCK and not st.liveJob then
+                        -- (also with no other surface to try: planned again from right here, e.g. after a drop
+                        -- off a ledge while the walk was still being found)
+                        local lw = route.lw
+                        if lw and ns.LiveWalk.Doubt then ns.LiveWalk.Doubt(lw) end
+                        st = NewPlan(t, player, indoors, room, "stuck", snapped)
+                        st.offAt = now
+                        replanned = true
+                    end
+                end
+            end
+            -- (round 13) the walk is used up but the goal is pinned to a surface you aren't on (under a tower's
+            -- platform): planned again from here (at most every LIVE_UNSEEN s), up to it
+            local gp = route[st.i]
+            if gp and gp.goal and gp.pin and not replanned and not st.liveJob and not onRamp
+                and now - (SR.pinAt or -huge) >= SR.LIVE_UNSEEN then
+                local cg = World(gp)
+                if cg and OnPin(cg, gp.pin) == false then SR.pinAt, st.replanNow = now, true end
+            end
+            if not replanned and not st.liveJob and not onRamp and (st.replanNow
+                or (st.liveOff >= SR.OFF_POLLS and now - st.at >= (fight and SR.OFF_EVERY or SR.LIVE_OFF_EVERY))
+                or (not fight and moved and moved >= SR.LIVE_MOVE and now - st.at >= SR.LIVE_EVERY)) then
+                st.replanNow = nil
+                st = NewPlan(t, player, indoors, room, st.liveOff >= SR.OFF_POLLS and "off" or "live", snapped)
+                st.offAt = now
+            end
+        elseif st.i < #route then
             local off = OffLeg(player, st.prev, route[st.i])
             -- P5: on a walk, back to it from 20 yd off (every 3 s at most); in combat as before (tos)
             local onWalk = st.how == "walk" and not InCombat()
@@ -893,7 +2006,7 @@ function SR.Straight(t)
 end
 
 function SR.Reset()
-    SR.state = nil
+    SR.state, SR.unseenAt = nil, nil
 end
 
 -- ------------------------------------------------------------------ texts
@@ -908,14 +2021,24 @@ function SR.Hint(p)
 end
 
 -- "Abbey door > Yard > Goal" for the arrow's tooltip (from the current point on).
+SR.ROUTE_PARTS = 4
 function SR.RouteText()
     local st = SR.state
     if not st or not st.route then return nil end
-    local parts = {}
+    -- (beta.5 look check #1) a part equal to the one before is skipped (a tower ramp's 20 points, "Go around" at every
+    -- live turn); at most SR.ROUTE_PARTS parts, then "..." before the goal
+    local parts, goal = {}, nil
     for k = st.i, #st.route do
         local p = st.route[k]
-        parts[#parts + 1] = p.goal and ns.L.VIA_GOAL or SR.Hint(p)
+        if p.goal then goal = ns.L.VIA_GOAL break end
+        local h = SR.Hint(p)
+        if h ~= parts[#parts] then parts[#parts + 1] = h end
     end
+    if #parts > SR.ROUTE_PARTS then
+        for k = #parts, SR.ROUTE_PARTS + 1, -1 do parts[k] = nil end
+        parts[#parts + 1] = "..."
+    end
+    if goal then parts[#parts + 1] = goal end
     if #parts < 2 then return nil end
     return table.concat(parts, " > ")
 end

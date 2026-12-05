@@ -88,6 +88,7 @@ if not W.roadCells then print("walkbake: SPF copy has no Data/RoadCells.lua: no 
 -- the addon's own SmartRoute with the built connector rooms: a leg with an end inside a room (by its outline, also
 -- when the step has no `room` key) is the connectors' job, like a step with its own via
 local SR
+local connZ = {}   -- connector id -> its height (packs-src\connectors key z)
 do
     local sns = {
         Bus = { Fire = function() end, On = function() end },
@@ -107,6 +108,18 @@ do
     SR = sns.SmartRoute
     SR.Build()
     W:SetRooms(SR)   -- (smart walk) no piece through one of our own building outlines
+    -- (round 17) the connectors' own heights (key z, checked but not compiled): a walk from a building's way out
+    -- starts on that floor (Stormwind's Cathedral door at z 102 over the canal floor at z 60)
+    local ccChunk = loadfile(toolsDir .. "/connectors.lua")
+    local okCC, CC = false, nil
+    if ccChunk then okCC, CC = pcall(ccChunk, "--lib", toolsDir) end
+    if okCC and type(CC) == "table" and CC.LoadAll then
+        for _, data in ipairs((CC.LoadAll(repo .. "/packs-src/connectors"))) do
+            for _, c in ipairs(data.connectors or {}) do
+                if type(c) == "table" and c.id and type(c.z) == "number" then connZ[c.id] = c.z end
+            end
+        end
+    end
 end
 
 -- a compiled route file, run in an empty sandbox that only offers RegisterPack
@@ -180,12 +193,14 @@ local function OuterOf(id)
     return best
 end
 local function Linked(a, b)
-    for _, e in ipairs(SR.adj[a] or {}) do if e.to == b then return e end end
+    local l = SR.adj[a] or {}   -- flat { to, cost, ... } (cost false = by distance)
+    for i = 1, #l, 2 do if l[i] == b then return { to = b, cost = l[i + 1] or nil } end end
     return nil
 end
 local function NodeStop(n)
     local c = n.src
-    return { map = c.map, x = c.x, y = c.y, z = n.kind == "lift" and W:DockZ(c.map, c.x, c.y, n.id) or nil, node = n }
+    return { map = c.map, x = c.x, y = c.y, z = n.kind == "lift" and W:DockZ(c.map, c.x, c.y, n.id) or connZ[n.id] or nil,
+        node = n }
 end
 local function Dist(p, q)
     local ax, ay, ca = W:ToWorld(p.map, p.x, p.y)
@@ -249,9 +264,10 @@ local function Lifts()
     for id, n in pairs(SR.nodes) do if n.kind == "lift" then ids[#ids + 1] = id end end
     table.sort(ids)
     for _, id in ipairs(ids) do
-        for _, e in ipairs(SR.adj[id] or {}) do
-            local v = SR.nodes[e.to]
-            if v and v.kind == "lift" then lifts[#lifts + 1] = { u = SR.nodes[id], v = v, cost = e.cost or 0 } end
+        local l = SR.adj[id] or {}
+        for i = 1, #l, 2 do
+            local v = SR.nodes[l[i]]
+            if v and v.kind == "lift" then lifts[#lifts + 1] = { u = SR.nodes[id], v = v, cost = l[i + 1] or 0 } end
         end
     end
     return lifts

@@ -1446,6 +1446,26 @@ local function DrawState(m)
     UI.stateText:SetPoint("RIGHT", UI.area, "RIGHT", -Pad() * 2, 0)
     UI.stateText:SetText(text)
     UI.endLine:SetText(line or "")
+    if not small then
+        -- (messy-play fix: a notice takes the last line under the card; a low window moves the icon up, and drops it
+        -- when even that doesn't fit, so the card never runs under the notice)
+        local iconH = UI.stateIcon:GetHeight() or 32
+        local rest = 6 + (UI.stateText:GetStringHeight() or LH()) + (line and 6 + (UI.endLine:GetStringHeight() or LG()) or 0)
+            + (label and 8 + (UI.endButton:GetHeight() or LH()) or 0)
+        local room = (UI.area:GetHeight() or 0) - ((ns.Notice and ns.Notice.Top()) and LH() + 2 or 0)
+        local top = math.min(LH(), math.floor(room - iconH - rest))
+        UI.stateIcon:ClearAllPoints()
+        if top >= 2 then
+            UI.stateIcon:SetPoint("TOP", UI.area, "TOP", 0, -top)
+        else
+            UI.stateIcon:Hide()
+            UI.stateIcon:SetPoint("TOP", UI.area, "TOP", 0, -LH())
+            UI.stateText:ClearAllPoints()
+            UI.stateText:SetPoint("TOP", UI.area, "TOP", 0, -math.max(2, math.min(LH(), math.floor(room - rest + 6))))
+            UI.stateText:SetPoint("LEFT", UI.area, "LEFT", Pad() * 2, 0)
+            UI.stateText:SetPoint("RIGHT", UI.area, "RIGHT", -Pad() * 2, 0)
+        end
+    end
     UI.endLine:ClearAllPoints()
     UI.endLine:SetPoint("TOP", UI.stateText, "BOTTOM", 0, small and -2 or -6)
     UI.endLine:SetPoint("LEFT", UI.area, "LEFT", Pad() * 2, 0)
@@ -2416,16 +2436,20 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "side goals", fn = function(h)
         if g.side then
             n = n + 1
             if type(g.text) ~= "string" or g.text == "" then h.Problem("side goals: line " .. i .. " has no text") end
-            -- (goal i sits on line i + row.lineOff: a waits countdown line comes first; messy-play fix, 2026-12-03)
-            local ln = row.lines and row.lines[i + (row.lineOff or 0)]
-            -- (the kind tile, or the item's picture in its place: messy-play fix)
-            -- (a line the small window leaves out, text hidden, needs no icon: messy-play fix, 2026-11-29)
-            if ln and g.kind and not g.done and not ln.pin:IsShown() and not (ln.icon and ln.icon:IsShown())
-                and not (ln.text and not ln.text:IsShown()) then
-                h.Problem("side goals: line " .. i .. " has no icon")
-            end
         end
         if g.more and n ~= UI.SIDE_MAX then h.Problem("side goals: \"more\" line after " .. n .. " lines") end
+    end
+    -- every open side goal as drawn has its icon. The drawn list (row.drawnGoals), not the model's: finished goals
+    -- fold into one "n done" line on top and a cut window drops the last ones, so model goal i isn't line i
+    -- (messy-play fix, 2026-12-05); goal i sits on line i + row.lineOff (a waits countdown line comes first)
+    for i, g in ipairs(row.drawnGoals or m.rows[1].goals or {}) do
+        local ln = row.lines and row.lines[i + (row.lineOff or 0)]
+        -- (the kind tile, or the item's picture in its place: messy-play fix)
+        -- (a line the small window leaves out, text hidden, needs no icon: messy-play fix, 2026-11-29)
+        if g.side and ln and g.kind and not g.done and not ln.pin:IsShown() and not (ln.icon and ln.icon:IsShown())
+            and not (ln.text and not ln.text:IsShown()) then
+            h.Problem("side goals: line " .. i .. " has no icon")
+        end
     end
     h.Info("side goals: " .. n .. " shown")
 end }

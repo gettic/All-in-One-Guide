@@ -30,6 +30,12 @@ function AllinOneGuide.RegisterPack(header, routes)
     if res and ns.PackLoader and ns.PackLoader.Registered then ns.PackLoader.Registered(header.id) end
     return res, why
 end
+-- (smart walk live) the walking map addon AllinOneGuide_WalkMap (LoadOnDemand, data only) registers each continent
+function AllinOneGuide.RegisterWalkMap(continent, data)
+    if not (ns.LiveWalk and ns.LiveWalk.Register) then return false end
+    local ok, res = pcall(ns.LiveWalk.Register, continent, data)
+    return ok and res or false
+end
 function AllinOneGuide.RegisterSpots(packId, targets)
     if not (ns.Spots and ns.Spots.Register) then return false end
     local ok, res = pcall(ns.Spots.Register, packId, targets)

@@ -26,6 +26,7 @@ local TR = {
     FP_MATCH = 60,      -- yards: a QuestieDB flight master this close to a taxi node is that node's flight master
     STEP_MATCH = 80,    -- yards: a fly / getfp step this close to a flight master gets its node
     DOCK_R = 25, TO_R = 60,
+    AT_R = 8,           -- yards: a dock on a tower's platform (legs.lua at / z): reached this close, on top
     CLASSIC_ROUTE_MAX = 10000,   -- route ids above this are WoW Forever's new lines: confirmed = false
     SIDES = { Alliance = "A", Horde = "H" },
 }
@@ -260,7 +261,18 @@ function TR.Build(spf, q, legsDef, date, maps)
     table.sort(src.flights, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
     -- boats, zeppelins, tram (lifts stay smart arrow connectors; the user's answer, 2026-11-30)
     local keyOf, mapOf = {}, {}
-    for d, def in pairs(legsDef.docks or {}) do keyOf[d], mapOf[d] = def[1], def.map end
+    local atOf = {}
+    for d, def in pairs(legsDef.docks or {}) do
+        keyOf[d], mapOf[d] = def[1], def.map
+        -- (round 13) a tower's platform: where you board (map percent) and its height
+        if type(def.at) == "table" and type(def.z) == "number" then atOf[d] = { def.at[1], def.at[2], def.z } end
+    end
+    -- a leg's dock / landing point: the platform with its height (5th value) when legs.lua has one
+    local function DockPt(sd, r, rAt)
+        local a = atOf[sd.spf]
+        if a then return { sd.map, a[1], a[2], rAt or r, a[3] } end
+        return { sd.map, sd.x, sd.y, r }
+    end
     for _, rid in ipairs(Sorted(spf.routes)) do
         local r = spf.routes[rid]
         if r.kind == "boat" or r.kind == "zeppelin" or r.kind == "tram" then
@@ -314,7 +326,7 @@ function TR.Build(spf, q, legsDef, date, maps)
                                 src.legs[#src.legs + 1] = {
                                     id = keyOf[A.spf] .. ">" .. keyOf[B.spf], kind = r.kind,
                                     faction = r.faction == "Alliance" and "Alliance" or r.faction == "Horde" and "Horde" or "both",
-                                    dock = { A.map, A.x, A.y, TR.DOCK_R }, to = { B.map, B.x, B.y, TR.TO_R },
+                                    dock = DockPt(A, TR.DOCK_R, TR.AT_R), to = DockPt(B, TR.TO_R),
                                     every = R1(every), rideMin = R1(secs / 60), cross = A.cont ~= B.cont or nil,
                                     route = rid, src = "spf", seen = date, confirmed = route.confirmed,
                                 }

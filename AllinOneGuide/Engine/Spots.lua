@@ -27,7 +27,7 @@ local SP = {
     OUT = 120,           -- farther than this from every spot ...
     OUT_POLLS = 2,       -- ... for this many polls = back to the smart arrow
     MIN_RESP = 120, MAX_RESP = 900, MAX_SAVE = 200,
-    data = {}, maps = {}, cache = {}, cleared = {}, tours = {}, state = nil, inCombat = false, clears = 0,
+    cache = {}, cleared = {}, state = nil, inCombat = false, clears = 0,   -- (data / maps / tours: made on first read)
     stats = { polls = 0, picks = 0, advances = 0, cleared = 0 },
 }
 SP.CLEAR_R = SP.ARRIVE   -- (old name, kept for the stand-in radius and older tests)
@@ -38,7 +38,80 @@ local function Num(v) return type(v) == "number" and v == v end
 local entries = {}   -- parsed entry walks per list key (Entries below; cleared by RegisterTours)
 
 -- ------------------------------------------------------------------ data
+-- (login speed fix 2026-12-05) Routes\Spots.lua hands its data over as one packed text (SP.Later): unpacked into the
+-- same Register / RegisterTours calls on the first spot lookup (For / Stand / Check) or the next Register, not at
+-- login. Same calls, same order. Format: tools\import\spots.lua SP.Compile (tab-separated lines P / target / T / W).
+SP.later, SP.unpackBad = {}, 0
+function SP.Unpack(text)
+    local packs, tours, bad = {}, {}, 0
+    local targets, tour
+    for line in text:gmatch("[^\r\n]+") do
+        local k = line:sub(1, 1)
+        if k:match("%d") then
+            local key, v = line:match("^(%d+@%d+)\t(.*)$")
+            if key and targets then targets[key] = v else bad = bad + 1 end
+        elseif k == "P" then
+            local pack = line:match("^P\t(.+)$")
+            if pack then
+                targets = {}
+                packs[#packs + 1] = { pack, targets }
+            else bad = bad + 1 end
+        elseif k == "T" then
+            local key, o, d, e = line:match("^T\t([^\t]+)\t([^\t]+)\t([^\t]*)\t(.*)$")
+            if key then
+                tour = { o = o }
+                if d ~= "" then tour.d = d end
+                if e ~= "" then tour.e = e end
+                tours[key] = tour
+            else tour = nil bad = bad + 1 end
+        elseif k == "W" then
+            local s, walk = line:match("^W\t([^\t]+)\t(.+)$")
+            if s and tour then
+                tour.w = tour.w or {}
+                tour.w[s] = walk
+            else bad = bad + 1 end
+        else
+            bad = bad + 1
+        end
+    end
+    return packs, next(tours) and tours or nil, bad
+end
+local function Expand()
+    if not SP.later[1] then return end
+    local list = SP.later
+    SP.later = {}
+    for _, text in ipairs(list) do
+        local ok, packs, tours, bad = pcall(SP.Unpack, text)
+        if ok then
+            for _, p in ipairs(packs) do SP.Register(p[1], p[2]) end
+            if tours then SP.RegisterTours(tours) end
+            SP.unpackBad = SP.unpackBad + bad
+        else
+            SP.unpackBad = SP.unpackBad + 1
+        end
+    end
+end
+SP.Expand = Expand
+-- SP.data / SP.maps / SP.tours appear on their first read, with the packed data unpacked into them (any reader:
+-- the lookups below, the self-test, tools and tests)
+local LAZY = { data = true, maps = true, tours = true }
+setmetatable(SP, { __index = function(t, k)
+    if not LAZY[k] then return nil end
+    rawset(t, "data", rawget(t, "data") or {})
+    rawset(t, "maps", rawget(t, "maps") or {})
+    rawset(t, "tours", rawget(t, "tours") or {})
+    Expand()
+    return rawget(t, k)
+end })
+function SP.Later(text)
+    if type(text) ~= "string" then return false end
+    SP.later[#SP.later + 1] = text
+    SP.cache, SP.stand = {}, {}
+    return true
+end
+
 function SP.Register(packId, targets)
+    Expand()
     if type(packId) ~= "string" or type(targets) ~= "table" then return false end
     for k, v in pairs(targets) do
         if type(k) == "string" and type(v) == "string" and k:match("^%d+@%d+$") then
@@ -58,6 +131,7 @@ end
 -- o = "npc#i npc#i ..." (the round), d = spots left out (boxed in), w = { ["npc#i"] = "x,y[,HINT];..." } the
 -- walk from the spot before in the round to this one (map %; a hint key only where it changes).
 function SP.RegisterTours(tours)
+    Expand()
     if type(tours) ~= "table" then return false end
     for k, v in pairs(tours) do
         if type(k) == "string" and type(v) == "table" and type(v.o) == "string" then SP.tours[k] = v end
@@ -154,6 +228,7 @@ end
 -- where the walk starts: a building's way out; empty = straight). Parsed once per list key.
 SP.ENTRY = 60   -- yards: the player this close to an entry's start uses it
 local function Entries(key, map)
+    if SP.later[1] then Expand() end
     local hit = entries[key]
     if hit ~= nil then return hit or nil end
     local tour = SP.tours[key]
@@ -222,6 +297,7 @@ end
 
 -- The step's spots in round order (our own tables, cached per mob list + map), or nil.
 function SP.For(t)
+    if SP.later[1] then Expand() end
     local ids = SP.Ids(t)
     if not ids then return nil end
     local key = table.concat(ids, "|") .. "@" .. t.map
@@ -260,6 +336,7 @@ function SP.Stand(t)
     if type(t) ~= "table" or (Num(t.map) and Num(t.x) and Num(t.y)) then return t end
     local ids = Mobs(t)
     if not ids then return nil end
+    if SP.later[1] then Expand() end
     local pm, px, py
     if ns.Geo and ns.Geo.Player then pm, px, py = ns.Geo.Player() end
     local maps = {}
@@ -640,8 +717,10 @@ ns.Events.On("PLAYER_LOGOUT", SP, function() SP.Save() end, "spots")
 -- In-game self-test: data loaded, the state is sane.
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "spots", fn = function(h)
     h.Count()
+    Expand()
     local n = 0
     for _ in pairs(SP.data) do n = n + 1 end
+    if SP.unpackBad > 0 then h.Problem(("spots: %d bad lines in the packed data"):format(SP.unpackBad)) end
     local st = SP.state
     if st and st.active and (not st.cur or st.cur < 1 or st.cur > #st.spots) then h.Problem("spots: target outside the list") end
     if st and st.active and not (ns.Arrow and ns.Arrow.target == st.target) then

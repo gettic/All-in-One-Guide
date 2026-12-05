@@ -1,0 +1,919 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
+-- Live walking map (smart walk live, 2026-12-04): flattens Shortest Path Forever's walking grid (a LOCAL copy, read
+-- through tools\import\spfwalk.lua; SPF is GPL-3.0-or-later by Cillian Berragan, credited) into a walking map of each
+-- continent for the addon's live router (Engine\LiveWalk.lua), written as AllinOneGuide_WalkMap\WalkMap<c>.lua.
+-- Per cell (SPF's own cells, 8.33 yd) up to 4 surfaces (layer 0 = dry, open air, most steps; then a road under a
+-- bridge, a cave under a hill, a city's lower ring), each with its kind (ground / road / water / roofed) and the steps
+-- out of it onto the 8 next cells' surfaces (one-way ones too: a drop off a ledge). Roofed = SPF's ceiling data says
+-- a building is over it; road = SPF Data\RoadCells.lua cover (never RoadEdges / RoadNodeCoverage). Walkable pieces
+-- smaller than WM.ISLAND nodes (roof tops, ledges) are left out.
+-- Encoding (FORMAT.md section 11): per SPF cluster (64 x 64 cells, x-major) layer 0 as a palette + run-length string
+-- in a printable 88-letter alphabet (or one number when the whole cluster is one value), and the cells with more
+-- (WM.Record) in a second string.
+-- Use (luajit): luajit tools\import\walkmap.lua <SPF folder> <cache folder> <out folder> [--maps 0,1] [--box map,x0,y0,x1,y1]
+local ffi = require("ffi")
+local floor, max, abs = math.floor, math.max, math.abs
+
+local WM = {}
+-- kinds:
+WM.BLOCKED, WM.GROUND, WM.ROAD, WM.WATER, WM.ROOF = 0, 1, 2, 3, 4
+-- the 8 ways, d = 1..8
+WM.D8 = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, 1 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { 1, -1 } }
+WM.ISLAND = 150        -- a walkable pocket smaller than this many cells, joined to nothing, is blocked
+WM.FORMAT = 3          -- data format (Engine\LiveWalk.lua reads only this one: FORMAT.md section 11)
+WM.GROUND_FIRST = 2000 -- layer order score of the surface on the land itself (below "part of the big land" 4000)
+-- (88 letters: printable ASCII from '#' (35) on, without '[', '\' and ']', so the strings sit in [[ ]] untouched)
+do
+    local a = {}
+    for c = 35, 126 do if c ~= 91 and c ~= 92 and c ~= 93 and #a < 88 then a[#a + 1] = string.char(c) end end
+    WM.ALPHA = table.concat(a)
+end
+assert(#WM.ALPHA == 88, "alphabet " .. #WM.ALPHA)
+WM.ESC = 87            -- letter 87 + 2 letters = a long run (count < 88 * 88)
+
+local function key(k, n) return k * 100000 + n end
+
+-- ------------------------------------------------------------------ several levels (2026-12-04, round 2)
+-- A cell can have up to WM.LAYERS surfaces (a road under a bridge, a cave under a hill, a wall walk over a yard, the
+-- floors of a city). Layer 0 is the one above (the open-air surface you stand on outdoors); layers 1-3 are the others.
+-- Only surfaces of a walkable piece of at least WM.ISLAND nodes count (a flood over SPF's own steps).
+WM.LAYERS = 4
+local oK, oN, oC = {}, {}, {}
+-- the node keys one step (dx, dy) from node (k, n) at global cell (gx, gy) reaches
+local function DirSteps(W, st, k, n, gx, gy, dx, dy, out)
+    local ok, cnt = pcall(W.PG.neighbours, st, k, n, gx, gy, dx, dy, true, oK, oN, oC, false)
+    local c = 0
+    if ok then for q = 1, cnt do c = c + 1 out[c] = key(oK[q], oN[q]) end end
+    return c
+end
+
+WM.SAME = 5            -- yd: surfaces of a cell this close in height, with steps the same ways, joined both ways within NEAR_STEPS steps, are one
+                       -- floor (a steep slope sampled twice); the layer steps only where all of them do (never where
+                       -- only one can)
+WM.NEAR_STEPS = 3
+-- (round 19) a step of SPF's onto another surface of the next cell this many yd or more under you that the layer's
+-- one step that way doesn't take (a drop off a roofed walk into Stormwind's canal) is kept as an extra one-way step
+WM.DROP_DZ = 3
+WM.DROP_NEAR = 6       -- ... and only when the layers' own steps don't reach that surface within this many steps
+WM.DROP_MAX = 12       -- ... and less than this many yd down (a deeper fall is no walk: the wander test's WALKER_DROP)
+WM.DROP_WET = 7        -- ... into water only less than this many yd down (off a canal's walkway into the canal, Stormwind;
+                       -- not off a pier into the sea under it: the pier is the way, Auberdine)
+-- can node b (same cell) be walked to from node a within NEAR_STEPS steps, staying round the cell?
+local nearBuf = {}
+local function Near(W, st, k, a, b, gx, gy)
+    local seen, q, head = { [key(k, a)] = true }, { { k, a, 0 } }, 1
+    local target = key(k, b)
+    while q[head] do
+        local e = q[head] head = head + 1
+        if e[3] < WM.NEAR_STEPS then
+            for i = 1, W:Steps(st, e[1], e[2], nearBuf) do
+                local s = nearBuf[i]
+                local kk = key(s[1], s[2])
+                if kk == target then return true end
+                if not seen[kk] then
+                    local sx, sy = W:Global(st, s[1], s[2])
+                    if abs(sx - gx) <= 1 and abs(sy - gy) <= 1 then
+                        seen[kk] = true
+                        q[#q + 1] = { s[1], s[2], e[3] + 1 }
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- The layered surfaces of every cell and their steps.
+--   G.node[idx]  layer 0 node key + 1; G.extra[idx] = { key1, key2, key3 } (layers 1..)
+--   G.kind[idx] / G.mask[idx] layer 0 kind and its both-ways steps onto the next cells' layer 0 (the old 2-D map)
+--   G.lk[idx * 4 + l] layer l's kind (l >= 1), G.ln[idx * 4 + l] 16-bit forward links (4 dirs x 4 target layers)
+-- (round 12) a street in a city whose open streets SPF's ceiling data roofs (a connector room with `openRoofs`:
+-- Stormwind): a roofed spot whose ceiling is STREET_CEIL yd or more up and that is open (no roof there, or as high a
+-- one) on two opposite sides - an overhang, an arch, the gate - is open ground; a house's floor (ceiling 2-8 yd, the
+-- Gilded Rose) stays a house. The same rule as the test judge (routing_wander.lua). WM.streetRooms = { { map, poly } }
+WM.STREET_CEIL = 10
+WM.streetRooms = {}
+local function InPoly(poly, x, y)
+    local inside, j = false, #poly
+    for i = 1, #poly do
+        local xi, yi, xj, yj = poly[i][1], poly[i][2], poly[j][1], poly[j][2]
+        if ((yi > y) ~= (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi) then inside = not inside end
+        j = i
+    end
+    return inside
+end
+local streetMemo, sbuf = {}, {}
+function WM.Street(W, st, k, n)
+    if not WM.streetRooms[1] then return false end
+    local id = st.map * 1e9 + key(k, n)
+    local v = streetMemo[id]
+    if v ~= nil then return v end
+    v = false
+    local wx, wy = W:NodeWorld(st, k, n)
+    local inCity = false
+    for _, r in ipairs(WM.streetRooms) do
+        local x, y = W:ToMap(r.map, wx, wy)
+        if x and InPoly(r.poly, x, y) then inCity = true break end
+    end
+    if inCity then
+        local roofed, gap = W:Roofed(st, k, n)
+        if not roofed then v = true
+        -- (round 13) on one of the city's own street lines (room key streets, tools\import\streets.lua)
+        elseif WM.streets and WM.ST.On(WM.streets, st.map, wx, wy, st.z[k][n + 1]) then v = true
+        elseif gap and gap >= WM.STREET_CEIL then
+            local open = {}
+            for i = 1, W:Steps(st, k, n, sbuf) do
+                local s = sbuf[i]
+                local r2, g2 = W:Roofed(st, s[1], s[2])
+                if not r2 or (g2 and g2 >= WM.STREET_CEIL) then open[s[3] * 3 + s[4]] = true end
+            end
+            for dx = -1, 1 do for dy = -1, 1 do
+                if (dx ~= 0 or dy ~= 0) and open[dx * 3 + dy] and open[-dx * 3 - dy] then v = true end
+            end end
+        end
+    end
+    streetMemo[id] = v
+    return v
+end
+
+-- (tos B9, 2026-12-05) the known exploit places on continent `cont`: packs-src/known-exploits.lua `places = { { uiMap,
+-- x, y, r yards } }` (r 10 when missing, as tools/pathcheck.lua) -> { { c, x, y, r, id = "<entry id>#<n>" } } in world
+-- yards. WM.EXPLOITS: the file (run from the repository folder); WM.places: the list once read
+WM.EXPLOITS = "packs-src/known-exploits.lua"
+function WM.Places(W, cont)
+    if not WM.places then
+        WM.places = {}
+        local fn = loadfile(WM.EXPLOITS)
+        local list = fn and fn() or {}
+        for _, x in ipairs(list) do
+            for k, pl in ipairs(x.places or {}) do
+                local wx, wy, c = W:ToWorld(pl[1], pl[2], pl[3])
+                assert(wx, ("known exploit place %s#%d: map %s unknown"):format(tostring(x.id), k, tostring(pl[1])))
+                WM.places[#WM.places + 1] = { c = c, x = wx, y = wy, r = pl[4] or 10, id = tostring(x.id) .. "#" .. k }
+            end
+        end
+    end
+    local out = {}
+    for _, p in ipairs(WM.places) do if p.c == cont then out[#out + 1] = p end end
+    return out
+end
+
+function WM.Extract(W, map, box, log)
+    local st = W:State(map)
+    local C, ny = st.C, st.ny
+    local GX, GY = st.GX, st.GY
+    local N = GX * GY
+    local gx0, gy0, gx1, gy1 = 0, 0, GX - 1, GY - 1
+    if box then
+        gx0, gy0 = max(0, floor((box[1] - st.x0) / st.cs)), max(0, floor((box[2] - st.y0) / st.cs))
+        gx1, gy1 = math.min(GX - 1, floor((box[3] - st.x0) / st.cs)), math.min(GY - 1, floor((box[4] - st.y0) / st.cs))
+    end
+    local t0 = os.clock()
+    local function In(gx, gy) return gx >= gx0 and gx <= gx1 and gy >= gy0 and gy <= gy1 end
+    -- pass 1: every node, its cell, and the walkable piece it belongs to (flood over SPF's steps)
+    local kx0, kx1, ky0, ky1 = floor(gx0 / C), floor(gx1 / C), floor(gy0 / C), floor(gy1 / C)
+    local clusters, comp, maxN = {}, {}, {}
+    for kx = kx0, kx1 do
+        for ky = ky0, ky1 do
+            local k = kx * ny + ky
+            if W.PG.grid(st, k) then
+                local m = -1
+                for lc = 0, C * C - 1 do
+                    for _, n in ipairs(W:CellNodes(st, k, lc)) do if n > m then m = n end end
+                end
+                if m >= 0 then
+                    clusters[#clusters + 1] = k
+                    maxN[k] = m
+                    comp[k] = ffi.new("int32_t[?]", m + 1)
+                end
+            end
+        end
+    end
+    local total = 0
+    for _, k in ipairs(clusters) do total = total + maxN[k] + 1 end
+    local qk, qn = ffi.new("int32_t[?]", total + 1), ffi.new("int32_t[?]", total + 1)
+    local size, edgeHit, joins = { 0 }, {}, {}
+    local buf = {}
+    local id = 1
+    -- (SPF keeps only so many clusters decoded: every read decodes again when needed)
+    local function Valid(k, n)
+        local val = W.PG.grid(st, k)
+        return val and val[n + 1] ~= nil and val[n + 1] ~= 0
+    end
+    for ci, k in ipairs(clusters) do
+        local ck = comp[k]
+        for n0 = 0, maxN[k] do
+            if ck[n0] == 0 and Valid(k, n0) and In(W:Global(st, k, n0)) then
+                do
+                    id = id + 1
+                    ck[n0] = id
+                    qk[0], qn[0] = k, n0
+                    local head, tail = 0, 1
+                    local hit = false
+                    while head < tail do
+                        local vk, vn = qk[head], qn[head]
+                        head = head + 1
+                        W.PG.grid(st, vk)
+                        local vx, vy = W:Global(st, vk, vn)
+                        if vx == gx0 or vy == gy0 or vx == gx1 or vy == gy1 then hit = true end
+                        for q = 1, W:Steps(st, vk, vn, buf) do
+                            local s = buf[q]
+                            local ca = comp[s[1]]
+                            if ca and s[2] <= maxN[s[1]] and ca[s[2]] == 0 then
+                                W.PG.grid(st, s[1])
+                                local sx, sy = W:Global(st, s[1], s[2])
+                                if In(sx, sy) then
+                                    ca[s[2]] = id
+                                    qk[tail], qn[tail] = s[1], s[2]
+                                    tail = tail + 1
+                                end
+                            elseif ca and s[2] <= maxN[s[1]] and ca[s[2]] ~= id then
+                                -- a step onto a piece found before (one way: a drop off a ledge, a slope)
+                                local o = joins[id]
+                                if not o then o = {} joins[id] = o end
+                                o[ca[s[2]]] = true
+                            end
+                        end
+                    end
+                    size[id] = tail
+                    edgeHit[id] = hit and box ~= nil
+                end
+            end
+        end
+        if log and #clusters > 20 and (ci % 50 == 0) then log(("map %d flood: %d/%d clusters, %.0f s"):format(map, ci, #clusters, os.clock() - t0)) end
+    end
+    -- a piece is kept when it is big, or when you can walk (or drop) from it onto a kept piece: pieces only reach
+    -- pieces found before them, so one pass in order settles it (a hollow you can only drop into from a ledge but
+    -- walk out of is no island)
+    local keep = {}
+    for c = 2, id do
+        local ok = (size[c] or 0) >= WM.ISLAND or edgeHit[c] or false
+        if not ok and joins[c] then
+            for o in pairs(joins[c]) do if keep[o] then ok = true break end end
+        end
+        keep[c] = ok
+    end
+    -- (never the land under a city: SPF keeps it joined to the land round it, no player gets there; W:Buried)
+    -- (tos B9) nor a known exploit place (packs-src/known-exploits.lua `places`): the live arrow never leads there
+    local places = WM.Places(W, map)
+    local function Kept(k, n)
+        local c = comp[k] and comp[k][n] or 0
+        if not (c > 0 and keep[c] == true and not W:Buried(st, k, n)) then return false end
+        if places[1] then
+            local x, y = W:NodeWorld(st, k, n)
+            for _, p in ipairs(places) do
+                if (x - p.x) ^ 2 + (y - p.y) ^ 2 <= p.r * p.r then return false end
+            end
+        end
+        return true
+    end
+    -- pass 2: the layers of each cell (best first: dry, open air, most steps, the ground)
+    local node = ffi.new("int32_t[?]", N)
+    local kind = ffi.new("uint8_t[?]", N)
+    local mask = ffi.new("uint8_t[?]", N)
+    local extra, lk, ln, members = {}, {}, {}, {}
+    local ground = ffi.new("uint8_t[?]", N)
+    local layerOf = {}   -- node key -> layer index (in its cell)
+    local merged = 0
+    local function KindOf(k, n)
+        if W:Wet(st, k, n) then return WM.WATER end
+        if W:Roofed(st, k, n) and not WM.Street(W, st, k, n) then return WM.ROOF end
+        if W:Road(st, k, n) >= 0.5 then return WM.ROAD end
+        return WM.GROUND
+    end
+    local dropped, multi = 0, 0
+    for _, k in ipairs(clusters) do
+        local kx, ky = floor(k / ny), k % ny
+        for lc = 0, C * C - 1 do
+            local gx, gy = kx * C + floor(lc / C), ky * C + lc % C
+            if In(gx, gy) then
+                local list = {}
+                for i, n in ipairs(W:CellNodes(st, k, lc)) do
+                    if Kept(k, n) then
+                        local cnt = W:Steps(st, k, n, buf)
+                        local dirs, deg, dm = {}, 0, 0
+                        for q = 1, cnt do
+                            local d = buf[q][3] * 3 + buf[q][4]
+                            if not dirs[d] then dirs[d] = true deg = deg + 1 dm = dm + 2 ^ (d + 4) end
+                        end
+                        -- (the base surface first: the ground a player stands on where nothing says otherwise)
+                        -- (a small piece kept only because it leads onto the land: after every surface of the land)
+                        local c = comp[k][n]
+                        local s = (W:Wet(st, k, n) and 0 or 1000) + (W:Roofed(st, k, n) and 0 or 400)
+                            + (n < C * C and 300 or 0) + deg * 2 + (i == 1 and 1 or 0)
+                            + ((size[c] >= WM.ISLAND or edgeHit[c]) and 4000 or 0)
+                        local wx, wy = W:NodeWorld(st, k, n)
+                        -- (the land itself first: one even sheet from cell to cell, so most steps stay on layer 0 and
+                        -- roofs, bridges and ledges over it are the extra layers)
+                        local onGround = W.PG.ground(map, wx, wy, st.z[k][n + 1]) == nil
+                        if onGround then s = s + WM.GROUND_FIRST end
+                        list[#list + 1] = { n = n, s = s, g = onGround, dm = dm, big = (size[c] >= WM.ISLAND or edgeHit[c]) and true or false }
+                    elseif #list == 0 then
+                        dropped = dropped + 1
+                    end
+                end
+                table.sort(list, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.n < b.n end)
+                -- surfaces of one floor (a steep slope SPF keeps as nodes a few yards apart, joined both ways within
+                -- a few steps) are one layer
+                local groups = {}
+                for _, it in ipairs(list) do
+                    local z = st.z[k][it.n + 1]
+                    local into
+                    for _, gr in ipairs(groups) do
+                        local h = gr[1]
+                        if abs(st.z[k][h + 1] - z) <= WM.SAME and W:Wet(st, k, h) == W:Wet(st, k, it.n)
+                            and W:Roofed(st, k, h) == W:Roofed(st, k, it.n)
+                            and gr.big == it.big and gr.dm == it.dm and Near(W, st, k, h, it.n, gx, gy) and Near(W, st, k, it.n, h, gx, gy) then
+                            into = gr break
+                        end
+                    end
+                    if into then into[#into + 1] = it.n into.g = into.g or it.g
+                    elseif #groups < WM.LAYERS then groups[#groups + 1] = { it.n, g = it.g, big = it.big, dm = it.dm } end
+                end
+                if #groups > 0 then
+                    local idx = gx * GY + gy
+                    node[idx] = key(k, groups[1][1]) + 1
+                    kind[idx] = KindOf(k, groups[1][1])
+                    -- the layer on the land itself (the game's ground under you): where a player most likely stands
+                    for l, gr in ipairs(groups) do
+                        if gr.g then ground[idx] = l - 1 break end
+                    end
+                    for l, gr in ipairs(groups) do
+                        for _, n in ipairs(gr) do layerOf[key(k, n)] = l - 1 end
+                        if #gr > 1 then
+                            local m = {}
+                            for i, n in ipairs(gr) do m[i] = key(k, n) end
+                            members[idx * 4 + l - 1] = m
+                            merged = merged + #gr - 1
+                        end
+                    end
+                    if #groups > 1 then
+                        multi = multi + 1
+                        local e = {}
+                        for l = 2, #groups do
+                            e[l - 1] = key(k, groups[l][1])
+                            lk[idx * 4 + l - 1] = KindOf(k, groups[l][1])
+                        end
+                        extra[idx] = e
+                    end
+                end
+            end
+        end
+    end
+    if log then log(("map %d layers: %d cells with more than one, %d surfaces merged, %.0f s"):format(map, multi, merged, os.clock() - t0)) end
+    -- pass 3: the steps out of every layer, 8 ways (one-way ones too: a drop off a ledge, down a slope too steep to
+    -- climb back): 3 bits a way (WM.D8[d]): 0 = no step, t + 1 = onto layer t (the one nearest in height, as you walk)
+    local out1 = {}
+    local links = 0
+    -- (round 19) ex[idx] = extra one-way drop steps of the cell: la * 32 + (d - 1) * 4 + target layer (WM.Record)
+    local ex, drops2 = {}, 0
+    for gx = gx0, gx1 do
+        for gy = gy0, gy1 do
+            local idx = gx * GY + gy
+            local a0 = node[idx]
+            if a0 > 0 then
+                local ea = extra[idx]
+                local L = 1 + (ea and #ea or 0)
+                for la = 0, L - 1 do
+                    local keys = members[idx * 4 + la] or { la == 0 and a0 - 1 or ea[la] }
+                    local bits = 0
+                    for d = 1, 8 do
+                        local dx, dy = WM.D8[d][1], WM.D8[d][2]
+                        local tx, ty = gx + dx, gy + dy
+                        if In(tx, ty) and node[tx * GY + ty] > 0 then
+                            -- the surface you walk onto: of the steps that way, the one nearest in height; a layer of
+                            -- several surfaces (merged) steps only where every one of them lands on the same layer
+                            local best, drops
+                            for i, ka in ipairs(keys) do
+                                local k, n = floor(ka / 100000), ka % 100000
+                                local c1 = DirSteps(W, st, k, n, gx, gy, dx, dy, out1)
+                                local z = c1 > 0 and st.z[k][n + 1]
+                                -- (round 19) SPF's other steps that way down onto another surface of the next cell,
+                                -- DROP_DZ yd or more under you (every surface of a merged layer has it)
+                                local mine2 = {}
+                                for q = 1, c1 do
+                                    local tl = layerOf[out1[q]]
+                                    if tl then
+                                        local tk, tn = floor(out1[q] / 100000), out1[q] % 100000
+                                        W.PG.grid(st, tk)
+                                        local ox, oy = W:Global(st, tk, tn)
+                                        local tz = st.z[tk][tn + 1]
+                                        if ox == tx and oy == ty and tz <= z - WM.DROP_DZ and tz > z - WM.DROP_MAX
+                                            and (tz > z - WM.DROP_WET or not W:Wet(st, tk, tn)) then mine2[tl] = true end
+                                    end
+                                end
+                                if i == 1 then drops = mine2
+                                else for tl in pairs(drops) do if not mine2[tl] then drops[tl] = nil end end end
+                                -- (W:PickStep: the nearest in height unless that one is a dead end going on
+                                -- this way and another one is not - a bridge deck over a pocket under it)
+                                local cand = {}
+                                for q = 1, c1 do
+                                    if layerOf[out1[q]] then
+                                        local tk, tn = floor(out1[q] / 100000), out1[q] % 100000
+                                        W.PG.grid(st, tk)
+                                        local ox, oy = W:Global(st, tk, tn)
+                                        if ox == tx and oy == ty then cand[#cand + 1] = out1[q] end
+                                    end
+                                end
+                                local mine
+                                if #cand > 0 then
+                                    local p = W:PickStep(st, z, #cand, dx, dy, function(q)
+                                        return floor(cand[q] / 100000), cand[q] % 100000
+                                    end)
+                                    mine = layerOf[cand[p]]
+                                end
+                                if i == 1 then best = mine
+                                elseif mine ~= best then best = false end
+                            end
+                            if best then
+                                bits = bits + (best + 1) * 8 ^ (d - 1)
+                                links = links + 1
+                            end
+                            for tl in pairs(drops or {}) do
+                                if tl ~= best then
+                                    local list = ex[idx] or {}
+                                    ex[idx] = list
+                                    if #list < WM.ESC then list[#list + 1] = la * 32 + (d - 1) * 4 + tl drops2 = drops2 + 1 end
+                                end
+                            end
+                        end
+                    end
+                    ln[idx * 4 + la] = bits
+                    if la == 0 then
+                        local m = 0
+                        for d = 1, 8 do
+                            if floor(bits / 8 ^ (d - 1)) % 8 == 1 then m = m + 2 ^ (d - 1) end
+                        end
+                        mask[idx] = m
+                    end
+                end
+            end
+        end
+        if log and gx % 256 == 255 then log(("map %d links: %d/%d, %.0f s"):format(map, gx - gx0 + 1, gx1 - gx0 + 1, os.clock() - t0)) end
+    end
+    if log then log(("map %d done: %d links, %d drop steps, %d cells dropped (islands), %.0f s"):format(map, links, drops2, dropped, os.clock() - t0)) end
+    -- (round 19) a drop is kept only where the layers' own steps don't already get you onto that surface within
+    -- DROP_NEAR steps (most drops off a slope or a step edge are: 470 000 of them doubled the map's size)
+    local kept, P8w = 0, {}
+    for d = 1, 8 do P8w[d] = 8 ^ (d - 1) end
+    local seenB = {}
+    for idx, list in pairs(ex) do
+        local gx, gy = floor(idx / GY), idx % GY
+        local keepD = {}
+        for _, v in ipairs(list) do
+            local la, d, tl = floor(v / 32), floor(v / 4) % 8 + 1, v % 4
+            local target = ((gx + WM.D8[d][1]) * GY + gy + WM.D8[d][2]) * 4 + tl
+            local start = idx * 4 + la
+            for k in pairs(seenB) do seenB[k] = nil end
+            seenB[start] = true
+            local q, qd, head, found = { start }, { 0 }, 1, false
+            while q[head] and not found do
+                local bid, s = q[head], qd[head]
+                head = head + 1
+                if s < WM.DROP_NEAR then
+                    local cidx, cl = floor(bid / 4), bid % 4
+                    local cx, cy = floor(cidx / GY), cidx % GY
+                    local bits = ln[cidx * 4 + cl] or 0
+                    for dd = 1, 8 do
+                        local t = floor(bits / P8w[dd]) % 8
+                        if t > 0 then
+                            local nid = ((cx + WM.D8[dd][1]) * GY + cy + WM.D8[dd][2]) * 4 + t - 1
+                            if nid == target then found = true break end
+                            if not seenB[nid] then seenB[nid] = true q[#q + 1], qd[#qd + 1] = nid, s + 1 end
+                        end
+                    end
+                end
+            end
+            if not found then keepD[#keepD + 1] = v end
+        end
+        if #keepD > 0 then table.sort(keepD) ex[idx] = keepD kept = kept + #keepD else ex[idx] = nil end
+    end
+    if log then log(("map %d drop steps kept: %d of %d (no way onto that surface within %d steps)"):format(map, kept, drops2, WM.DROP_NEAR)) end
+    return { map = map, st = st, GX = GX, GY = GY, C = C, ny = ny, x0 = st.x0, y0 = st.y0, cs = st.cs, ex = ex,
+        node = node, kind = kind, mask = mask, extra = extra, lk = lk, ln = ln, ground = ground, box = { gx0, gy0, gx1, gy1 },
+        members = members, layerOf = layerOf, dropped = dropped, multi = multi, merged = merged, places = places }
+end
+
+-- The record of a cell with more than one layer, or whose layer 0 steps onto a layer above 0 next door; nil when the
+-- 2-D value (kind * 256 + layer 0's steps onto layer 0) says it all. Returns layers, up, the extra layers' node keys,
+-- the ground layer. Letters (format 3, WM.EncodeLayers): the gap to the record before (1 letter; ESC + 2 letters = the
+-- cell itself), a header (layers - 1) + 4 x (has an up part) + 8 x ground layer, the up part: layer 0's steps onto
+-- layers 1-3 (8 ways x 2 bits, 3 letters), per layer 1.. its steps (8 ways, base 5: 0 none, t + 1 = onto layer t;
+-- 3 letters), and with more than one layer their kinds (kind - 1, 2 bits each, 1 letter).
+function WM.Record(G, gx, gy)
+    local idx = gx * G.GY + gy
+    if G.node[idx] == 0 then return nil end
+    local e = G.extra[idx]
+    local L = 1 + (e and #e or 0)
+    local l0 = G.ln[idx * 4] or 0
+    local up = 0
+    for d = 1, 8 do
+        local t = floor(l0 / 8 ^ (d - 1)) % 8
+        if t >= 2 then up = up + (t - 1) * 4 ^ (d - 1) end
+    end
+    local x = G.ex and G.ex[idx]
+    if L == 1 and up == 0 and not x then return nil end
+    return L, up, e, G.ground and G.ground[idx] or 0, x
+end
+
+-- ------------------------------------------------------------------ encoding
+local LET = {}
+for i = 1, #WM.ALPHA do LET[i - 1] = WM.ALPHA:sub(i, i) end
+local function Digits(v, n)
+    local o = {}
+    for i = n, 1, -1 do o[i] = LET[v % 88] v = floor(v / 88) end
+    return table.concat(o)
+end
+
+-- layer 0 of a cell: kind * 256 + its steps onto layer 0 of the 8 next cells (bit d - 1 = WM.D8[d]); < 256 = blocked
+function WM.Value(G, gx, gy)
+    local idx = gx * G.GY + gy
+    return G.kind[idx] * 256 + G.mask[idx]
+end
+
+-- one cluster -> number (uniform) or string: a palette (count, then each value in 2 letters) and the cells (x-major)
+-- as palette letters with run lengths: letter < P = a palette entry, P .. ESC - 1 = that many more of the last one,
+-- ESC + 2 letters = a long run. Wide tiles (more than 80 values): ESC, count (2 letters), the palette, then each run
+-- as entry (2 letters) + length - 1 (1 letter).
+function WM.EncodeTile(G, k)
+    local C, ny = G.C, G.ny
+    local kx, ky = floor(k / ny), k % ny
+    local vals = {}
+    for lx = 0, C - 1 do
+        for ly = 0, C - 1 do vals[#vals + 1] = WM.Value(G, kx * C + lx, ky * C + ly) end
+    end
+    local pal, idx = {}, {}
+    for _, v in ipairs(vals) do
+        if not idx[v] then pal[#pal + 1] = v idx[v] = #pal - 1 end
+    end
+    if #pal == 1 then return pal[1] end
+    table.sort(pal)
+    for i, v in ipairs(pal) do idx[v] = i - 1 end
+    local P = #pal
+    assert(P < 88 * 88, "palette too big")
+    local i, n = 1, #vals
+    if P > 80 then
+        local out = { LET[WM.ESC], Digits(P, 2) }
+        for _, v in ipairs(pal) do out[#out + 1] = Digits(v, 2) end
+        while i <= n do
+            local v = vals[i]
+            local j = i
+            while j < n and j - i < 87 and vals[j + 1] == v do j = j + 1 end
+            out[#out + 1] = Digits(idx[v], 2) .. LET[j - i]
+            i = j + 1
+        end
+        return table.concat(out)
+    end
+    local out = { LET[P] }
+    for _, v in ipairs(pal) do out[#out + 1] = Digits(v, 2) end
+    local REP = WM.ESC - P   -- repeat letters P .. ESC-1 = 1 .. REP more
+    while i <= n do
+        local v = vals[i]
+        out[#out + 1] = LET[idx[v]]
+        local j = i
+        while j < n and vals[j + 1] == v do j = j + 1 end
+        local run = j - i
+        while run > 0 do
+            if run > REP then
+                local r = math.min(run, 88 * 88 - 1)
+                out[#out + 1] = LET[WM.ESC] .. LET[floor(r / 88)] .. LET[r % 88]
+                run = run - r
+            else
+                out[#out + 1] = LET[P + run - 1]
+                run = 0
+            end
+        end
+        i = j + 1
+    end
+    return table.concat(out)
+end
+
+-- the decoder (the addon's Engine\LiveWalk.lua reads the same way), for the round trip check: values in order
+function WM.DecodeTile(s, C)
+    local out = {}
+    if type(s) == "number" then
+        for i = 1, C * C do out[i] = s end
+        return out
+    end
+    local L = {}
+    for i = 1, #WM.ALPHA do L[WM.ALPHA:byte(i)] = i - 1 end
+    local function D(pos, w)
+        local v = 0
+        for i = 0, w - 1 do v = v * 88 + L[s:byte(pos + i)] end
+        return v
+    end
+    local n = 0
+    local h = L[s:byte(1)]
+    if h == WM.ESC then
+        local P = D(2, 2)
+        local pal = {}
+        for i = 1, P do pal[i - 1] = D(2 + 2 * i, 2) end
+        local pos = 4 + 2 * P
+        while pos <= #s do
+            local v = pal[D(pos, 2)]
+            for _ = 0, L[s:byte(pos + 2)] do n = n + 1 out[n] = v end
+            pos = pos + 3
+        end
+        return out
+    end
+    local P = h
+    local pal = {}
+    for i = 1, P do pal[i - 1] = D(2 * i, 2) end
+    local pos, last = 2 + 2 * P, nil
+    while pos <= #s do
+        local c = L[s:byte(pos)]
+        if c < P then last = pal[c] n = n + 1 out[n] = last pos = pos + 1
+        elseif c < WM.ESC then for _ = 1, c - P + 1 do n = n + 1 out[n] = last end pos = pos + 1
+        else
+            local r = L[s:byte(pos + 1)] * 88 + L[s:byte(pos + 2)]
+            for _ = 1, r do n = n + 1 out[n] = last end
+            pos = pos + 3
+        end
+    end
+    return out
+end
+
+-- one cluster's layer records (WM.Record) -> string (nil: none).
+function WM.EncodeLayers(G, k)
+    local C, ny = G.C, G.ny
+    local kx, ky = floor(k / ny), k % ny
+    local out = {}
+    local last = -1
+    for lx = 0, C - 1 do
+        for ly = 0, C - 1 do
+            local gx, gy = kx * C + lx, ky * C + ly
+            local L, up, e, g, x = WM.Record(G, gx, gy)
+            if L then
+                local idx = gx * G.GY + gy
+                local lc = lx * C + ly
+                local gap = lc - last - 1
+                local r = { gap < WM.ESC and LET[gap] or (LET[WM.ESC] .. Digits(lc, 2)) }
+                last = lc
+                r[#r + 1] = LET[(L - 1) + (up > 0 and 4 or 0) + 8 * g + (x and 32 or 0)]
+                if up > 0 then r[#r + 1] = Digits(up, 3) end
+                local kinds = 0
+                for l = 1, L - 1 do
+                    -- steps 3 bits a way (t + 1) -> base 5
+                    local bits, v = G.ln[idx * 4 + l] or 0, 0
+                    for d = 8, 1, -1 do v = v * 5 + floor(bits / 8 ^ (d - 1)) % 8 end
+                    r[#r + 1] = Digits(v, 3)
+                    local kd = G.lk[idx * 4 + l] or 1
+                    assert(kd >= 1 and kd <= 4, "layer kind")
+                    kinds = kinds + (kd - 1) * 4 ^ (l - 1)
+                end
+                if L > 1 then r[#r + 1] = LET[kinds] end
+                -- (round 19) extra drop steps: count (1 letter), each la * 32 + (d - 1) * 4 + target layer (2)
+                if x then
+                    r[#r + 1] = LET[#x]
+                    for _, v in ipairs(x) do r[#r + 1] = Digits(v, 2) end
+                end
+                out[#out + 1] = table.concat(r)
+                assert(e == nil or #e == L - 1)
+            end
+        end
+    end
+    if #out == 0 then return nil end
+    return table.concat(out)
+end
+
+-- decoder for the round trip: lc -> { L, up, g, { kind, steps (3 bits a way) }, ... }
+function WM.DecodeLayers(s)
+    local Lt = {}
+    for i = 1, #WM.ALPHA do Lt[WM.ALPHA:byte(i)] = i - 1 end
+    local function D(pos, n)
+        local v = 0
+        for i = 0, n - 1 do v = v * 88 + Lt[s:byte(pos + i)] end
+        return v
+    end
+    local out, pos, last = {}, 1, -1
+    while pos <= #s do
+        local lc
+        local gap = D(pos, 1)
+        if gap == WM.ESC then lc = D(pos + 1, 2) pos = pos + 3 else lc = last + 1 + gap pos = pos + 1 end
+        last = lc
+        local h = D(pos, 1)
+        pos = pos + 1
+        local L, up, g = h % 4 + 1, 0, floor(h / 8) % 4
+        if floor(h / 4) % 2 == 1 then up = D(pos, 3) pos = pos + 3 end
+        local r = { L = L, up = up, g = g }
+        for l = 1, L - 1 do
+            local v, bits = D(pos, 3), 0
+            for d = 1, 8 do bits = bits + (v % 5) * 8 ^ (d - 1) v = floor(v / 5) end
+            r[l] = { 0, bits }
+            pos = pos + 3
+        end
+        if L > 1 then
+            local kinds = D(pos, 1)
+            pos = pos + 1
+            for l = 1, L - 1 do r[l][1] = floor(kinds / 4 ^ (l - 1)) % 4 + 1 end
+        end
+        if floor(h / 32) % 2 == 1 then
+            local n = D(pos, 1)
+            r.x = {}
+            for j = 1, n do r.x[j] = D(pos + 1 + 2 * (j - 1), 2) end
+            pos = pos + 1 + 2 * n
+        end
+        out[lc] = r
+    end
+    return out
+end
+
+function WM.Encode(G)
+    local tiles, bytes, uniform = {}, 0, 0
+    local gx0, gy0, gx1, gy1 = G.box[1], G.box[2], G.box[3], G.box[4]
+    for kx = floor(gx0 / G.C), floor(gx1 / G.C) do
+        for ky = floor(gy0 / G.C), floor(gy1 / G.C) do
+            local k = kx * G.ny + ky
+            local t = WM.EncodeTile(G, k)
+            if t ~= 0 then
+                tiles[k] = t
+                if type(t) == "string" then bytes = bytes + #t + 8 else uniform = uniform + 1 bytes = bytes + 8 end
+            end
+            local x = WM.EncodeLayers(G, k)
+            if x then
+                G.layers = G.layers or {}
+                G.layers[k] = x
+                bytes = bytes + #x + 8
+                G.layerBytes = (G.layerBytes or 0) + #x + 8
+            end
+        end
+    end
+    return tiles, bytes, uniform
+end
+
+function WM.Write(path, G, tiles, version)
+    local keys = {}
+    for k in pairs(tiles) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local o = { "-- SPDX-License-Identifier: GPL-3.0-or-later",
+        "-- Generated by tools\\import\\walkmap.lua from Shortest Path Forever " .. tostring(version)
+            .. " (GPL-3.0-or-later, Cillian Berragan; road cover: Polestar's (Fitz) road texture list). Do not edit.",
+        "-- Live walking map (FORMAT.md section 11): this continent's walking surfaces for Engine\\LiveWalk.lua.",
+        "local AOG = AllinOneGuide",
+    }
+    -- (tos B9) the known exploit places left out (tools/pathcheck.lua PH.WalkMapCheck reads this line)
+    if G.places and G.places[1] then
+        local ids = {}
+        for _, p in ipairs(G.places) do ids[#ids + 1] = ("%q"):format(p.id) end
+        o[#o + 1] = "-- blocked = { " .. table.concat(ids, ", ") .. " }"
+    end
+    for _, l in ipairs({
+        "if not (AOG and AOG.RegisterWalkMap) then return end",
+        ("AOG.RegisterWalkMap(%d, { v = %d, x0 = %.17g, y0 = %.17g, cs = %.17g, C = %d, ny = %d, GX = %d, GY = %d, tiles = {"):format(
+            G.map, WM.FORMAT, G.x0, G.y0, G.cs, G.C, G.ny, G.GX, G.GY) }) do o[#o + 1] = l end
+    for _, k in ipairs(keys) do
+        local t = tiles[k]
+        if type(t) == "number" then o[#o + 1] = ("[%d]=%d,"):format(k, t)
+        else o[#o + 1] = ("[%d]=[[%s]],"):format(k, t) end
+    end
+    o[#o + 1] = "}, layers = {"
+    local lkeys = {}
+    for k in pairs(G.layers or {}) do lkeys[#lkeys + 1] = k end
+    table.sort(lkeys)
+    for _, k in ipairs(lkeys) do o[#o + 1] = ("[%d]=[[%s]],"):format(k, G.layers[k]) end
+    o[#o + 1] = "}, pins = {"
+    local pkeys = {}
+    for k in pairs(G.pins or {}) do pkeys[#pkeys + 1] = k end
+    table.sort(pkeys)
+    for _, k in ipairs(pkeys) do o[#o + 1] = ("[%q]=%d,"):format(k, G.pins[k]) end
+    o[#o + 1] = "} })"
+    local fh = assert(io.open(path, "wb"))
+    fh:write(table.concat(o, "\n"), "\n")
+    fh:close()
+end
+
+-- Pins (round 10): a connector point with a height (`z`, FORMAT.md section 8: a lift's landing over a canal, a
+-- ledge over a road; two lift landings right over each other) is on one surface of its cell; G.pins[connector id] =
+-- that surface's node id ((cell index) * 4 + layer, as LiveSearch's Id), so a live walk to the point ends on it and
+-- not on the surface under or over it. points = { { map, x, y (0-100), z, id }, ... } -> count, problems
+function WM.Pins(W, G, points)
+    local st = G.st
+    G.pins = G.pins or {}
+    local n, bad = 0, {}
+    for _, p in ipairs(points) do
+        local wx, wy, c = W:ToWorld(p[1], p[2], p[3])
+        if wx and c == G.map then
+            local s = W:Snap(st, wx, wy, p[4])
+            local l = s and G.layerOf[key(s.k, s.n)]
+            if l then
+                W.PG.grid(st, s.k)
+                local gx, gy = W:Global(st, s.k, s.n)
+                G.pins[p[5]] = (gx * G.GY + gy) * 4 + l
+                n = n + 1
+            else
+                bad[#bad + 1] = tostring(p[5]) .. ": no kept surface at its height"
+            end
+        end
+    end
+    return n, bad
+end
+
+-- the connector points with a height, from packs-src\connectors (read with tools\connectors.lua)
+function WM.ConnectorPoints(dir, toolsDir)
+    local CC = assert(loadfile(toolsDir .. "/connectors.lua"))("--lib", toolsDir)
+    local list = CC.LoadAll(dir)
+    local out = {}
+    for _, data in ipairs(list or {}) do
+        for _, c in ipairs(data.connectors or {}) do
+            if type(c.z) == "number" then out[#out + 1] = { c.map, c.x, c.y, c.z, c.id } end
+        end
+    end
+    -- (round 12) and the travel legs' docks with a height (a zeppelin tower's platform: packs-src\travel\legs.lua
+    -- `z`): pin "dock:<leg id>", the id TravelPick gives its dock aim
+    local root = toolsDir .. "/.."
+    local fn = loadfile(root .. "/packs-src/travel/travel.lua")
+    local ok, t = pcall(fn or error)
+    if ok and type(t) == "table" then
+        for _, l in ipairs(t.legs or {}) do
+            local d = l.dock
+            if type(d) == "table" and type(d[5]) == "number" then out[#out + 1] = { d[1], d[2], d[3], d[5], "dock:" .. l.id } end
+        end
+    end
+    table.sort(out, function(a, b) return a[5] < b[5] end)
+    return out
+end
+
+-- ------------------------------------------------------------------ command line
+local function Main(args)
+    local spf, cache, outDir = args[1], args[2], args[3]
+    if not (spf and cache and outDir) then
+        print("usage: luajit walkmap.lua <SPF folder> <cache folder> <out folder> [--maps 0,1] [--box map,x0,y0,x1,y1]")
+        return 2
+    end
+    local maps, box = { 0, 1 }, nil
+    local pinDir = "packs-src/connectors"
+    for i = 4, #args do
+        if args[i] == "--pins" then pinDir = args[i + 1]
+        elseif args[i] == "--maps" then
+            maps = {}
+            for m in args[i + 1]:gmatch("%d+") do maps[#maps + 1] = tonumber(m) end
+        elseif args[i] == "--box" then
+            box = {}
+            for v in args[i + 1]:gmatch("[%-%d%.]+") do box[#box + 1] = tonumber(v) end
+        end
+    end
+    local here = (arg and arg[0] or ""):match("^(.*)[/\\]") or "."
+    local SW = assert(loadfile(here .. "/spfwalk.lua"))()
+    local W = assert(SW.Open({ spf = spf, cache = cache }))
+    local version
+    do
+        local fh = io.open(spf .. "/ShortestPathForever.toc", "rb")
+        version = fh and fh:read("*a"):match("## Version:%s*(%S+)")
+        if fh then fh:close() end
+    end
+    -- (round 12) the cities whose streets SPF's ceiling data roofs (rooms with openRoofs): WM.Street
+    do
+        local CC = assert(loadfile(here .. "/../connectors.lua"))("--lib", here .. "/..")
+        for _, data in ipairs(CC.LoadAll(pinDir) or {}) do
+            for _, r in ipairs(data.rooms or {}) do
+                if r.openRoofs and type(r.poly) == "table" then WM.streetRooms[#WM.streetRooms + 1] = { map = r.map, poly = r.poly } end
+            end
+        end
+        WM.ST = assert(loadfile(here .. "/streets.lua"))()
+        WM.streets = WM.ST.Load(W, CC.LoadAll(pinDir))
+        print(("street rooms (openRoofs): %d, street lines %d"):format(#WM.streetRooms, WM.streets.lines))
+    end
+    for _, map in ipairs(maps) do
+        local b = box and box[1] == map and { box[2], box[3], box[4], box[5] } or nil
+        if not box or b then
+            local G = WM.Extract(W, map, b, function(s) io.stderr:write(s, "\n") end)
+            local pins, bad = WM.Pins(W, G, WM.ConnectorPoints(pinDir, here .. "/.."))
+            for _, s in ipairs(bad) do print("WARN pin " .. s) end
+            print(("map %d: %d pins (connector points with a height)"):format(map, pins))
+            local tiles, bytes, uniform = WM.Encode(G)
+            -- round trip
+            for k, t in pairs(tiles) do
+                local dec = WM.DecodeTile(t, G.C)
+                local kx, ky = floor(k / G.ny), k % G.ny
+                local i = 0
+                for lx = 0, G.C - 1 do for ly = 0, G.C - 1 do
+                    i = i + 1
+                    assert(dec[i] == WM.Value(G, kx * G.C + lx, ky * G.C + ly), "round trip " .. k)
+                end end
+            end
+            for k, s in pairs(G.layers or {}) do
+                local kx, ky = floor(k / G.ny), k % G.ny
+                for lc, r in pairs(WM.DecodeLayers(s)) do
+                    local gx, gy = kx * G.C + floor(lc / G.C), ky * G.C + lc % G.C
+                    local L, up, _, g, x = WM.Record(G, gx, gy)
+                    assert(L == r.L and up == r.up and g == r.g, "layer round trip " .. k)
+                    assert(table.concat(x or {}, ",") == table.concat(r.x or {}, ","), "drop step round trip " .. k)
+                    local idx = gx * G.GY + gy
+                    for l = 1, L - 1 do
+                        assert(r[l][1] == G.lk[idx * 4 + l] and r[l][2] == (G.ln[idx * 4 + l] or 0), "layer round trip " .. k)
+                    end
+                end
+            end
+            local path = outDir .. "/WalkMap" .. map .. ".lua"
+            WM.Write(path, G, tiles, version)
+            print(("map %d: %d tiles (%d uniform), ~%d KB (layers %d KB, %d cells with several), islands dropped %d cells -> %s"):format(map,
+                (function() local n = 0 for _ in pairs(tiles) do n = n + 1 end return n end)(), uniform, floor(bytes / 1024),
+                floor((G.layerBytes or 0) / 1024), G.multi or 0, G.dropped or 0, path))
+        end
+    end
+    return 0
+end
+
+if arg and arg[0] and arg[0]:match("walkmap%.lua$") then os.exit(Main(arg)) end
+return WM

@@ -115,6 +115,8 @@ local function Legs()
     for key, l in pairs(T and T.Leg or {}) do
         if type(l.dock) == "table" and type(l.to) == "table" then
             local d = Pt(l.dock[1], l.dock[2], l.dock[3], math.min(l.dock[4] or 25, 25))
+            -- (round 12) a dock on a tower: the walking map pins "dock:<leg>" to its platform (the walk ends on top)
+            if type(l.dock[5]) == "number" then d.pin = "dock:" .. key end
             local t = Pt(l.to[1], l.to[2], l.to[3])
             docks[#docks + 1] = { key = key, kind = l.kind or "boat", faction = l.faction or "both", dock = d, to = t,
                 s = (tonumber(l.every) or 5) * 30 + (tonumber(l.rideMin) or 2) * 60 }

@@ -89,7 +89,13 @@ numbers (map percent) in Engine\TravelPick.lua; its zone regions (v1.49.2
 Data\Zones.lua) are used by the build tools only. Also used (2026-12-03):
 the road cover of its v1.49.2 Data\RoadCells.lua (read at build time only),
 so the walks and spawn spot walks follow a road where it leads the same
-way; only the resulting points (bare coordinates) ship.
+way; only the resulting points (bare coordinates) ship. Also used
+(2026-12-04): the walking map in the AllinOneGuide_WalkMap addon is made
+from its v1.49.2 walking grid, ceiling data and road cover by
+tools\import\walkmap.lua (one walking layer per continent: which cells can
+be walked, which are under a roof, water or road, and which steps join
+them), converted and changed by gettic; the smart arrow plans the walk on it
+live. No SPF code ships.
 
 Polestar (https://github.com/fitzforge/polestar), GPL-3.0-or-later, by
 Fitz: its reviewed list of road ground textures, which Shortest Path

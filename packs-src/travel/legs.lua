@@ -4,23 +4,30 @@
 -- numbers), read by tools\import\travel.lua to name the directed legs "<from>><to>" of the `ride` step (B2).
 -- Keys are ids for route writers only; players never see them (the game gives the place names).
 -- map = force this uiMapID when the zone regions would pick another (a dock outside a city's walls).
+-- at / z (round 13) = where you stand to board on a zeppelin tower: the platform (map percent of the dock's map) and
+-- its height, our own measurement on Shortest Path Forever's walking grid (the walkable surface there). The walk map
+-- pins "dock:<leg>" to that surface, so the arrow leads up the tower and the dock counts as reached only on top.
 -- Re-check the dock numbers after an SPF update (run: luajit tools/import/travel.lua --docks).
 return {
     docks = {
         [1] = { "ratchet" },
         [2] = { "booty-bay" },
-        [3] = { "gromgol" },                 -- tower to Orgrimmar
-        [4] = { "orgrimmar", map = 1411 },   -- tower to Grom'gol, outside the city walls (Durotar)
+        [3] = { "gromgol", at = { 31.38, 30.2 }, z = 32 },                 -- tower to Orgrimmar
+        -- tower to Grom'gol, outside the city walls (Durotar). (round 18) Boarded from the tower's one platform (z54),
+        -- the same as the Undercity zeppelin: the Grom'gol zeppelin master (CMaNGOS creature 12136) stands there at
+        -- 50.69,12.88 z53.6, on SPF's walkable z54 surface reached by the measured ramp (connectors durotar.lua ramps).
+        -- (Was 49.98,11.21 z72: a surface SPF's grid has no way up to.)
+        [4] = { "orgrimmar", map = 1411, at = { 50.69, 12.88 }, z = 54 },
         [5] = { "menethil" },                -- pier to Theramore
         [6] = { "theramore" },
         [7] = { "rutheran" },
         [8] = { "auberdine" },               -- pier to Rut'theran
         [9] = { "menethil" },                -- pier to Auberdine (and Southshore)
         [10] = { "auberdine" },              -- pier to Menethil
-        [11] = { "gromgol" },                -- tower to the Undercity
-        [12] = { "undercity" },              -- tower to Grom'gol (Tirisfal)
-        [13] = { "orgrimmar", map = 1411 },  -- tower to the Undercity
-        [14] = { "undercity" },              -- tower to Orgrimmar (Tirisfal)
+        [11] = { "gromgol", at = { 31.5, 29.08 }, z = 32 },                -- tower to the Undercity
+        [12] = { "undercity", at = { 61.23, 58.81 }, z = 81 },              -- tower to Grom'gol (Tirisfal)
+        [13] = { "orgrimmar", map = 1411, at = { 51.03, 13.92 }, z = 54 },  -- tower to the Undercity
+        [14] = { "undercity", at = { 61.23, 58.81 }, z = 81 },              -- tower to Orgrimmar (Tirisfal)
         [15] = { "feathermoon" },
         [16] = { "feralas-coast" },
         [17] = { "southshore" },

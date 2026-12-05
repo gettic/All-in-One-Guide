@@ -249,6 +249,142 @@ function W:Mainland(st, k, n)
     self.mainland[id] = cnt >= 300
     return self.mainland[id]
 end
+-- Which surface a step lands on (2026-12-04, round 10; the manager's call: "when the nearest surface in a direction is
+-- a dead end (pocket), link the surface that continues"). A cell can hold two surfaces one step away the same way (a
+-- bridge deck and the ground under it); a walker lands on the one nearest in height, unless that one is a dead end
+-- going on that way and another one is not. Dead end: from the node, never stepping back against (dx, dy) (SPF's
+-- steps whose direction has a dot product >= 0 with it: on or sideways), no node SW.AHEAD steps' worth farther that
+-- way than the cell the step came from is reached, searching at most SW.AHEAD_NODES nodes (Thunder Bluff's bridge
+-- onto Elder Rise: the ground under the deck ends 2 cells on; a ledge on Ruins of Alterac's slope: 3 nodes, while
+-- the way on there turns 90 degrees). Used by the walk-map importer (walkmap.lua) and the wander judge's walker, so
+-- both pick the same surface.
+SW.AHEAD, SW.AHEAD_NODES = 4, 300
+function W:Ahead(st, k, n, dx, dy)
+    self.ahead = self.ahead or {}
+    local id = (st.map * 1e9 + key(k, n)) * 9 + (dx + 1) * 3 + dy + 1
+    local v = self.ahead[id]
+    if v ~= nil then return v end
+    v = false
+    self.PG.grid(st, k)
+    local tx, ty = self:Global(st, k, n)
+    local sx, sy, dd = tx - dx, ty - dy, dx * dx + dy * dy
+    local seen, q, qi, buf = { [key(k, n)] = true }, { { k, n } }, 1, {}
+    while q[qi] and #q < SW.AHEAD_NODES and not v do
+        local e = q[qi] qi = qi + 1
+        for i = 1, self:Steps(st, e[1], e[2], buf) do
+            local s = buf[i]
+            local kk = key(s[1], s[2])
+            if s[3] * dx + s[4] * dy >= 0 and not seen[kk] then
+                seen[kk] = true
+                self.PG.grid(st, s[1])
+                local ax, ay = self:Global(st, s[1], s[2])
+                if ((ax - sx) * dx + (ay - sy) * dy) / dd >= SW.AHEAD then v = true break end
+                if not self:Buried(st, s[1], s[2]) then q[#q + 1] = { s[1], s[2] } end
+            end
+        end
+    end
+    self.ahead[id] = v
+    return v
+end
+-- of m candidates one step (dx, dy) from a node at height z (kn(i) -> candidate i's k, n): the index of the one a
+-- walker lands on (nearest in height; a dead end only when every one is)
+function W:PickStep(st, z, m, dx, dy, kn)
+    local best, bz, bestA, bzA
+    for i = 1, m do
+        local k, n = kn(i)
+        self.PG.grid(st, k)
+        local dz = abs(st.z[k][n + 1] - z)
+        if not bz or dz < bz then best, bz = i, dz end
+    end
+    if m < 2 or not best then return best end
+    local k0, n0 = kn(best)
+    if self:Ahead(st, k0, n0, dx, dy) then return best end
+    for i = 1, m do
+        local k, n = kn(i)
+        self.PG.grid(st, k)
+        local dz = abs(st.z[k][n + 1] - z)
+        if (not bzA or dz < bzA) and self:Ahead(st, k, n, dx, dy) then bestA, bzA = i, dz end
+    end
+    return bestA or best
+end
+-- (round 11) of a node's steps buf[1..cnt] (W:Steps): the set of indexes a walker takes - each way (dx, dy) only the
+-- surface W:PickStep lands on, never into a pocket with no way out (W:Mainland) nor onto land under a city
+-- (self.noBuried): the wander judge's own walker. SPF's grid also holds steps no walker on the map takes (a drop of
+-- 17 yd off Thunder Bluff's Elder Rise ramp onto a roof), used by W:Walk with self.walkerOnly.
+function W:WalkerPicks(st, k, n, buf, cnt)
+    local z = st.z[k][n + 1]
+    local byDir, out = {}, {}
+    for q = 1, cnt do
+        local s = buf[q]
+        if self:Mainland(st, s[1], s[2]) and not (self.noBuried and self:Buried(st, s[1], s[2])) then
+            local d = (s[3] + 1) * 3 + s[4] + 1
+            local list = byDir[d] or {}
+            byDir[d] = list
+            list[#list + 1] = q
+        end
+    end
+    for _, list in pairs(byDir) do
+        local s0 = buf[list[1]]
+        local p = self:PickStep(st, z, #list, s0[3], s0[4], function(i) return buf[list[i]][1], buf[list[i]][2] end)
+        if p then out[list[p]] = true end
+    end
+    return out
+end
+-- Land under a city (2026-12-04): SPF keeps the land surface under a big built floor (Stormwind's streets stand ~35 yd
+-- over a flat sheet of land, Grommash Hold ~30 yd over the valley floor) as walkable and joined to the land round it,
+-- but no player can get there. A land node is buried when a built (not land) node stands at least BURY_DZ yd over it
+-- in its cell and at least BURY_SHARE of the cells round it (BURY_R) are like that too (a bridge or an arch over a
+-- road covers only a strip: the road stays).
+SW.BURY_DZ, SW.BURY_R, SW.BURY_SHARE = 15, 5, 0.6
+-- the covered land node of global cell (gx, gy), or false
+function W:CoveredLand(st, gx, gy)
+    st.covered = st.covered or {}
+    local id = gx * st.GY + gy
+    local v = st.covered[id]
+    if v ~= nil then return v end
+    v = false
+    local C = st.C
+    if gx >= 0 and gy >= 0 and gx < st.GX and gy < st.GY then
+        local k, lc = floor(gx / C) * st.ny + floor(gy / C), (gx % C) * C + gy % C
+        if self.PG.grid(st, k) then
+            local wx, wy = CellWorld(st, gx, gy)
+            local land, top
+            for _, n in ipairs(self:CellNodes(st, k, lc)) do
+                local z = st.z[k][n + 1]
+                if self.PG.ground(st.map, wx, wy, z) == nil then
+                    if not land or z < land[2] then land = { n, z } end
+                elseif not top or z > top then
+                    top = z
+                end
+            end
+            if land and top and top - land[2] >= SW.BURY_DZ then v = land[1] end
+            if not land and not top then v = nil end
+        end
+    end
+    if v == nil then st.covered[id] = "none" return "none" end
+    st.covered[id] = v
+    return v
+end
+function W:Buried(st, k, n)
+    local gx, gy = self:Global(st, k, n)
+    if self:CoveredLand(st, gx, gy) ~= n then return false end
+    st.buried = st.buried or {}
+    local id = gx * st.GY + gy
+    local b = st.buried[id]
+    if b ~= nil then return b end
+    local any, cov = 0, 0
+    for dx = -SW.BURY_R, SW.BURY_R do for dy = -SW.BURY_R, SW.BURY_R do
+        local c = self:CoveredLand(st, gx + dx, gy + dy)
+        if c ~= "none" then
+            any = any + 1
+            if c then cov = cov + 1 end
+        end
+    end end
+    b = cov >= SW.BURY_SHARE * any
+    st.buried[id] = b
+    return b
+end
+
 -- the end node: cheapest of distance + 2 x height gap within SNAP_CELLS that joins the walkable land
 function W:Snap(st, wx, wy, zref)
     local gx, gy = floor((wx - st.x0) / st.cs), floor((wy - st.y0) / st.cs)
@@ -260,7 +396,8 @@ function W:Snap(st, wx, wy, zref)
         if tx >= 0 and ty >= 0 and tx < st.GX and ty < st.GY and self.PG.grid(st, k) then
             local cx, cy = CellWorld(st, tx, ty)
             for _, n in ipairs(self:CellNodes(st, k, lc)) do
-                if st.val[k][n + 1] ~= 2 then
+                -- (W.noBuried: never onto land under a city, W:Buried)
+                if st.val[k][n + 1] ~= 2 and not (self.noBuried and self:Buried(st, k, n)) then
                     local d = sqrt((cx - wx) ^ 2 + (cy - wy) ^ 2)
                     local z = st.z[k][n + 1]
                     cands[#cands + 1] = { k = k, n = n, d = d, gap = zref and abs(z - zref) or 0,
@@ -312,7 +449,10 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp, road)
     end
     -- spot rounds (self.strict): a yard under a roof counts ROOF_COST yards (round a house, not through it), unless
     -- an end is under one (a spot in a cave camp's hut)
-    local roofCost = self.strict and not (self:Roofed(st, fk, fn) or self:Roofed(st, tk, tn)) and SW.ROOF_COST or nil
+    -- (round 22, judge review round 21 #1) forceRoofCost: roofs priced even when the start or goal is roofed (the
+    -- wander judge's danger-aware walk whose roofed spots it grants: never a building cut through for free)
+    local roofCost = self.strict and (self.forceRoofCost or not (self:Roofed(st, fk, fn) or self:Roofed(st, tk, tn)))
+        and SW.ROOF_COST or nil
     -- (smart walk) and a cell beside a house (not a street: road cover under half) counts EDGE_COST: the walk keeps
     -- off the garden fences and walls the 8-yd grid can miss
     local roadOff = road and self.roadCells and SW.ROAD_OFF or nil
@@ -331,16 +471,25 @@ function W:Walk(st, fk, fn, tk, tn, limit, maxExp, road)
             local gc = g[ck]
             if gc + h(k, n) <= limit then
                 local wetHere = self:Wet(st, k, n)
-                for q = 1, self:Steps(st, k, n, buf) do
+                local cnt = self:Steps(st, k, n, buf)
+                local only = self.walkerOnly and self:WalkerPicks(st, k, n, buf, cnt)
+                for q = 1, cnt do
                     local s = buf[q]
                     local nk = key(s[1], s[2])
                     -- (smart walk, self.roomHard: first try round our own building outlines, never into one)
-                    if not closed[nk] and not (self.roomHard and self:InRoom(st, s[1], s[2])) then
+                    -- (self.noBuried: never onto the land under a city, W:Buried)
+                    -- (self.walkerOnly: only the step a walker takes each way, W:WalkerPicks)
+                    if not closed[nk] and not (only and not only[q]) and not (self.roomHard and self:InRoom(st, s[1], s[2]))
+                        and not (self.noBuried and self:Buried(st, s[1], s[2])) then
                         local wet = wetHere or self:Wet(st, s[1], s[2])
                         local d = gc + sqrt(s[3] * s[3] + s[4] * s[4]) * cs * (wet and SW.SWIM or 1)
-                            * ((roofCost and (self:Roofed(st, s[1], s[2]) or self:InRoom(st, s[1], s[2], true))) and roofCost or 1)
+                            -- (self.roofFree: a roofed spot a test judge counts as open - a high-ceiling street)
+                            * ((roofCost and (self:Roofed(st, s[1], s[2]) or self:InRoom(st, s[1], s[2], true))
+                                and not (self.roofFree and self.roofFree(st, s[1], s[2]))) and roofCost or 1)
                             * ((roofCost and self:Edge(st, s[1], s[2]) and self:Road(st, s[1], s[2]) < 0.5) and SW.EDGE_COST or 1)
                             * (roadOff and (1 + (1 - self:Road(st, s[1], s[2])) * (roadOff - 1)) or 1)
+                            -- (self.costOf: a test judge's own extra price of a spot - the danger walk, round 14)
+                            * (self.costOf and self.costOf(st, s[1], s[2]) or 1)
                         if not g[nk] or d < g[nk] then
                             g[nk], prev[nk] = d, ck
                             push(s[1], s[2], d + h(s[1], s[2]))
@@ -615,8 +764,26 @@ end
 SW.ROOM_END = 3
 SW.START_OFF = 10   -- a walk whose start node lies farther than this from the step's spot gets that node as point 1
 function W:SetRooms(SR)
-    self.rooms = {}
+    self.rooms, self.cities = {}, {}
     for _, r in pairs(SR and SR.rooms or {}) do
+        -- (round 17) whole cities under a roof, for EndZ (their spots stand on the city's floor)
+        if r.indoor and r.grid and r.poly then
+            local poly, cont = {}, nil
+            for _, p in ipairs(r.poly) do
+                local wx, wy, c = self:ToWorld(r.map, p[1] * 100, p[2] * 100)
+                if not wx then poly = nil break end
+                cont = cont or c
+                poly[#poly + 1] = { wx, wy }
+            end
+            if poly then
+                local R = { id = r.id, cont = cont, poly = poly, minx = math.huge, maxx = -math.huge, miny = math.huge, maxy = -math.huge }
+                for _, p in ipairs(poly) do
+                    R.minx, R.maxx = min(R.minx, p[1]), max(R.maxx, p[1])
+                    R.miny, R.maxy = min(R.miny, p[2]), max(R.maxy, p[2])
+                end
+                self.cities[#self.cities + 1] = R
+            end
+        end
         if r.indoor and not r.grid then
             local poly, cont = {}, nil
             for _, p in ipairs(r.poly) do
@@ -890,7 +1057,26 @@ function W:EndZ(st, cont, step, wx, wy)
             if best then return best.z, "landing" end
         end
     end
-    return self:GroundZ(st, wx, wy), "ground"
+    local gz = self:GroundZ(st, wx, wy)
+    -- (round 17) a spot in a whole city under a roof (an indoor grid room: the Undercity) stands on the city's floor,
+    -- not on the land over it (the Ruins of Lordaeron): the roofed surface of the cell nearest the ground guess
+    if gz and self.cities and self.cities[1] then
+        local inCity = false
+        for _, R in ipairs(self.cities) do
+            if R.cont == st.map and wx >= R.minx and wx <= R.maxx and wy >= R.miny and wy <= R.maxy
+                and InPolyW(R.poly, wx, wy) then inCity = true break end
+        end
+        if inCity then
+            local k, lc = self.PG.locate(st, wx, wy)
+            local best, bd
+            for _, n in ipairs(k and self:CellNodes(st, k, lc) or {}) do
+                local z = st.z[k][n + 1]
+                if self:Roofed(st, k, n) and (not bd or abs(z - gz) < bd) then best, bd = z, abs(z - gz) end
+            end
+            if best then return best, "city" end
+        end
+    end
+    return gz, "ground"
 end
 
 -- The height of a lift landing at (map, x%, y%): SPF's dock within 15 yd, its "Top" for an id ending in -top, its

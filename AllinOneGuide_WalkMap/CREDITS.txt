@@ -1,0 +1,61 @@
+All-in-One Guide: walking map - credits and licences
+====================================================
+
+All-in-One Guide: walking map (the load-on-demand data addon of the
+All-in-One Guide smart arrow)
+Copyright (C) 2026 gettic
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details.
+
+You should have received a copy of the GNU General Public License along
+with this program (the file LICENSE). If not, see
+<https://www.gnu.org/licenses/>.
+
+Source code for each release: the matching tag at
+https://github.com/gettic/All-in-One-Guide
+(the build tools are tools\import\walkmap.lua and tools\import\danger.lua).
+
+The full list of sources and licences is in AllinOneGuide\CREDITS.txt; the
+ones this addon's data comes from are named here.
+
+
+Third-party content
+-------------------
+
+Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
+GPL-3.0-or-later, by Cillian Berragan. Used: the walking map (WalkMap0.lua,
+WalkMap1.lua) is made from its v1.49.2 walking grid, ceiling data and road
+cover by tools\import\walkmap.lua: one walking layer per continent (which
+cells can be walked, which are under a roof, water or road, and which steps
+join them). Converted and changed by gettic. No SPF code ships.
+
+Polestar (https://github.com/fitzforge/polestar), GPL-3.0-or-later, by
+Fitz: its reviewed list of road ground textures, which Shortest Path
+Forever used (with permission) to make the road cover above. Nothing of
+Polestar itself is used or shipped.
+
+CMaNGOS classic-db (https://github.com/cmangos/classic-db), GPL-3.0.
+Creature spawns, levels and ranks for the danger data (Danger.lua: where
+creatures that attack a player on sight stand). Game facts in it come from
+World of Warcraft, (c) Blizzard Entertainment; they are not covered by our
+GPL licence and are used here only as reference facts in a free,
+non-commercial addon. Not affiliated with or endorsed by CMaNGOS or
+Blizzard.
+
+wago.tools (https://wago.tools): the WoW Forever client's FactionTemplate
+and Faction tables (who is hostile to whom), read from its CSV export as
+numbers only, for the danger data. (c) Blizzard Entertainment.
+
+
+World of Warcraft and its content are trademarks and copyrights of
+Blizzard Entertainment. This addon is not made or endorsed by Blizzard
+Entertainment.

@@ -141,5 +141,56 @@ function PH.Check(routes, opts)
     return errs, warns
 end
 
+-- (tos B9, 2026-12-05) the arrow's walks, not only hunt paths: every baked walk / via point of a step (s.walk,
+-- s.via: { map, x, y } items) outside every known-exploits `places` circle (errors, as PH.Check)
+function PH.WalkCheck(routes, exploits, sizes)
+    sizes = sizes or PH.MapSizes()
+    local errs = {}
+    for _, r in ipairs(routes or {}) do
+        for i, s in ipairs(r.steps or {}) do
+            for _, key in ipairs({ "walk", "via" }) do
+                for k, pt in ipairs(type(s[key]) == "table" and s[key] or {}) do
+                    if type(pt) == "table" and Num(tonumber(pt.map)) and Num(pt.x) and Num(pt.y) then
+                        for _, x in ipairs(exploits or {}) do
+                            for _, pl in ipairs(x.places or {}) do
+                                local d = pl[1] == tonumber(pt.map) and PH.Yards(sizes, pl[1], pl[2], pl[3], pt.x, pt.y)
+                                if d and d <= (pl[4] or 10) then
+                                    errs[#errs + 1] = ("%s #%d %s: %s point %d is at known exploit place '%s'"):format(r.id, i,
+                                        tostring(s.id), key, k, tostring(x.id))
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return errs
+end
+
+-- (tos B9) the live arrow's walks: tools\import\walkmap.lua leaves every node inside a `places` circle out of the
+-- walking map and lists the place ("<id>#<n>") in WalkMap<c>.lua's `blocked` line; a place the shipped map doesn't
+-- list means the map was made before it was added (rebuild it). Reads only each file's head. Returns errors.
+function PH.WalkMapCheck(exploits, mapDir)
+    local errs, want = {}, {}
+    for _, x in ipairs(exploits or {}) do
+        for k in ipairs(x.places or {}) do want[#want + 1] = tostring(x.id) .. "#" .. k end
+    end
+    if #want == 0 then return errs end
+    local have = {}
+    for _, c in ipairs({ 0, 1 }) do
+        local fh = io.open(mapDir .. "/WalkMap" .. c .. ".lua", "rb")
+        local head = fh and fh:read(4096) or ""
+        if fh then fh:close() end
+        for id in (head:match("blocked = {([^}]*)}") or ""):gmatch('"([^"]+)"') do have[id] = true end
+    end
+    for _, id in ipairs(want) do
+        if not have[id] then
+            errs[#errs + 1] = "known exploit place " .. id .. " is not blocked in the walking map: run tools\\import\\walkmap.lua"
+        end
+    end
+    return errs
+end
+
 if args[1] == "--lib" then return PH end
 print("pathcheck.lua is a library: tools\\packcheck.lua runs it")

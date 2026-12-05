@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Smart arrow connectors: checks the readable sources (packs-src\connectors\*.lua) and compiles them into
--- AllinOneGuide\Routes\Connectors.lua (one ns.SmartRoute.Register call per area). Same source, same bytes.
+-- AllinOneGuide\Routes\Connectors.lua (one packed text for ns.SmartRoute.Later, unpacked into one Register call per
+-- area on the arrow's first plan). Same source, same bytes.
 -- Run from the repository folder:
 --   luajit tools/connectors.lua [--check] [--addon AllinOneGuide] [--out <file>]
 --   --check: write nothing, fail when the compiled file differs from the sources (or is missing).
@@ -56,6 +57,7 @@ function CC.Check(list, opts)
     local function E(...) errs[#errs + 1] = Fmt(...) end
     local function W(...) warns[#warns + 1] = Fmt(...) end
     local nodes, rooms, order = {}, {}, {}
+    local rampIds = {}
     local trick = {}
     for _, w in ipairs(CC.TRICK) do trick[#trick + 1] = w end
     for _, e in ipairs(opts.exploits or {}) do
@@ -81,7 +83,70 @@ function CC.Check(list, opts)
             if r.chain ~= nil and r.chain ~= true and r.chain ~= false then E("%s: room %s: chain must be true or false", area, id) end
             if r.grid ~= nil and r.grid ~= true and r.grid ~= false then E("%s: room %s: grid must be true or false", area, id) end
             if r.grid and r.chain then E("%s: room %s: a grid room can't be a chain room", area, id) end
+            if r.openRoofs ~= nil and r.openRoofs ~= true then E("%s: room %s: openRoofs must be true or left out", area, id) end
+            if r.openRoofs and not r.grid then E("%s: room %s: openRoofs is only for a grid room (a whole city)", area, id) end
+            -- (round 13) streets: the city's open ways as lines { { x, y, z }, ... } (build-time only, not compiled;
+            -- tools\import\streets.lua)
+            if r.streets ~= nil then
+                if not r.openRoofs then E("%s: room %s: streets are only for an openRoofs room", area, id) end
+                if type(r.streets) ~= "table" then E("%s: room %s: streets must be a list of lines", area, id) end
+                for i, line in ipairs(type(r.streets) == "table" and r.streets or {}) do
+                    if type(line) ~= "table" or #line < 2 then E("%s: room %s: street %d needs 2 or more points", area, id, i) end
+                    for _, p in ipairs(type(line) == "table" and line or {}) do
+                        if not (type(p) == "table" and Num(p[1]) and Num(p[2]) and Num(p[3]) and p[1] >= 0 and p[1] <= 100
+                            and p[2] >= 0 and p[2] <= 100) then
+                            E("%s: room %s: street %d: a point must be { x, y, z } with x / y in 0-100", area, id, i)
+                        end
+                    end
+                end
+            end
             if not CC.SOURCES[r.src] then E("%s: room %s: src must be \"own\", \"cmangos\" or \"spf\"", area, id) end
+        end
+        -- (round 16) ramps: a tower's spiral walked point by point, foot first ({ x, y, z }), up to the docks in pins
+        for _, rp in ipairs(data.ramps or {}) do
+            local id = tostring(rp.id)
+            if type(rp.id) ~= "string" or not rp.id:match(CC.ID) then E("%s: bad ramp id %s", area, id) end
+            if rooms[id] or nodes[id] or rampIds[id] then E("%s: duplicate id %s", area, id) end
+            rampIds[id] = true
+            if opts.maps and not opts.maps[rp.map] then E("%s: ramp %s: unknown map %s", area, id, tostring(rp.map)) end
+            if type(rp.points) ~= "table" or #rp.points < 3 then E("%s: ramp %s: needs 3 or more points", area, id) end
+            for _, p in ipairs(type(rp.points) == "table" and rp.points or {}) do
+                if not (type(p) == "table" and Num(p[1]) and Num(p[2]) and Num(p[3]) and p[1] >= 0 and p[1] <= 100
+                    and p[2] >= 0 and p[2] <= 100) then
+                    E("%s: ramp %s: a point must be { x, y, z } with x / y in 0-100", area, id)
+                end
+            end
+            -- (down: the way down, top first; optional - none = no ramp lead down)
+            if rp.down ~= nil and (type(rp.down) ~= "table" or #rp.down < 2) then
+                E("%s: ramp %s: down needs 2 or more points", area, id)
+            end
+            for _, p in ipairs(type(rp.down) == "table" and rp.down or {}) do
+                if not (type(p) == "table" and Num(p[1]) and Num(p[2]) and Num(p[3]) and p[1] >= 0 and p[1] <= 100
+                    and p[2] >= 0 and p[2] <= 100) then
+                    E("%s: ramp %s: a down point must be { x, y, z } with x / y in 0-100", area, id)
+                end
+            end
+            if type(rp.pins) ~= "table" or #rp.pins < 1 then E("%s: ramp %s: needs pins (the docks on its top)", area, id) end
+            for _, pin in ipairs(type(rp.pins) == "table" and rp.pins or {}) do
+                if type(pin) ~= "string" or not pin:match("^dock:") then E("%s: ramp %s: a pin must be \"dock:<leg>\"", area, id) end
+            end
+            if rp.r ~= nil and not (Num(rp.r) and rp.r >= 1 and rp.r <= 15) then E("%s: ramp %s: r must be 1-15 yards", area, id) end
+            -- (round 18) upLead = false: no lead up (the live walk finds the way up), only down
+            if rp.upLead ~= nil and rp.upLead ~= false then E("%s: ramp %s: upLead can only be false", area, id) end
+            if rp.upLead == false and not rp.down then E("%s: ramp %s: upLead = false needs down", area, id) end
+            for _, key in ipairs({ "hint", "hintDown" }) do
+                local h = rp[key]
+                if h ~= nil then
+                    for _, code in ipairs({ "enUS", "daDK" }) do
+                        local keys = opts.keys and opts.keys[code]
+                        if keys and keys[h] == nil then
+                            (code == "daDK" and W or E)("%s: ramp %s: hint %s missing in %s", area, id, tostring(h), code)
+                        end
+                    end
+                end
+            end
+            if not CC.SOURCES[rp.src] then E("%s: ramp %s: src must be \"own\", \"cmangos\" or \"spf\"", area, id) end
+            if rp.confirmed ~= true and rp.confirmed ~= false then E("%s: ramp %s: confirmed must be true or false", area, id) end
         end
         for _, c in ipairs(data.connectors or {}) do
             local id = tostring(c.id)
@@ -95,6 +160,8 @@ function CC.Check(list, opts)
                 E("%s: %s: x / y outside 0-100", area, id)
             end
             if c.r ~= nil and not (Num(c.r) and c.r >= 1 and c.r <= 15) then E("%s: %s: r must be 1-15 yards", area, id) end
+            -- (z: the point's world height, for the walk-map importer's pins only - not compiled into the addon)
+            if c.z ~= nil and not (Num(c.z) and c.z > -2000 and c.z < 2000) then E("%s: %s: z must be a height (yards)", area, id) end
             if not CC.KINDS[c.kind] then E("%s: %s: unknown kind %s", area, id, tostring(c.kind)) end
             if c.hint ~= nil then
                 for _, code in ipairs({ "enUS", "daDK" }) do
@@ -180,64 +247,99 @@ local function Lit(v)
     error("can't write a " .. t)
 end
 
-local NODE_KEYS = { "id", "map", "x", "y", "r", "kind", "hint", "inside", "oneWay" }
-local ROOM_KEYS = { "id", "map", "indoor", "chain", "grid" }
-
-local function Fields(t, keys)
-    local out = {}
-    for _, k in ipairs(keys) do
-        if t[k] ~= nil then out[#out + 1] = k .. " = " .. Lit(t[k]) end
+-- (speed fix 2026-12-05, login time) the addon gets the data as one packed text (SmartRoute SR.Later / SR.Unpack,
+-- read on the arrow's first plan): one record a line, fields split by "|", empty = not set. A Lua table of the same
+-- data cost 0.6 ms to compile at every login.
+--   A area
+--   C id|map|x|y|r|kind|hint|inside|oneWay|links      links: "to" or (a link table) "to:[cost][!]" (! = oneWay), by ","
+--   R id|map|flags|poly                                flags: i c g o = indoor chain grid openRoofs (upper case = false)
+--   P id|map|r|hint|hintDown|upLead|pins|points|down   pins by ","; points "x,y[,z]" by ";"; booleans 1 / 0
+local function Word(v, what, bad)
+    if v == nil then return "" end
+    if type(v) ~= "string" or v == "" or v:find("[|\r\n]") or (bad and v:find(bad)) then
+        error("connectors: can't pack " .. what .. " " .. tostring(v))
     end
-    return out
+    return v
 end
+local function Number(v, what)
+    if v == nil then return "" end
+    if type(v) ~= "number" then error("connectors: can't pack " .. what .. " " .. tostring(v)) end
+    return Lit(v)
+end
+local function Flag(v, what)
+    if v == nil then return "" end
+    if type(v) ~= "boolean" then error("connectors: can't pack " .. what .. " " .. tostring(v)) end
+    return v and "1" or "0"
+end
+local function PackPoints(list, n, what)
+    local out = {}
+    for _, p in ipairs(list or {}) do
+        local parts = {}
+        for k = 1, n do parts[k] = Number(p[k], what) end
+        out[#out + 1] = table.concat(parts, ",")
+    end
+    return table.concat(out, ";")
+end
+local ROOM_FLAGS = { { "indoor", "i" }, { "chain", "c" }, { "grid", "g" }, { "openRoofs", "o" } }
 
 -- Only what the addon needs: no subzone (checker only), src, confirmed or notes.
 function CC.Compile(list)
-    local L = {
-        "-- SPDX-License-Identifier: GPL-3.0-or-later",
-        "-- Copyright (C) 2026 gettic",
-        "-- Generated by tools/connectors.lua from packs-src/connectors/*.lua (smart arrow). Never edit by hand.",
-        "local _, ns = ...",
-        "local R = ns.SmartRoute.Register",
-    }
+    local L = {}
     local sorted = {}
     for _, d in ipairs(list) do sorted[#sorted + 1] = d end
     table.sort(sorted, function(a, b) return a.area < b.area end)
     for _, data in ipairs(sorted) do
-        L[#L + 1] = "R({ area = " .. Lit(data.area) .. ","
-        L[#L + 1] = "    connectors = {"
+        L[#L + 1] = "A " .. Word(data.area, "area")
         for _, c in ipairs(data.connectors or {}) do
-            local f = Fields(c, NODE_KEYS)
-            if c.link and #c.link > 0 then
-                local links = {}
-                for _, l in ipairs(c.link) do
-                    local to, lt = LinkTarget(l)
-                    if lt then
-                        local parts = { Lit(to) }
-                        if lt.cost then parts[#parts + 1] = "cost = " .. Lit(lt.cost) end
-                        if lt.oneWay then parts[#parts + 1] = "oneWay = true" end
-                        links[#links + 1] = "{ " .. table.concat(parts, ", ") .. " }"
-                    else
-                        links[#links + 1] = Lit(to)
-                    end
+            local links = {}
+            for _, l in ipairs(c.link or {}) do
+                local to, lt = LinkTarget(l)
+                if lt then
+                    links[#links + 1] = Word(to, "link", "[,:!]") .. ":" .. Number(lt.cost, "cost") .. (lt.oneWay and "!" or "")
+                else
+                    links[#links + 1] = Word(to, "link", "[,:!]")
                 end
-                f[#f + 1] = "link = { " .. table.concat(links, ", ") .. " }"
             end
-            L[#L + 1] = "        { " .. table.concat(f, ", ") .. " },"
+            L[#L + 1] = "C " .. table.concat({ Word(c.id, "id"), Number(c.map, "map"), Number(c.x, "x"), Number(c.y, "y"),
+                Number(c.r, "r"), Word(c.kind, "kind"), Word(c.hint, "hint"), Word(c.inside, "inside"),
+                Flag(c.oneWay, "oneWay"), table.concat(links, ",") }, "|")
         end
-        L[#L + 1] = "    },"
-        L[#L + 1] = "    rooms = {"
         for _, r in ipairs(data.rooms or {}) do
-            local f = Fields(r, ROOM_KEYS)
-            local pts = {}
-            for _, p in ipairs(r.poly or {}) do pts[#pts + 1] = "{ " .. Lit(p[1]) .. ", " .. Lit(p[2]) .. " }" end
-            f[#f + 1] = "poly = { " .. table.concat(pts, ", ") .. " }"
-            L[#L + 1] = "        { " .. table.concat(f, ", ") .. " },"
+            local flags = ""
+            for _, f in ipairs(ROOM_FLAGS) do
+                local v = r[f[1]]
+                if v ~= nil then
+                    if type(v) ~= "boolean" then error("connectors: can't pack " .. f[1] .. " of " .. tostring(r.id)) end
+                    flags = flags .. (v and f[2] or f[2]:upper())
+                end
+            end
+            L[#L + 1] = "R " .. table.concat({ Word(r.id, "id"), Number(r.map, "map"), flags, PackPoints(r.poly, 2, "poly") }, "|")
         end
-        L[#L + 1] = "    },"
-        L[#L + 1] = "})"
+        -- (round 16) ramps: x / y only (z is for the checker and the bake; round 21: down points keep their z)
+        for _, rp in ipairs(data.ramps or {}) do
+            local pins = {}
+            for _, pin in ipairs(rp.pins or {}) do pins[#pins + 1] = Word(pin, "pin", ",") end
+            L[#L + 1] = "P " .. table.concat({ Word(rp.id, "id"), Number(rp.map, "map"), Number(rp.r, "r"),
+                Word(rp.hint, "hint"), Word(rp.hintDown, "hintDown"), rp.upLead == false and "0" or "",
+                table.concat(pins, ","), PackPoints(rp.points, 2, "points"),
+                -- (round 21: down keeps z - the arrow starts down at the platform point nearest you, SmartRoute)
+                rp.down and PackPoints(rp.down, 3, "down") or "" }, "|")
+        end
     end
-    return table.concat(L, "\n") .. "\n"
+    local body = table.concat(L, "\n")
+    local eq = ""
+    while body:find("]" .. eq .. "]", 1, true) do eq = eq .. "=" end
+    return table.concat({
+        "-- SPDX-License-Identifier: GPL-3.0-or-later",
+        "-- Copyright (C) 2026 gettic",
+        "-- Generated by tools/connectors.lua from packs-src/connectors/*.lua (smart arrow). Never edit by hand.",
+        "-- One packed text (format: tools/connectors.lua CC.Compile), unpacked by SmartRoute on the arrow's first plan,",
+        "-- not at login.",
+        "local _, ns = ...",
+        "ns.SmartRoute.Later([" .. eq .. "[",
+        body,
+        "]" .. eq .. "], \"Connectors\")",
+    }, "\n") .. "\n"
 end
 
 -- ------------------------------------------------------------------ steps (used by build / packcheck)
