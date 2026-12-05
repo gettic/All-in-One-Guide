@@ -9,18 +9,20 @@
 -- /aogdata clear (twice) deletes the facts this helper recorded.
 local _, ns = ...
 local Co = ns.Compat
-local H = { state = nil, MIN_GUIDE = { 0, 3, 0 }, GUIDE = "AllinOneGuide" }
+local H = { state = nil, MIN_GUIDE = { 0, 2, 10, 3 }, GUIDE = "AllinOneGuide" }
 ns.Helper = H
 
--- "0.3.1-beta.4" -> { 0, 3, 1 }; nil when it isn't a version
+-- "0.3.1-beta.4" -> { 0, 3, 1, 4 }; a release has no beta number and counts above all its betas (4th = math.huge);
+-- nil when it isn't a version
 local function Version(s)
     if type(s) ~= "string" then return nil end
-    local a, b, c = s:match("^v?(%d+)%.(%d+)%.(%d+)")
+    local a, b, c, rest = s:match("^v?(%d+)%.(%d+)%.(%d+)(.*)$")
     if not a then return nil end
-    return { tonumber(a), tonumber(b), tonumber(c) }
+    local beta = rest:match("^%-beta%.(%d+)")
+    return { tonumber(a), tonumber(b), tonumber(c), beta and tonumber(beta) or math.huge }
 end
 local function AtLeast(v, min)
-    for i = 1, 3 do
+    for i = 1, 4 do
         if v[i] ~= min[i] then return v[i] > min[i] end
     end
     return true
@@ -44,7 +46,8 @@ function H.GuideRecords()
     end
     if not loaded then return false end
     local v = Version(Co.AddOnMeta(H.GUIDE, "Version"))
-    if v then return AtLeast(v, H.MIN_GUIDE) end
+    -- 0.2.10-beta.3 and later has the recorder switched on; an older, missing or secret version: ask the save
+    if v and AtLeast(v, H.MIN_GUIDE) then return true end
     local db = rawget(_G, "AllinOneGuideDB")
     local mods = type(db) == "table" and rawget(db, "modules")
     return type(mods) == "table" and type(rawget(mods, "gather")) == "table"
