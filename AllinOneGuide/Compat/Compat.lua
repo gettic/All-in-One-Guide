@@ -546,6 +546,30 @@ function Co.CanAttack(unit)
     return v == true
 end
 
+-- v0.3 recorder kind react: how a unit reacts to the player (UnitReaction(unit, "player"), as GameTooltip.lua:166 reads
+-- it) in 4 buckets: 1 hostile (1-2), 2 unfriendly (3), 3 neutral (4), 4 friendly (5-8). Never the exact standing;
+-- nil when missing, secret or out of range.
+function Co.ReactionBucket(unit)
+    local f = F.Reaction
+    if not f then return nil end
+    local v = f(unit, "player")
+    if Secret(v) or type(v) ~= "number" or v < 1 or v > 8 then return nil end
+    if v <= 2 then return 1 elseif v == 3 then return 2 elseif v == 4 then return 3 end
+    return 4
+end
+
+-- (round 20, tos R3 "dedupe before any read") one read per creature a session for every reader: the recorder (kind
+-- react) and the arrow's danger reader (LiveWalk LW.See) share it. Co.reactOnce[npc id] = bucket, false = unreadable
+-- (missing / secret); in memory only.
+Co.reactOnce = {}
+function Co.ReactionOnce(unit, id)
+    local v = id and Co.reactOnce[id]
+    if v ~= nil then return v or nil end
+    v = Co.ReactionBucket(unit)
+    if id then Co.reactOnce[id] = v or false end
+    return v
+end
+
 -- The player's money (copper) right now, only for a difference inside one loot window (never saved).
 function Co.Money()
     local f = F.Money
@@ -610,7 +634,7 @@ function Co.FactionStandings()
         local ok2, d = pcall(get, i)
         if ok2 and type(d) == "table" and not Secret(d) then
             local id, cur = Co.Num(d.factionID), Co.Num(d.currentStanding)
-            if id and id > 0 and cur and (d.isHeader ~= true or d.isHeaderWithRep == true) then out[id] = cur end
+            if id and id > 0 and cur and (not Co.IsTrue(d.isHeader) or Co.IsTrue(d.isHeaderWithRep)) then out[id] = cur end
         end
     end
     return out

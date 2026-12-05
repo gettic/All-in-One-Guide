@@ -3,7 +3,8 @@
 -- v0.3 game data recording.
 -- Records game facts while you play, ON YOUR PC ONLY, in the account module `gather` of AllinOneGuideDB: quest XP and
 -- money, quest giver / turn-in spots, quest item drops, coin and sell values of what you loot, loot mix per spot,
--- professions, reputation gains, dungeon runs, flight times, step times, mob levels. The addon never sends anything
+-- professions, reputation gains, dungeon runs, flight times, step times, mob levels, how creatures react to you
+-- (Data\GatherMore.lua kind react: 4 buckets, never a standing or a faction). The addon never sends anything
 -- (no network, no addon / chat messages): the Addon Manager may read the sealed pages after the game is closed,
 -- and only when the player said yes there.
 -- Rules (hard):
@@ -24,6 +25,9 @@ local Co = ns.Compat
 local G = { on = false, LIVE = 120, PAGES = 30, PAGE = 3000, POS = 3, FINE = 2, CELL = 5, NPC_AGE = 30, TIE = 2,
     PAUSE = 600, REENTRY = 900, GPH_MIN = 15, GPH_MAX = 240, LIST = 30, CLEAR_WAIT = 10, SEAL_MIN = 20 }
 ns.Gather = G
+-- (data helper) a plain flag on the guide's own global: this guide records, so the
+-- All-in-One Guide Data Helper addon stays idle (exactly one records). Never set by the helper's copy of this file.
+if not ns.HELPER and type(rawget(_G, "AllinOneGuide")) == "table" then rawget(_G, "AllinOneGuide").records = 1 end
 
 -- the events while recording (dungeon events only inside an instance, PLAYER_MONEY only inside a loot window)
 G.EVENTS = { "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GOSSIP_SHOW", "QUEST_ACCEPTED", "QUEST_TURNED_IN",
@@ -690,7 +694,15 @@ local function SpellEvents(on)
     end
 end
 
-function G.On() return ns.Settings.Get("gatherData") == true end
+-- (data helper) "Don't record" in the Data Helper stops the guide's recording too: its save is only read, never
+-- written (tos C2); the helper's own copy of this file reads its own switch through ns.Settings
+local function HelperOff()
+    if ns.HELPER then return false end
+    local h = rawget(_G, "AllinOneGuideHelperDB")
+    return type(h) == "table" and h.off == true
+end
+G.HelperOff = HelperOff
+function G.On() return ns.Settings.Get("gatherData") == true and not HelperOff() end
 
 function G.Start()
     if G.on or not G.On() or not Store() then return false end
@@ -796,7 +808,8 @@ local function Header(cnt)
     -- rev 5: race, realm, client language, the UTC day (rev 6: no screen size, no UI scale).
     -- Never the character name, account, BattleTag or guild.
     local realm = Co.fn.RealmName and Plain(Co.fn.RealmName()) or nil
-    return ns.Serializer.Build("D1", { rid = RandomId(), h = 1, v = ns.version, b = version .. "." .. build, fac = fac,
+    -- (data helper) ad=h marks a page of the All-in-One Guide Data Helper (its v is the helper's own version)
+    return ns.Serializer.Build("D1", { rid = RandomId(), h = 1, ad = ns.HELPER and "h" or nil, v = ns.version, b = version .. "." .. build, fac = fac,
         cls = Plain(p.class), race = Plain(p.race), realm = realm, loc = Plain(Co.Locale()), day = Co.UTCDay(), cnt = cnt })
 end
 
@@ -888,6 +901,8 @@ function G.Clear()
     local db = G.db or Store()
     if db then
         db.live, db.pages, db.run = { order = {}, recs = {} }, {}, nil
+        -- kind react (GatherMore): what was sent goes too, so creatures are recorded again
+        db.rseen = { A = {}, H = {}, nA = 0, nH = 0 }
         RunOn(false)
     end
     return true

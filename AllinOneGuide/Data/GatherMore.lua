@@ -9,15 +9,17 @@
 -- once unless the arrow is shown).
 -- Kinds: sact, step (expected time, stuck), leg (XP per stretch), trav, mv, rest, mount, spec, set, guide, perf,
 -- use, err, miss, chain, pmiss, qstart, rdrop, grp, abandon, qfail, qtime, obj, ostk, death, crun, gy, ctype, tap,
--- pull, ttk, cast, eat, rew, gear, stat, bagfull, repair, fpl, expl, ammo, earn
+-- pull, ttk, cast, eat, rew, gear, stat, bagfull, repair, fpl, expl, ammo, earn, react (rev 7: how creatures react to you)
 local _, ns = ...
 local G = ns.Gather
 if not G then return end
 local Co = ns.Compat
 local Bump, Cell, Level = G.Bump, G.Cell, G.Level
+-- (data helper) this file also ships, copied unchanged, in the All-in-One Guide Data Helper (no guide: ns.Engine,
+-- ns.Arrow, the step bus events and the window are missing there, so the guide-use kinds simply stay empty)
 local M = { LEG = 10, LEG_MIN = 120, STUCK = 3, FOE_AGE = 60, OFFER = 20, OBJ_STUCK = 600, CHAIN_WAIT = 15,
     SAMPLE = 5, OFFPATH = 1.4, PERF_KEEP = 64, LOW_DUR = 0.2, EAT_MIN = 15, EAT_MAX = 35, HEARTH = 6948,
-    HEARTH_SPELL = 8690, RIDING = 762, CASTS = 20, QACC = 40 }
+    HEARTH_SPELL = 8690, RIDING = 762, CASTS = 20, QACC = 40, SESSION = 30 }
 G.More = M
 
 for _, ev in ipairs({ "MERCHANT_CLOSED", "UPDATE_INVENTORY_DURABILITY", "ZONE_CHANGED" }) do
@@ -277,15 +279,15 @@ local function Median(list)
 end
 
 -- ------------------------------------------------------------------ addon errors (our own path only)
-local function Short(path) return (path:gsub("\\", "/"):gsub("^.-AllinOneGuide/", "")) end
+local function Short(path) return (path:gsub("\\", "/"):gsub("^.-AllinOneGuide%w*/", "")) end
 function M.OnError(feature, text)
     if not G.on or type(text) ~= "string" then return end
     local first = text:match("^[^\n]*") or ""
-    local loc = first:match("AllinOneGuide[\\/][%w_\\/]+%.lua:%d+")
+    local loc = first:match("AllinOneGuide%w*[\\/][%w_\\/]+%.lua:%d+")
     local msg = ns.U.StripNames(first):gsub("^.-%.lua:%d+: ", ""):gsub('"[^"]*"', '"?"'):gsub("'[^']*'", "'?'"):gsub("[%c=;|]", " "):sub(1, 120)
     local stk = {}
     for line in text:gmatch("[^\n]+") do
-        local at = line:match("AllinOneGuide[\\/][%w_\\/]+%.lua:%d+")
+        local at = line:match("AllinOneGuide%w*[\\/][%w_\\/]+%.lua:%d+")
         if at and at ~= loc and #stk < 3 then stk[#stk + 1] = Short(at) end
     end
     loc = loc and Short(loc) or nil
@@ -579,6 +581,94 @@ G.On_("combat", function(on)
     if S.statWait then S.statWait = nil M.Stats(S.statWhy or "lvl") end
 end)
 
+-- ------------------------------------------------------------------ how creatures react to you (kind react)
+-- (rev 7, 2026-12-04; tos-checked). One record per creature x your side x
+-- PvP flag, only when it's new or its value changed: re = 1 hostile / 2 unfriendly / 3 neutral / 4 friendly (never the
+-- exact standing, never which faction), ca / ea = you can attack it / it can attack you, pv = you were PvP-flagged,
+-- af = it attacked you first. Read from your target, mouseover and new nameplates (the last two pause in combat), never
+-- in an arena. Players, pets, totems, charmed or possessed units and a charmed you are skipped, and so is any secret
+-- value. Dedupe comes before any read; no timer. Never an alert about a nearby unit from this data.
+M.REACT_SESSION, M.REACT_KEEP, M.FIRST_GAP = 80, 4000, 3
+for _, ev in ipairs({ "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "PLAYER_ENTER_COMBAT" }) do
+    G.EVENTS[#G.EVENTS + 1] = ev
+end
+-- a unit flag: true / false, nil when the API is missing, "?" when the answer is secret (the record is skipped)
+local function Flag(id, ...)
+    local f = Co.fn[id]
+    if not f then return nil end
+    local v = f(...)
+    if Co.IsSecret(v) then return "?" end
+    return v == true
+end
+local function Bit(v) if v == nil then return nil end return v and 1 or 0 end
+local function Skipped(why) S.reSkip[why] = (S.reSkip[why] or 0) + 1 end
+-- the units (and you) whose reaction isn't the creature's own
+local CONTROLLED = { "IsPlayer", "PlayerControlled", "OtherPet", "IsCharmed", "IsPossessed" }
+function M.React(unit, first)
+    if not (G.on and S.reSeen and S.reFac) then return end
+    local id, kind = Co.UnitNpcId(unit)
+    if not (id and kind == "npc") then return end              -- players, pets, objects, secret GUIDs
+    local seen = S.reSeen[id]
+    if seen and (seen == 2 or not first) then return end          -- dedupe before any read
+    if Co.InstanceType() == "arena" then return end
+    -- you charmed / mind-controlled / possessed (or it's secret): everything reacts oddly, nothing is read
+    if Flag("IsCharmed", "player") or Flag("IsPossessed", "player") then return Skipped("you") end
+    S.reSeen[id] = first and 2 or 1
+    for _, f in ipairs(CONTROLLED) do
+        local v = Flag(f, unit)
+        if v == "?" then return Skipped("secret") end     -- secret first: never compared (tos R1)
+        if v then return Skipped("unit") end
+    end
+    local re = Co.ReactionOnce(unit, id)                     -- (shared with the arrow's LW.See: one read a creature)
+    local ca, ea, pv = Flag("CanAttack", "player", unit), Flag("CanAttack", unit, "player"), Flag("IsPVP", "player")
+    if not re or ca == "?" or ea == "?" or pv == "?" then return Skipped("secret") end
+    local fac = S.reFac
+    local keep = G.db.rseen[fac]
+    local slot = id * 2 + (pv and 1 or 0)
+    local old = keep[slot]
+    local af = first or (type(old) == "number" and old % 2 == 1)
+    local code = re * 16 + (ca and 8 or 0) + (ea and 4 or 0) + (pv and 2 or 0) + (af and 1 or 0)
+    if old == code then return end
+    if S.reNew >= M.REACT_SESSION then return Skipped("cap") end
+    local r = G.Add(table.concat({ "react", id, fac, Bit(pv) or "" }, ":"), { k = "react", npc = id, fac = fac })
+    if not r then return end
+    S.reNew = S.reNew + 1
+    r.re, r.ca, r.ea, r.pv, r.af = re, Bit(ca), Bit(ea), Bit(pv), af and 1 or nil
+    if old == nil then
+        local nk = "n" .. fac
+        if (G.db.rseen[nk] or 0) >= M.REACT_KEEP then return end   -- full: the session set dedupes alone
+        G.db.rseen[nk] = (G.db.rseen[nk] or 0) + 1
+    end
+    keep[slot] = code
+end
+-- the self-test line: creatures read this session, records made, skips (you charmed / player-run unit / secret / cap)
+function M.ReactState()
+    if not S.reSeen then return "react: off" end
+    local n = 0
+    for _ in pairs(S.reSeen) do n = n + 1 end
+    local k = S.reSkip
+    return ("react: seen %d, recorded %d, skipped %d/%d/%d/%d"):format(n, S.reNew, k.you or 0, k.unit or 0, k.secret or 0, k.cap or 0)
+end
+local function ReactQuiet() return Co.InCombat() or S.inFight end
+G.On_("target", function() M.React("target") end)
+G.HANDLERS.UPDATE_MOUSEOVER_UNIT = function() if not ReactQuiet() then M.React("mouseover") end end
+G.HANDLERS.NAME_PLATE_UNIT_ADDED = function(_, unit)
+    if type(unit) == "string" and not Co.IsSecret(unit) and not ReactQuiet() then M.React(unit) end
+end
+-- "it attacked you first": the fight starts alone (no group), with no spell cast or melee swing of yours just before,
+-- and your target (a creature) has you as its target
+G.HANDLERS.PLAYER_ENTER_COMBAT = function() S.meleeAt = Now() end
+G.On_("spell", function() S.castAt = Now() end)
+G.On_("combat", function(on)
+    S.inFight = on or nil
+    if not on then return end
+    local t, gap = Now(), M.FIRST_GAP
+    if (S.castAt and t - S.castAt <= gap) or (S.meleeAt and t - S.meleeAt <= gap) then return end
+    if (Co.GroupSize() or 1) > 1 then return end
+    if Flag("IsUnit", "targettarget", "player") ~= true then return end
+    M.React("target", true)
+end)
+
 G.On_("dead", function()
     local t = Now()
     local pl = Level()
@@ -833,7 +923,16 @@ end
 -- ------------------------------------------------------------------ start, stop, logout
 G.On_("start", function()
     S = { offerSeen = {}, obj = {}, failed = {}, ctSeen = {}, camp = {}, turned = {}, taxi = {}, rf = {},
-        earn = { q = 0, v = 0, d = 0, m = 0, g = 0 }, t0 = Now() }
+        earn = { q = 0, v = 0, d = 0, m = 0, g = 0 }, t0 = Now(), reSeen = {}, reNew = 0, reSkip = {} }
+    local fac = Co.Player().faction
+    S.reFac = (fac == "Alliance" and "A") or (fac == "Horde" and "H") or nil
+    -- kind react: what was already recorded per side (old saves have none: an empty one; never anything thrown away)
+    local rs = G.db.rseen
+    if type(rs) ~= "table" then rs = {} G.db.rseen = rs end
+    for _, f in ipairs({ "A", "H" }) do
+        if type(rs[f]) ~= "table" then rs[f] = {} end
+        if type(rs["n" .. f]) ~= "number" then rs["n" .. f] = 0 end
+    end
     G.db.qacc = type(G.db.qacc) == "table" and G.db.qacc or {}
     for q, t in pairs(G.db.qacc) do if type(t) ~= "number" or t > Now() then G.db.qacc[q] = nil end end
     G.db.sess = (tonumber(G.db.sess) or 0) + 1
@@ -843,6 +942,11 @@ G.On_("start", function()
     XPGain()
     WrapRefresh(true)
     M.HookArrow()
+    -- (data helper) no guide engine, so no step change ever starts the session parts (rest,
+    -- riding, spec): one timer M.SESSION s after the start does it, outside the login time; only while recording
+    if not ns.Engine then
+        Co.After(M.SESSION, function() if G.on then ns.Errors.Call("gather", SessionOnce) end end)
+    end
     -- tos T4-like: hooked only if it exists, never called; once (the hook checks G.on)
     if not M.rewardHooked and type(rawget(_G, "GetQuestReward")) == "function" and type(rawget(_G, "hooksecurefunc")) == "function" then
         M.rewardHooked = true

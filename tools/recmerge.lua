@@ -203,7 +203,11 @@ RM.D1_FIELDS = { rid = "text", h = "num", v = "text", b = "text", fac = "text", 
     kv = "text", ms = "num", rf = "num", uk = "text", on = "num", fe = "text", msg = "name", at = "text", stk = "text",
     tt = "name", nq = "text", oi = "num", why = "text", ch = "text", sz = "name", ct = "name", cf = "name", ml = "num",
     hc = "num", cn = "num", cb = "num", eq = "text", stt = "text", am = "num", qcu = "num", vcu = "num", dcu = "num",
-    mcu = "num", gv = "num", sks = "text" }
+    mcu = "num", gv = "num", sks = "text",
+    -- rev 7 (kind react)
+    re = "num", ca = "num", ea = "num", pv = "num", af = "num",
+    -- data helper: the page header's `ad=h` = recorded by the All-in-One Guide Data Helper
+    ad = "text" }
 RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = true, camp = true, coin = true, sell = true,
     farm = true, gather = true, merchant = true, vend = true, trainer = true, train = true, inn = true, fm = true, fly = true,
     entrance = true, step = true, gph = true, craft = true, gskill = true, mlvl = true, repq = true, repk = true, repo = true,
@@ -215,7 +219,9 @@ RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = t
     tap = true, pull = true, ttk = true, cast = true, eat = true, rew = true, gear = true, stat = true, bagfull = true,
     repair = true, fpl = true, expl = true, ammo = true, earn = true,
     -- v0.3 C3 / C8 (quest giver check causes, lost quests)
-    qgv = true, qgok = true, lost = true }
+    qgv = true, qgok = true, lost = true,
+    -- rev 7: how creatures react to the player
+    react = true }
 RM.TEXT_OK = "^[%w %.,:_/%+%(%)'!%?%-]*$"   -- what the strict escaping leaves (after unescaping: no separators)
 
 function RM.Adler32(s)
@@ -360,7 +366,11 @@ local KEYS = {
     cast = { "sp", "pl" }, eat = { "pl" }, rew = { "q", "it" }, gear = { "pl" }, stat = { "why", "pl" },
     bagfull = { "pk", "s" }, repair = { "pl" }, fpl = { "fn" }, expl = { "m", "sz" }, ammo = { "pl" }, earn = { "pl" },
     qgv = { "q", "npc" }, qgok = { "q" }, lost = { "q", "why" },
+    react = { "npc", "fac", "pv" },
 }
+-- kind react: a base reaction needs this share of the pages to agree; another value with RM.REACT_SPLIT or more of
+-- them = the reaction follows the player's reputation (rep = 1: never a base fact)
+RM.REACT_AGREE, RM.REACT_SPLIT = 0.8, 0.2
 -- rev 6: how each new kind merges (sum = add up, mode = most common, med = median, lo / hi = smallest / largest,
 -- per = median of field / n per record).
 RM.D1_MERGE = {
@@ -507,6 +517,20 @@ function RM.MergeD1(pagesList, opts)
             f.bosses = most
         elseif g.k == "train" or g.k == "vend" then
             for _, fld in ipairs({ "sv", "rc", "sup" }) do f[fld] = Mode(list(fld)) end
+        elseif g.k == "react" then
+            -- one vote per page; the most common bucket is the base reaction when enough pages agree
+            local votes, cnt = list("re"), {}
+            for _, v in ipairs(votes) do cnt[v] = (cnt[v] or 0) + 1 end
+            f.re = Mode(votes)
+            f.agree = #votes > 0 and R2((cnt[f.re] or 0) / #votes) or 0
+            for v, c in pairs(cnt) do
+                if v ~= f.re and c / #votes >= RM.REACT_SPLIT then f.rep = 1 end
+            end
+            f.ca, f.ea = Mode(list("ca")), Mode(list("ea"))
+            local af = sum("af")
+            f.af = af > 0 and af or nil
+            f.n = #g.recs
+            keep = keep and f.re ~= nil and (f.rep == 1 or f.agree >= RM.REACT_AGREE)
         end
         local how = RM.D1_MERGE[g.k]
         if how then
@@ -549,7 +573,8 @@ local D1_ORDER = { "k", "q", "npc", "obj", "ins", "from", "it", "sp", "sk", "fa"
     "tries", "ups", "dif", "lo", "hi", "cl", "gain", "t", "sec", "gph", "min", "runs", "clean", "bosses", "sv", "rc", "sup",
     "e", "st", "skp", "und", "nd", "bk", "spc", "ns", "xph", "hs", "fl", "wk", "hr", "mt", "sw", "ft", "dev", "pct", "rd",
     "kv", "ms", "rf", "uk", "on", "fe", "msg", "at", "stk", "tt", "nq", "oi", "why", "ch", "sz", "ct", "cf", "ml", "hc",
-    "cn", "cb", "eq", "stt", "am", "qcu", "vcu", "dcu", "mcu", "gv", "qcuh", "vcuh", "dcuh", "mcuh", "gvh", "sks", "n",
+    "cn", "cb", "eq", "stt", "am", "qcu", "vcu", "dcu", "mcu", "gv", "qcuh", "vcuh", "dcuh", "mcuh", "gvh", "sks",
+    "fac", "pv", "re", "agree", "rep", "ca", "ea", "af", "n",
     "batches", "src" }
 function RM.TextD1(recs, stats)
     local lines = {

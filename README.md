@@ -259,6 +259,17 @@ Install the guide and the routes for your faction (or both). Only the routes a c
 
 The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
+### Data Helper (optional)
+
+**All-in-One Guide Data Helper** is a separate small addon for players who don't use the guide but want to help. It records the same game facts as the guide (never names), and only while the guide isn't installed. With both installed, the guide records and the helper stays idle. The Addon Manager shares the data after the game is closed. You can switch that off in its settings. The data stays private, like the guide's.
+
+| Command | What it does |
+|---|---|
+| `/aogdata` | One status line |
+| `/aogdata off` | Don't record (this also stops the guide's recording) |
+| `/aogdata on` | Record again |
+| `/aogdata clear` | Type it twice within 10 seconds to delete what the helper recorded (never the guide's data) |
+
 ## Use it
 
 The first time you log in, the addon opens the guide only if it starts where your character starts. Otherwise the window says no guide is open and lists the guides you can open. If a longer route for your start is installed later, a character on the demo guide is asked once whether to switch (progress comes along).

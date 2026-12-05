@@ -190,6 +190,15 @@ ns.ApiList = {
     { id = "SpellCrit", path = "GetSpellCritChance", kind = "function", src = "doc PlayerScriptDocumentation" },
     { id = "SpellDmg", path = "GetSpellBonusDamage", kind = "function", src = "doc PlayerScriptDocumentation" },
     { id = "ManaRegen", path = "GetManaRegen", kind = "function", src = "doc PlayerScriptDocumentation" },
+    -- v0.3 recorder kind react (Data\GatherMore.lua; tos-reactions.md 2026-12-04): read only, secret checked first
+    { id = "Reaction", path = "UnitReaction", kind = "function", secret = "args", src = "doc UnitDocumentation:2983 (GameTooltip.lua:166 reads UnitReaction(unit, \"player\"))" },
+    { id = "IsPVP", path = "UnitIsPVP", kind = "function", secret = "returns", src = "doc UnitDocumentation:2225" },
+    { id = "IsPlayer", path = "UnitIsPlayer", kind = "function", src = "doc UnitDocumentation:2271" },
+    { id = "PlayerControlled", path = "UnitPlayerControlled", kind = "function", src = "doc UnitDocumentation:2667" },
+    { id = "OtherPet", path = "UnitIsOtherPlayersPet", kind = "function", src = "doc UnitDocumentation:2193" },
+    { id = "IsCharmed", path = "UnitIsCharmed", kind = "function", secret = "returns", src = "doc UnitDocumentation:1839" },
+    { id = "IsPossessed", path = "UnitIsPossessed", kind = "function", secret = "returns", src = "doc UnitDocumentation:2303" },
+    { id = "IsUnit", path = "UnitIsUnit", kind = "function", src = "doc UnitDocumentation:2410" },
 
     -- NPC talk helper: read only; hooked with hooksecurefunc / HookScript, never
     -- clicked. A missing frame = that window gets no marks; a missing quest-id read = the helper is off.

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+## Interface: 16001
+## Title: All-in-One Guide Data Helper
+## Notes: Records game facts while you play to help improve the All-in-One Guide. No names recorded. The Addon Manager shares them while WoW is closed (switch off in its Settings).
+## Author: gettic
+## Version: 0.0.1-beta.1
+## SavedVariables: AllinOneGuideHelperDB
+## IconTexture: Interface\AddOns\AllinOneGuideHelper\media\logo_64
+## X-License: GPL-3.0-or-later
+
+Helper\Boot.lua
+Shared\Core\Util.lua
+Shared\Core\Errors.lua
+Shared\Core\Events.lua
+Shared\Core\Callbacks.lua
+Shared\Compat\ApiList.lua
+Shared\Compat\Compat.lua
+Helper\Store.lua
+Shared\DB\Serializer.lua
+Shared\Packs\Format.lua
+Shared\Data\GameState.lua
+Shared\Data\Taxi.lua
+Shared\Data\Gather.lua
+Shared\Data\GatherMore.lua
+Helper\Helper.lua

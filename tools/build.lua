@@ -292,6 +292,27 @@ else
 end
 Warns(walkWarns)
 print(("walks: %d step(s) got a baked walk, %d no longer fit their leg"):format(walksFilled, #walkWarns))
+-- the All-in-One Guide Data Helper's copy of the recorder (tools\data\helper-files.lua): each file copied unchanged
+-- into <helper>\Shared\ (readable, the same bytes); --check fails when a copy differs from its source (drift)
+do
+    local H = L.LoadData(toolsDir .. "/data/helper-files.lua")
+    if type(H) ~= "table" or type(H.files) ~= "table" then
+        print("ERROR tools/data/helper-files.lua is missing or broken")
+        failed = failed + 1
+    else
+        local root = Root(H.folder) .. "/Shared/"
+        for _, rel in ipairs(H.files) do
+            local path = rel:gsub("\\", "/")
+            local text = L.ReadFile(opts.addon .. "/" .. path)
+            if not text then
+                print("ERROR helper: no source " .. opts.addon .. "/" .. path)
+                failed = failed + 1
+            else
+                Out(root .. path, text)
+            end
+        end
+    end
+end
 -- text style lint of the addon's own texts (tools\textlint.lua; v0.1.1): any error fails the build
 local en, da = TL.LoadLocales(opts.addon)
 if en then
