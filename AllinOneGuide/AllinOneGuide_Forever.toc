@@ -101,6 +101,8 @@ UI\SpotDots.lua
 Data\Report.lua
 Data\Gather.lua
 Data\GatherMore.lua
+Data\GatherWorld.lua
+Data\GatherFacts.lua
 UI\Hub.lua
 UI\HubGuides.lua
 UI\HubSettings.lua

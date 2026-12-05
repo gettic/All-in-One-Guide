@@ -682,8 +682,10 @@ G.On_("dead", function()
     end
     local hc = Co.Hardcore()
     local st = S.step
-    G.Add(table.concat({ "death", m or "", c or "", pl or "", npc or "" }, ":"), { k = "death", m = m, c = c, pl = pl, npc = npc,
-        ml = ml, s = st and st.id, pk = st and st.pk, spc = Spec(), hc = hc == nil and nil or (hc and 1 or 0) })
+    -- rev 8 (C4): the cause band (w drowned, x fatigue, f fell, m mob, o other), from Data\GatherWorld.lua
+    local dc = G.DeathCause and G.DeathCause(npc ~= nil) or nil
+    G.Add(table.concat({ "death", m or "", c or "", pl or "", npc or "", dc or "" }, ":"), { k = "death", m = m, c = c, pl = pl,
+        npc = npc, ml = ml, s = st and st.id, pk = st and st.pk, spc = Spec(), hc = hc == nil and nil or (hc and 1 or 0), dc = dc })
     S.died = { t = t, m = m }
     if S.leg then S.leg.dd = S.leg.dd + 1 end
 end)

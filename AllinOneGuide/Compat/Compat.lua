@@ -1113,6 +1113,79 @@ function Co.RunSpeed()
     return run, cur
 end
 
+-- ------------------------------------------------------------------ rev 8 recorder reads (the data gaps)
+-- The player's height (UnitPosition's 3rd return, yards); nil when missing, restricted (instances), secret or odd.
+-- The self-test probe reads it too (GatherWorld's self-check line).
+-- (UnitPosition is read here only, and only for "player": privacy.lua keeps it out of every other file)
+function Co.UnitZ()
+    local f = F.UnitPosition
+    if not f then return nil, "missing" end
+    local ok, _, _, z = pcall(f, "player")
+    if not ok or Secret(z) or type(z) ~= "number" then return nil, "unknown" end
+    return z
+end
+-- The player's own world x, y (yards; for a distance only, never saved); nil when missing, restricted or secret.
+function Co.UnitXY()
+    local f = F.UnitPosition
+    if not f then return nil end
+    local ok, a, b = pcall(f, "player")
+    if not ok or Secret(a) or Secret(b) or type(a) ~= "number" or type(b) ~= "number" then return nil end
+    return a, b
+end
+
+-- The daily reset hour (UTC, 0-23) and the weekly reset "weekday:hour" (UTC, weekday 0 = Sunday), from
+-- C_DateAndTime.GetSecondsUntilDailyReset / WeeklyReset and the server time; nil for what can't be read.
+function Co.ResetHours()
+    local now, date = Co.ServerTime(), F.Date
+    if not now then return nil end
+    local function Until(f)
+        if not f then return nil end
+        local ok, s = pcall(f)
+        if not ok or Secret(s) or type(s) ~= "number" or s ~= s or s < 0 or s > 8 * 86400 then return nil end
+        return now + s + 1800                        -- rounded to the hour
+    end
+    local d, w = Until(F.ResetDaily), Until(F.ResetWeekly)
+    local daily = d and math.floor((d % 86400) / 3600) or nil
+    local weekly = w and date and date("!%w:%H", w) or nil
+    if type(weekly) ~= "string" or not weekly:match("^%d:%d%d$") then weekly = nil end
+    return daily, weekly and weekly:gsub(":0(%d)$", ":%1") or nil
+end
+
+-- Is this event known to the client (C_EventUtils.IsEventValid)? true when the API is missing (the docs list it).
+function Co.EventOk(event)
+    local f = F.EventValid
+    if not f then return true end
+    local ok, v = pcall(f, event)
+    if not ok or Secret(v) then return true end
+    return v == true
+end
+
+-- Reads a game function through pcall: its first return as a number, nil when missing / secret / odd.
+function Co.NumOf(id, ...)
+    local f = F[id]
+    if not f then return nil end
+    local ok, v = pcall(f, ...)
+    if not ok then return nil end
+    return Co.Num(v)
+end
+-- ... as a true / false flag: true / false, nil when missing, "?" when secret (the caller skips the record).
+function Co.FlagOf(id, ...)
+    local f = F[id]
+    if not f then return nil end
+    local ok, v = pcall(f, ...)
+    if not ok then return nil end
+    if Secret(v) then return "?" end
+    return v == true
+end
+-- ... as a plain table (nil when missing, secret or not a table). Read only the fields needed; never keep it.
+function Co.TableOf(id, ...)
+    local f = F[id]
+    if not f then return nil end
+    local ok, v = pcall(f, ...)
+    if not ok or Secret(v) or type(v) ~= "table" then return nil end
+    return v
+end
+
 -- true / false when the game says, nil when it can't (no target, protected, secret or no API).
 function Co.ItemInRange(itemID, unit)
     local f = F.ItemInRange

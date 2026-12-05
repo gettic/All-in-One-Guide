@@ -206,6 +206,13 @@ RM.D1_FIELDS = { rid = "text", h = "num", v = "text", b = "text", fac = "text", 
     mcu = "num", gv = "num", sks = "text",
     -- rev 7 (kind react)
     re = "num", ca = "num", ea = "num", pv = "num", af = "num",
+    -- rev 8 (data gaps: Data\GatherWorld.lua, Data\GatherFacts.lua): packed lists, cells, bands
+    ed = "text", cs = "text", its = "text", sps = "text", rg = "text", tnd = "text", pa = "num", pb = "num", zb = "num",
+    dz = "num", ma = "num", mb = "num", ia = "num", ib = "num", wt = "num", hp = "num", db = "num", ps = "num", sb = "num",
+    av = "text", ac = "text", tg = "num", el = "num", gz = "num", rp = "num", fq = "num", ot = "text", aq = "text",
+    en = "num", od = "num", ty = "text", lid = "num", iq = "num", tr = "num", pt = "num", nn = "num", rk = "num",
+    cy = "num", ni = "num", vi = "num", vt = "num", ap = "num", ev = "num", wn = "num", hon = "num", dc = "text",
+    rsd = "num", rsw = "text",
     -- data helper: the page header's `ad=h` = recorded by the All-in-One Guide Data Helper
     ad = "text" }
 RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = true, camp = true, coin = true, sell = true,
@@ -221,7 +228,13 @@ RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = t
     -- v0.3 C3 / C8 (quest giver check causes, lost quests)
     qgv = true, qgok = true, lost = true,
     -- rev 7: how creatures react to the player
-    react = true }
+    react = true,
+    -- rev 8: the 42 data gaps
+    walk = true, ind = true, door = true, wat = true, ledge = true, stuck = true, ride = true, tele = true, fcost = true,
+    hcd = true, gwp = true, aggro = true, chase = true, pack = true, mspd = true, vig = true, apoi = true, hday = true,
+    ofl = true, qtag = true, qobj = true, qpoi = true, qgone = true, qwait = true, ldrop = true, bkill = true, yield = true,
+    open = true, learn = true, vlist = true, svc = true, tsp = true, rcp = true, ttree = true, tpick = true, cur = true,
+    rsick = true, rcap = true, ptame = true, icap = true, bg = true }
 RM.TEXT_OK = "^[%w %.,:_/%+%(%)'!%?%-]*$"   -- what the strict escaping leaves (after unescaping: no separators)
 
 function RM.Adler32(s)
@@ -367,7 +380,62 @@ local KEYS = {
     bagfull = { "pk", "s" }, repair = { "pl" }, fpl = { "fn" }, expl = { "m", "sz" }, ammo = { "pl" }, earn = { "pl" },
     qgv = { "q", "npc" }, qgok = { "q" }, lost = { "q", "why" },
     react = { "npc", "fac", "pv" },
+    -- rev 8
+    walk = { "m" }, ind = { "m" }, wat = { "m" }, door = { "m", "pa", "pb" }, ledge = { "m", "pa", "pb" },
+    stuck = { "m", "pa" }, ride = { "ma", "mb", "pa", "pb" }, tele = { "sp", "mb" }, fcost = { "fn", "tn" }, hcd = { "sec" },
+    gwp = { "q", "m", "mb" }, aggro = { "npc" }, chase = { "npc" }, pack = { "npc", "m" }, mspd = { "rd" },
+    vig = { "vi", "m" }, apoi = { "ap", "m" }, hday = { "ev" }, ofl = { "npc", "av", "ac" }, qtag = { "q" }, qobj = { "q" },
+    qpoi = { "q", "m" }, qgone = { "npc", "q" }, qwait = { "q" }, ldrop = { "npc", "obj" }, bkill = { "ins", "en" },
+    yield = { "obj", "npc", "sk", "m", "c" }, open = { "from", "sp" }, learn = { "ty", "lid" }, vlist = { "npc" },
+    svc = { "ty", "npc", "obj", "m" }, tsp = { "npc" }, rcp = { "sp" }, ttree = { "tr", "pt" }, tpick = { "tr", "nn", "rk" },
+    cur = { "cy", "pl" }, rsick = { "pl" }, rcap = { "npc", "fa" }, ptame = { "npc" }, icap = { "ni" }, bg = { "ins" },
 }
+-- rev 8: packed lists ("entry/a2b1,entry/f3"; Gather.lua G.PackText) per kind: merged entry by entry (letters added
+-- up). An entry is kept only when that many separate pages have it (walk edges: 2, the tos A1 condition)
+RM.PACKED = { walk = { "ed", 2 }, ind = { "cs", 1 }, wat = { "cs", 1 }, ldrop = { "its", 1 }, yield = { "its", 1 },
+    open = { "its", 1 } }
+function RM.UnpackList(s)
+    local out = {}
+    for part in tostring(s or ""):gmatch("[^,]+") do
+        local entry, letters = part:match("^(.-)/(.*)$")
+        if entry and entry ~= "" then
+            local t = out[entry] or {}
+            for l, n in letters:gmatch("(%a)(%d+)") do t[l] = (t[l] or 0) + tonumber(n) end
+            out[entry] = t
+        end
+    end
+    return out
+end
+local function MergePacked(g, field, minPages)
+    local all, pages = {}, {}
+    for _, r in ipairs(g.recs) do
+        for entry, letters in pairs(RM.UnpackList(r[field])) do
+            local t = all[entry] or {}
+            for l, n in pairs(letters) do t[l] = (t[l] or 0) + n end
+            all[entry] = t
+            pages[entry] = pages[entry] or {}
+            pages[entry][r._rid or "?"] = true
+        end
+    end
+    local keys, dropped = {}, 0
+    for entry in pairs(all) do
+        local n = 0
+        for _ in pairs(pages[entry]) do n = n + 1 end
+        if n >= minPages then keys[#keys + 1] = entry else dropped = dropped + 1 end
+    end
+    table.sort(keys)
+    local parts = {}
+    for _, entry in ipairs(keys) do
+        local ls = {}
+        for l in pairs(all[entry]) do ls[#ls + 1] = l end
+        table.sort(ls)
+        local p = {}
+        for _, l in ipairs(ls) do p[#p + 1] = l .. all[entry][l] end
+        parts[#parts + 1] = entry .. "/" .. table.concat(p)
+    end
+    return #parts > 0 and table.concat(parts, ",") or nil, dropped
+end
+RM.MergePacked = MergePacked
 -- kind react: a base reaction needs this share of the pages to agree; another value with RM.REACT_SPLIT or more of
 -- them = the reaction follows the player's reputation (rep = 1: never a base fact)
 RM.REACT_AGREE, RM.REACT_SPLIT = 0.8, 0.2
@@ -387,11 +455,42 @@ RM.D1_MERGE = {
     rew = { mode = { "ch" } }, gear = { mode = { "eq" } }, stat = { mode = { "stt" } }, fpl = { lo = { "pl" } },
     expl = { mode = { "xp" } }, ammo = { med = { "am" } }, perf = { med = { "ms", "rf" } },
     earn = { sum = { "qcu", "vcu", "dcu", "mcu", "gv", "min" } }, camp = { sum = { "sec" } },
+    -- rev 8
+    walk = { sum = {} }, ind = { sum = {} }, wat = { sum = {} }, door = { mode = { "zb" } }, ledge = { med = { "dz" }, mode = { "zb" } },
+    stuck = { mode = { "zb" } }, ride = { per = { "wt", "sec" }, mode = { "ia", "ib" } }, tele = { mode = { "ma" } },
+    fcost = { mode = { "cu", "hp" } }, hcd = { sum = {} }, gwp = { mode = { "x", "y" } },
+    aggro = { mode = { "db" }, med = { "pl", "ml" } }, chase = { mode = { "db" } }, pack = { mode = { "ps" } },
+    mspd = { mode = { "sb" } }, vig = { mode = { "npc", "obj", "vt" } }, apoi = { sum = {} }, hday = { sum = {} },
+    ofl = { lo = { "pl" }, mode = { "m" } }, qtag = { mode = { "tg", "el", "gz", "rp", "fq" } }, qobj = { mode = { "ot" } },
+    qpoi = { sum = {} }, qgone = { mode = { "aq" }, lo = { "pl" } }, qwait = { per = { "sec" } }, ldrop = { sum = { "loot" } },
+    bkill = { mode = { "npc", "od", "m" }, med = { "min" } }, yield = { sum = { "loot" } }, open = { sum = { "loot" } },
+    learn = { mode = { "from", "npc", "m" }, lo = { "pl" } }, vlist = { mode = { "its", "m" } }, svc = { sum = {} },
+    tsp = { mode = { "sps" } }, rcp = { mode = { "it", "iq", "rg" } }, ttree = { mode = { "tnd" } },
+    tpick = { mode = { "spc" }, med = { "pl" } }, cur = { per = { "gain" } }, rsick = { mode = { "sec" } },
+    rcap = { lo = { "pl" } }, ptame = { mode = { "sps" }, lo = { "pl" } }, icap = { med = { "min" }, mode = { "pl" } },
+    bg = { med = { "min", "hon", "pl" }, sum = { "wn" } },
 }
+-- "1.2.10" < "1.10.0" part by part (a "-beta.N" tail counts below the release)
+function RM.VersionLess(a, b)
+    local function Parts(s)
+        local t = {}
+        for n in tostring(s):match("^[%d%.]*"):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+        return t, tostring(s):find("-", 1, true) ~= nil
+    end
+    local pa, ba = Parts(a)
+    local pb, bb = Parts(b)
+    for i = 1, math.max(#pa, #pb) do
+        local x, y = pa[i] or 0, pb[i] or 0
+        if x ~= y then return x < y end
+    end
+    return ba and not bb
+end
 local function D1Key(r)
     local p = { r.k }
     for _, f in ipairs(KEYS[r.k] or {}) do p[#p + 1] = tostring(r[f] or "") end
     if r.k == "dun" then p[#p + 1] = math.floor((r.pl or 0) / 5) .. "/" .. ((r.gs or 1) >= 4 and "g" or "s") end
+    -- addon errors: per addon (page header ad = h: the Data Helper; none: the guide), never mixed
+    if r.k == "err" then p[#p + 1] = r._ad or "g" end
     return table.concat(p, ":")
 end
 
@@ -416,6 +515,8 @@ function RM.MergeD1(pagesList, opts)
                         groups[key] = g
                         order[#order + 1] = key
                     end
+                    r._rid = pg.rid
+                    if r.k == "err" then r._ad, r._v = pg.head.ad, pg.head.v end   -- which addon, its version
                     g.recs[#g.recs + 1] = r
                     g.batches[pg.rid] = true
                 end
@@ -551,6 +652,23 @@ function RM.MergeD1(pagesList, opts)
             end
         end
         if g.k == "step" then f.e, f.st = Mode(list("e")), sum("st") end
+        if g.k == "err" then
+            f.ad = first._ad == "h" and "h" or nil
+            -- the newest version that hit it (plain number compare per part)
+            local best
+            for _, r in ipairs(g.recs) do
+                local v = r._v
+                if type(v) == "string" and (not best or RM.VersionLess(best, v)) then best = v end
+            end
+            f.v = best
+        end
+        local packed = RM.PACKED[g.k]
+        if packed then
+            local text, dropped = MergePacked(g, packed[1], packed[2])
+            f[packed[1]] = text
+            stats.thin = (stats.thin or 0) + dropped
+            keep = keep and text ~= nil
+        end
         -- places: the median of the spots (spots far from it are left out)
         local xs, ys = list("x"), list("y")
         if #xs > 0 then
@@ -574,7 +692,11 @@ local D1_ORDER = { "k", "q", "npc", "obj", "ins", "from", "it", "sp", "sk", "fa"
     "e", "st", "skp", "und", "nd", "bk", "spc", "ns", "xph", "hs", "fl", "wk", "hr", "mt", "sw", "ft", "dev", "pct", "rd",
     "kv", "ms", "rf", "uk", "on", "fe", "msg", "at", "stk", "tt", "nq", "oi", "why", "ch", "sz", "ct", "cf", "ml", "hc",
     "cn", "cb", "eq", "stt", "am", "qcu", "vcu", "dcu", "mcu", "gv", "qcuh", "vcuh", "dcuh", "mcuh", "gvh", "sks",
-    "fac", "pv", "re", "agree", "rep", "ca", "ea", "af", "n",
+    "fac", "pv", "re", "agree", "rep", "ca", "ea", "af", "ad", "v",
+    -- rev 8
+    "ty", "lid", "tr", "pt", "nn", "rk", "cy", "vi", "vt", "ap", "ev", "en", "od", "ma", "mb", "ia", "ib", "pa", "pb", "zb",
+    "dz", "db", "ps", "sb", "wt", "hp", "tg", "el", "gz", "rp", "fq", "ot", "av", "ac", "aq", "iq", "rg", "ni", "wn", "hon",
+    "dc", "sps", "its", "cs", "ed", "tnd", "n",
     "batches", "src" }
 function RM.TextD1(recs, stats)
     local lines = {

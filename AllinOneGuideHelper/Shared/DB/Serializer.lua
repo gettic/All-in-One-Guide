@@ -39,7 +39,16 @@ Ser.kinds = {
         "ms", "rf", "uk", "on", "fe", "msg", "at", "stk", "tt", "nq", "oi", "why", "ch", "sz", "ct", "cf", "ml", "hc", "cn", "cb",
         "eq", "stt", "am", "qcu", "vcu", "dcu", "mcu", "gv", "sks",
         -- rev 7 (kind react): reaction bucket, you can attack it, it can attack you, your PvP flag, it attacked first
-        "re", "ca", "ea", "pv", "af", "ck" },
+        "re", "ca", "ea", "pv", "af",
+        -- rev 8 (data gaps; Data\GatherWorld.lua, Data\GatherFacts.lua): packed lists (ed edges, cs cells, its items,
+        -- sps spell ids, rg reagents, tnd talent nodes), 0.5 % cells (pa, pb), height bands (zb, dz), maps / instances
+        -- (ma, mb, ia, ib), seconds (wt), hops, bands (db distance, ps pack, sb speed), offer lists (av, ac), quest tags
+        -- (tg, el, gz, rp, fq), objectives (ot), quests accepted since (aq), encounter / order (en, od), service type (ty),
+        -- learned id (lid), output qty (iq), talents (tr, pt, nn, rk), currency (cy), instance entries (ni), vignette /
+        -- area POI / holiday ids (vi, vt, ap, ev), battleground (wn, hon), death cause (dc), header: reset hours (rsd, rsw)
+        "ed", "cs", "its", "sps", "rg", "tnd", "pa", "pb", "zb", "dz", "ma", "mb", "ia", "ib", "wt", "hp", "db", "ps", "sb",
+        "av", "ac", "tg", "el", "gz", "rp", "fq", "ot", "aq", "en", "od", "ty", "lid", "iq", "tr", "pt", "nn", "rk", "cy",
+        "ni", "vi", "vt", "ap", "ev", "wn", "hon", "dc", "rsd", "rsw", "ck" },
 }
 -- kinds whose values are escaped strictly: every byte outside a small plain set becomes %XX (non-ASCII,
 -- line breaks, separators), so the string survives any paste

@@ -4,7 +4,10 @@
 -- Records game facts while you play, ON YOUR PC ONLY, in the account module `gather` of AllinOneGuideDB: quest XP and
 -- money, quest giver / turn-in spots, quest item drops, coin and sell values of what you loot, loot mix per spot,
 -- professions, reputation gains, dungeon runs, flight times, step times, mob levels, how creatures react to you
--- (Data\GatherMore.lua kind react: 4 buckets, never a standing or a faction). The addon never sends anything
+-- (Data\GatherMore.lua kind react: 4 buckets, never a standing or a faction); rev 8 (the data gaps): the walking
+-- network, indoors / water cells, doors, falls, boats, teleports, aggro bands, packs, offer lists, vendor / trainer /
+-- recipe lists, talent trees, currency gains and more (Data\GatherWorld.lua, Data\GatherFacts.lua; reset hours in the
+-- page header). Movement kinds are written sorted, with no time or order (G.SORTED). The addon never sends anything
 -- (no network, no addon / chat messages): the Addon Manager may read the sealed pages after the game is closed,
 -- and only when the player said yes there.
 -- Rules (hard):
@@ -15,7 +18,8 @@
 --     read in memory for a difference and never saved); no stable player id (a fresh random id per page)
 --   * a secret or nil value skips the record (tos T2); nothing is called for the player (traps in the tests)
 --   * "Don't record" (setting gatherData off): no event registered, nothing new saved (tos T3a, T5)
---   * caps: G.LIVE records, then sealed into pages of G.PAGE characters; a ring of G.PAGES pages
+--   * caps: G.LIVE records, then sealed into pages of G.PAGE characters; a ring of G.PAGES pages; rev 8: G.KCAP[kind]
+--     new records per batch, packed lists (G.Pack) G.PACK_CAP entries per part
 --   ns.Gather: Start/Stop/On, Add, Seal, Pages, Live, Text, Lines, Counts, Clear, WireOk, Verify, FarmStart/FarmStop
 local _, ns = ...
 -- THE switch (until v0.3): false = nothing of this runs (no events, no Hub page, no notice, no save section, no
@@ -64,7 +68,8 @@ function G.Count() return G.db and #G.db.live.order or 0 end
 
 -- rev 6: the more kinds (Data\GatherMore.lua) hang on these points: G.On_(name, fn) adds, Fire calls them in order.
 -- Points: loot(slots, npcs, objs, m, x, y), lootClosed(win), accept(q), turnin(q, xp, money), talk(event),
--- target(id, kind), spell(spell), takeTaxi(slot), taxiOpen(), dead(), combat(on), logout(), start(), stop()
+-- target(id, kind), spell(spell), takeTaxi(slot), taxiOpen(), dead(), combat(on), logout(), start(), stop();
+-- rev 8: lootItem(slots) (a lockbox / bag / disenchant), boss(enc, ins, order, min), repKill(npc, faction, gain)
 G.hooks = {}
 function G.On_(name, fn)
     G.hooks[name] = G.hooks[name] or {}
@@ -104,21 +109,30 @@ end
 -- ------------------------------------------------------------------ records
 -- Adds to / makes the record `key`. f = the record's wire fields when new; pos = { x, y } to remember (capped).
 -- Returns the record or nil (off, no save, or the live part was full and couldn't be sealed).
+-- rev 8 (data gaps, tos.md): G.KCAP[kind] = the most new records of that kind per live batch (= per sealed set of
+-- pages; counted in live.kc, which goes with the live part at the seal)
+G.KCAP = {}
 function G.Add(key, f, pos)
     local db = G.db
     if not (G.on and db) then return nil end
     local live = db.live
     local r = live.recs[key]
     if not r then
+        local cap = G.KCAP[f.k]
+        if type(live.kc) ~= "table" then live.kc = {} end
+        if cap and (live.kc[f.k] or 0) >= cap then return nil end
         if #live.order >= G.LIVE then
             G.Seal()
+            live = db.live
             if #live.order >= G.LIVE then return nil end
+            live.kc = {}
         end
         r = {}
         for k, v in pairs(f) do r[k] = v end
         r.n = 0
         live.recs[key] = r
         live.order[#live.order + 1] = key
+        live.kc[f.k or "?"] = (live.kc[f.k or "?"] or 0) + 1
     end
     r.n = r.n + 1
     if pos and pos[1] then
@@ -131,6 +145,63 @@ end
 
 local function Bump(r, field, by) if r then r[field] = (r[field] or 0) + (by or 1) end end
 G.Bump, G.Cell = Bump, Cell
+-- rev 8: kinds written sorted by key (movement: no walking order on the page)
+G.SORTED = {}
+
+-- rev 8: packed records. One record holds a deduped list in `field` = { [entry] = { [letter] = count } }, written by
+-- G.Line sorted by entry ("entry/a2b1,entry/f3"; no first-seen order, no time). G.Pack(kind, base, f, field, entry,
+-- letter, by) adds to part 1, 2 .. G.PACK_PARTS of "kind:base:part" (G.PACK_CAP entries each); all parts full = the
+-- live part is sealed and a fresh part 1 starts. Returns the record or nil.
+G.PACK_CAP, G.PACK_PARTS, G.PACK_LEN = 80, 4, 1500
+function G.Pack(kind, base, f, field, entry, letter, by, cap)
+    local db = G.db
+    if not (G.on and db) or entry == nil then return nil end
+    cap = cap or G.PACK_CAP
+    entry = tostring(entry)
+    for round = 1, 2 do
+        for part = 1, G.PACK_PARTS do
+            local key = kind .. ":" .. base .. ":" .. part
+            local r = G.db.live.recs[key]
+            local list = r and r[field]
+            if list and list[entry] then
+                list[entry][letter] = (list[entry][letter] or 0) + (by or 1)
+                r.n = r.n + 1
+                return r
+            end
+            if not r or (r._c or 0) < cap then
+                r = G.Add(key, f)
+                if not r then break end              -- the kind's cap for this batch: seal, then a fresh part
+                if type(r[field]) ~= "table" then r[field] = {} end
+                r._c = (r._c or 0) + 1
+                r[field][entry] = { [letter] = by or 1 }
+                return r
+            end
+        end
+        if round == 1 then G.Seal() end
+    end
+    return nil
+end
+-- the packed list as text (sorted; letters sorted; stops before G.PACK_LEN characters)
+function G.PackText(list)
+    local keys, out, len = {}, {}, 0
+    for k, v in pairs(list) do if type(v) == "table" then keys[#keys + 1] = tostring(k) end end
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+        local v, ls = list[k], {}
+        for l in pairs(v) do ls[#ls + 1] = tostring(l) end
+        table.sort(ls)
+        local p = {}
+        for _, l in ipairs(ls) do
+            local n = tonumber(v[l])
+            if n then p[#p + 1] = l .. math.floor(n) end
+        end
+        local s = k .. "/" .. table.concat(p)
+        if len + #s + 1 > G.PACK_LEN then break end
+        out[#out + 1] = s
+        len = len + #s + 1
+    end
+    return #out > 0 and table.concat(out, ",") or nil
+end
 
 -- ------------------------------------------------------------------ talk, quests
 local function Talk(startItem)
@@ -215,7 +286,11 @@ local function ItemFacts(e, farm)
 end
 
 local function OnLoot(_, _, fromItem)
-    if fromItem == true then return end          -- lockboxes, bags: no place in the world
+    if fromItem == true then                     -- lockboxes, bags: no place in the world (rev 8: what came out, L4)
+        local s = Co.LootSlots()
+        if s then Fire("lootItem", s) end
+        return
+    end
     local slots = Co.LootSlots()
     if not slots then return end
     local m, x, y = G.Where()
@@ -430,6 +505,7 @@ local function RepDiff()
                 if not npc and ll and ll.npc and t - ll.t <= G.TIE then npc = ll.npc end
                 if npc then r = G.Add("repk:" .. npc .. ":" .. id, { k = "repk", npc = npc, fa = id, gain = 0 })
                 else r = G.Add("repo:" .. id, { k = "repo", fa = id, gain = 0 }) end
+                if npc then Fire("repKill", npc, id, gain) end   -- rev 8 (C5 rcap)
             end
             Bump(r, "gain", gain)
         end
@@ -583,13 +659,19 @@ function G.Boss(enc)
     local run = G.db and G.db.run
     if not (enc and run) or run.left then return end
     G.Act()
-    local part = enc .. ":" .. math.floor((run.sec or 0) / 60 + 0.5)
+    local min = math.floor((run.sec or 0) / 60 + 0.5)
+    local part = enc .. ":" .. min
+    local order = 1
     if run.boss then
-        for p in run.boss:gmatch("[^,]+") do if p:match("^(%d+)") == tostring(enc) then return end end
+        for p in run.boss:gmatch("[^,]+") do
+            if p:match("^(%d+)") == tostring(enc) then return end
+            order = order + 1
+        end
         if #run.boss < 200 then run.boss = run.boss .. "," .. part end
     else
         run.boss = part
     end
+    Fire("boss", enc, run.ins, order, min)       -- rev 8 (L2 bkill): this run's boss, its place in the run, minutes
 end
 
 -- ------------------------------------------------------------------ step times (Data\Pace.lua) and farm routes
@@ -774,13 +856,24 @@ local function Median(list, i)
     return t[mid]
 end
 
+-- rev 8: no text field over G.FIELD_MAX characters (the Addon Manager / recmerge take 1600; a record over 2800 would
+-- be dropped): a longer list is cut after its last whole entry (at a ",")
+G.FIELD_MAX = 1500
+function G.Cap(s)
+    if type(s) ~= "string" or #s <= G.FIELD_MAX then return s end
+    local cut = s:sub(1, G.FIELD_MAX + 1):match("^(.*),") or ""
+    if #cut > G.FIELD_MAX then cut = cut:match("^(.*),") or "" end
+    return cut ~= "" and cut or nil
+end
+
 -- One live record as an "AOGD1 k=...;..." line (nil for a broken one).
 function G.Line(r)
     if type(r) ~= "table" or type(r.k) ~= "string" then return nil end
     local f = {}
     for _, k in ipairs(ns.Serializer.kinds.D1) do
         local v = r[k]
-        if v ~= nil and k ~= "rid" and k ~= "h" and k ~= "ck" and (type(v) == "number" or type(v) == "string") then f[k] = v end
+        if v ~= nil and k ~= "rid" and k ~= "h" and k ~= "ck" and (type(v) == "number" or type(v) == "string") then f[k] = G.Cap(v)
+        elseif type(v) == "table" and k ~= "pos" then f[k] = G.Cap(G.PackText(v)) end   -- rev 8: a packed list (G.Pack)
     end
     -- rev 6: every spot rounded down to whole map percent (coarse squares)
     if type(r.pos) == "table" then
@@ -808,9 +901,19 @@ local function Header(cnt)
     -- rev 5: race, realm, client language, the UTC day (rev 6: no screen size, no UI scale).
     -- Never the character name, account, BattleTag or guild.
     local realm = Co.fn.RealmName and Plain(Co.fn.RealmName()) or nil
+    -- rev 8 (C8): the daily reset hour (UTC) and the weekly reset "weekday:hour" (UTC), once per page header
+    -- strict forms only (rsd 0-23, rsw "0-6:0-23"); anything else is left out, and an unknown one is read again later
+    if not (G.resets and G.resets[1] and G.resets[2]) then
+        local d, w = Co.ResetHours()
+        if not (type(d) == "number" and d == math.floor(d) and d >= 0 and d <= 23) then d = nil end
+        local wh = type(w) == "string" and w:match("^[0-6]:(%d%d?)$")
+        if not (wh and tonumber(wh) <= 23) then w = nil end
+        G.resets = { d, w }
+    end
     -- (data helper) ad=h marks a page of the All-in-One Guide Data Helper (its v is the helper's own version)
     return ns.Serializer.Build("D1", { rid = RandomId(), h = 1, ad = ns.HELPER and "h" or nil, v = ns.version, b = version .. "." .. build, fac = fac,
-        cls = Plain(p.class), race = Plain(p.race), realm = realm, loc = Plain(Co.Locale()), day = Co.UTCDay(), cnt = cnt })
+        cls = Plain(p.class), race = Plain(p.race), realm = realm, loc = Plain(Co.Locale()), day = Co.UTCDay(), cnt = cnt,
+        rsd = G.resets[1], rsw = G.resets[2] })
 end
 
 local function Finish(lines)
@@ -823,7 +926,16 @@ function G.Build(live)
     live = live or (G.db and G.db.live)
     if not live then return {} end
     local pages, cur, len = {}, {}, 0
+    -- rev 8 (tos.md): movement kinds (G.SORTED) go last, sorted by key, so their lines never show the order they were
+    -- walked in
+    local keys, moves = {}, {}
     for _, key in ipairs(live.order) do
+        local r = live.recs[key]
+        if type(r) == "table" and G.SORTED[r.k] then moves[#moves + 1] = key else keys[#keys + 1] = key end
+    end
+    table.sort(moves)
+    for _, key in ipairs(moves) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
         local line = G.Line(live.recs[key])
         if line and #line < G.PAGE - 200 then
             if #cur > 0 and len + #line + 1 > G.PAGE - 200 then
@@ -903,6 +1015,8 @@ function G.Clear()
         db.live, db.pages, db.run = { order = {}, recs = {} }, {}, nil
         -- kind react (GatherMore): what was sent goes too, so creatures are recorded again
         db.rseen = { A = {}, H = {}, nA = 0, nH = 0 }
+        -- rev 8: what was sent once (vendor lists, talent trees, recipes): recorded again after a clear
+        db.wide = {}
         RunOn(false)
     end
     return true

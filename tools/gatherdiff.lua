@@ -7,6 +7,7 @@
 -- Both files are read as data only (tools/import/luadata.lua, no code runs).
 -- Run (from the repository folder):
 --   luajit tools/gatherdiff.lua --gather <merged.lua> --facts <facts.lua> [--far 3] [--out <diff.txt>]
+--     [--reactions <file>]   (kind react base facts; private: only a path inside the git-ignored notes folder is accepted)
 -- As a library: local GD = assert(loadfile("tools/gatherdiff.lua"))("--lib", "<tools folder>")
 local args = { ... }
 local here = (args[1] == "--lib" and args[2]) or (arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$")) or "tools"
@@ -108,11 +109,77 @@ function GD.Rev6(r, facts, Say, opts)
     elseif (k == "pull" or k == "tap") and n >= min then
         Say("NPC %d on map %d: %s %d times", r.npc or 0, r.m or 0, k == "pull" and "pulled while on another step" or "tagged by others", n)
     elseif k == "err" then
-        Say("addon error x%d: %s at %s (%s)", n, tostring(r.msg), tostring(r.at), tostring(r.stk or ""))
+        -- which addon hit it (page header ad: h = the Data Helper, else the guide) and the newest version that did
+        local who = (r.ad == "h" and "Data Helper " or "guide ") .. tostring(r.v or "?")
+        Say("addon error in %s x%d: %s at %s (%s)", who, n, tostring(r.msg), tostring(r.at), tostring(r.stk or ""))
+    elseif k == "react" then
+        GD.React(r, facts, Say, opts)
     elseif k == "leg" and (r.sec or 0) > 0 then
         Say("stretch %s from %s: %d XP per hour over %d steps (levels %s-%s)", tostring(r.pk), tostring(r.s),
             r.xph or math.floor((r.xp or 0) / r.sec * 3600), r.ns or 0, tostring(r.lo), tostring(r.hi))
     end
+end
+
+-- ------------------------------------------------------------------ kind react: creature reactions (rev 7)
+-- The /data report group "creature reactions that differ". The static side comes from opts.static[npc] = { A = b, H = b }
+-- or facts.npcs[npc].react (the same shape; b = 1 hostile, 2 unfriendly, 3 neutral, 4 friendly), when the build has one.
+GD.BUCKET = { "hostile", "unfriendly", "neutral", "friendly" }
+function GD.React(r, facts, Say, opts)
+    local name = GD.BUCKET[r.re or 0] or "?"
+    local side = r.fac == "A" and "Alliance" or (r.fac == "H" and "Horde" or "?")
+    local pvp = r.pv == 1 and " while PvP-flagged" or ""
+    if r.rep == 1 then
+        Say("NPC %d to %s%s: reaction follows reputation (most %s, %d%% agree, %d pages): no base fact", r.npc or 0, side, pvp,
+            name, math.floor((r.agree or 0) * 100 + 0.5), r.batches or 0)
+        return
+    end
+    if (r.af or 0) >= 3 then Say("NPC %d to %s: attacked first %d times (%d pages)", r.npc or 0, side, r.af, r.batches or 0) end
+    if r.pv == 1 then return end
+    local st = opts and opts.static and opts.static[r.npc]
+    if not st then
+        local npc = facts.npcs and facts.npcs[r.npc]
+        st = npc and npc.react
+    end
+    local ours = type(st) == "table" and st[r.fac] or nil
+    if ours == nil then
+        if not (opts and opts.all) then return end
+        Say("NPC %d to %s: %s (%d%% of %d pages), no static value", r.npc or 0, side, name, math.floor((r.agree or 0) * 100 + 0.5), r.batches or 0)
+    elseif ours ~= r.re then
+        Say("NPC %d to %s: %s on Forever, %s in our data (%d%% of %d pages)", r.npc or 0, side, name, GD.BUCKET[ours] or "?",
+            math.floor((r.agree or 0) * 100 + 0.5), r.batches or 0)
+    end
+end
+
+-- The PRIVATE reactions file the danger build may read (the user, 2026-12-04: "Keep it all private, so only we can use
+-- it."): only base facts (no reputation-driven or PvP-flag ones), creature id -> { A = bucket, H = bucket, aggro side }.
+-- It is written only inside the git-ignored notes folder; any other path is refused so it can never land in packs-src
+-- or the addon.
+function GD.ReactionsOk(path)
+    local p = tostring(path or ""):gsub("\\", "/"):lower()
+    return p:find("^plans/") ~= nil or p:find("/plans/") ~= nil
+end
+function GD.ReactionsText(gather)
+    local t, ids = {}, {}
+    for _, r in ipairs(gather) do
+        if r.k == "react" and r.rep ~= 1 and r.pv ~= 1 and r.re and (r.fac == "A" or r.fac == "H") and r.npc then
+            local e = t[r.npc]
+            if not e then e = {} t[r.npc] = e ids[#ids + 1] = r.npc end
+            e[r.fac] = r.re
+            if (r.af or 0) >= 3 or r.ea == 1 then e["x" .. r.fac] = 1 end
+        end
+    end
+    table.sort(ids)
+    local lines = { "-- PRIVATE (never commit, ship or copy into packs-src): merged creature reactions from the recorder.",
+        "-- [npc] = { A / H = 1 hostile, 2 unfriendly, 3 neutral, 4 friendly; xA / xH = 1 can attack or attacked first }",
+        "return {" }
+    for _, id in ipairs(ids) do
+        local e, p = t[id], {}
+        for _, k in ipairs({ "A", "H", "xA", "xH" }) do if e[k] then p[#p + 1] = k .. " = " .. e[k] end end
+        lines[#lines + 1] = ("    [%d] = { %s },"):format(id, table.concat(p, ", "))
+    end
+    lines[#lines + 1] = "}"
+    lines[#lines + 1] = ""
+    return table.concat(lines, "\n"), #ids
 end
 
 local function Load(path)
@@ -128,8 +195,12 @@ function GD.Main(a)
     local i = 1
     while i <= #a do
         local k = a[i]
-        if k == "--gather" or k == "--facts" or k == "--out" or k == "--far" then o[k:sub(3)] = a[i + 1] i = i + 1 end
+        if k == "--gather" or k == "--facts" or k == "--out" or k == "--far" or k == "--reactions" then o[k:sub(3)] = a[i + 1] i = i + 1 end
         i = i + 1
+    end
+    if o.reactions and not GD.ReactionsOk(o.reactions) then
+        print("gatherdiff: --reactions must be a file under plans\\ (private, git-ignored), e.g. plans\\data\\reactions.lua")
+        return false
     end
     if not (o.gather and o.facts) then
         print("usage: luajit tools/gatherdiff.lua --gather <merged.lua> --facts <facts.lua> [--far 3] [--out <diff.txt>]")
@@ -148,6 +219,13 @@ function GD.Main(a)
         io.write(text)
     end
     print(("gatherdiff: %d differences (never applied; a person checks each)"):format(#lines))
+    if o.reactions then
+        local rt, n = GD.ReactionsText(gather)
+        local fh = assert(io.open(o.reactions, "wb"))
+        fh:write(rt)
+        fh:close()
+        print(("gatherdiff: %d creature reactions written to the private file %s"):format(n, o.reactions))
+    end
     return true
 end
 

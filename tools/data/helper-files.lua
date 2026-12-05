@@ -19,5 +19,7 @@ return {
         "Data\\Taxi.lua",
         "Data\\Gather.lua",
         "Data\\GatherMore.lua",
+        "Data\\GatherWorld.lua",
+        "Data\\GatherFacts.lua",
     },
 }

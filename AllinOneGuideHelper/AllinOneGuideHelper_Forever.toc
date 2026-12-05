@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide Data Helper
 ## Notes: Records game facts while you play to help improve the All-in-One Guide. No names recorded. The Addon Manager shares them while WoW is closed (switch off in its Settings).
 ## Author: gettic
-## Version: 1.0.0
+## Version: 1.1.0
 ## SavedVariables: AllinOneGuideHelperDB
 ## IconTexture: Interface\AddOns\AllinOneGuideHelper\media\logo_64
 ## X-License: GPL-3.0-or-later
@@ -22,4 +22,6 @@ Shared\Data\GameState.lua
 Shared\Data\Taxi.lua
 Shared\Data\Gather.lua
 Shared\Data\GatherMore.lua
+Shared\Data\GatherWorld.lua
+Shared\Data\GatherFacts.lua
 Helper\Helper.lua
