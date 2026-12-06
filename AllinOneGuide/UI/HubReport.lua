@@ -338,6 +338,8 @@ end })
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "report page", fn = function(h)
     h.Count()
     if type(HR.WEB_URL) ~= "string" or not HR.WEB_URL:find("%.") then h.Problem("report page: no web address") end
+    -- 2026-12-06 user bug: a switched-off "report" feature left every click on the page doing nothing
+    if not ns.Feature.IsOn("report") then h.Problem("report page: switched off, clicks do nothing") end
     local p = HR.page
     if not p then h.Info("report page: not opened yet") return end
     for _, k in ipairs(HR.PARTS) do

@@ -105,7 +105,14 @@ local function Item(b, i, depth)
     if major == 1 then return -1 - n, i end
     if major == 2 or major == 3 then
         if indef then error("indefinite string", 0) end
-        return "", i + n   -- strings are skipped: spawns are numbers only
+        -- strings are skipped (spawns are numbers only), except when QS.keepText is set (tools\mob_names.lua: NPC
+        -- names for the target button; QuestieDB stores names as byte strings)
+        if QS.keepText then
+            local c = {}
+            for k = i, i + n - 1 do c[#c + 1] = string.char(b[k]) end
+            return table.concat(c), i + n
+        end
+        return "", i + n
     end
     if major == 6 then return Item(b, i, depth + 1) end
     if major == 4 then

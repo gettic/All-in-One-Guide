@@ -77,8 +77,8 @@ R dm-g721-530|1426|i|73.28,54.3;73.28,54.06;73.44,54.06;73.44,53.57;73.28,53.57;
 A durotar
 C vot-den-in|1411|42.45|68.34|4|cave|VIA_DEN_ENTRANCE|vot-den||vot-den-out
 C vot-den-out|1411|42.66|68.34|4|cave|VIA_DEN_ENTRANCE|||vot-den-in
-C vot-coven-in|1411|44.6|55.4|5|cave|VIA_CAVE_ENTRANCE|vot-coven||vot-coven-out
-C vot-coven-out|1411|45|56.2|5|cave|VIA_CAVE_ENTRANCE|||vot-coven-in
+C vot-coven-in|1411|45.3|55.9|4|cave|VIA_CAVE_ENTRANCE|vot-coven||vot-coven-out
+C vot-coven-out|1411|45.2|56.6|4|cave|VIA_CAVE_ENTRANCE|||vot-coven-in
 C rzh-inn-door-in|1411|51.8|41.8|3|door|VIA_INN_DOOR|rzh-inn||rzh-inn-door-out
 C rzh-inn-door-out|1411|52.2|41.9|3|door|VIA_INN_DOOR|||rzh-inn-door-in
 C dur-dustwind-in|1411|52.3|27.3|5|cave|VIA_CAVE_ENTRANCE|dur-dustwind||dur-dustwind-out
@@ -86,8 +86,8 @@ C dur-dustwind-out|1411|52.3|28.2|5|cave|VIA_CAVE_ENTRANCE|||dur-dustwind-in
 C dur-skullrock-in|1411|52.7|9.5|5|cave|VIA_CAVE_ENTRANCE|dur-skullrock||dur-skullrock-out
 C dur-skullrock-out|1411|53.4|9.5|5|cave|VIA_CAVE_ENTRANCE|||dur-skullrock-in
 C dur-org-gate-out|1411|42.3|6.7|8|gate|VIA_CITY_GATE|||org-gate-in
-R vot-den|1411|i|41.4,67.7;42.6,67.7;42.6,68.9;41.4,68.9
-R vot-coven|1411|i|41.8,51;45.3,51;45.3,55.7;41.8,55.7
+R vot-den|1411|i|40.3,67.6;42.6,67.6;42.6,68.9;40.3,68.9
+R vot-coven|1411|i|41.8,51;45.6,51;45.6,55.95;45.1,55.95;45.1,55.7;41.8,55.7
 R rzh-inn|1411|i|51.1,41.1;52,41.1;52,42;51.1,42
 R dur-dustwind|1411|i|51.5,24;53,24;53,27.6;51.5,27.6
 R dur-skullrock|1411|i|50.8,7.5;52.9,7.5;52.9,11.5;50.8,11.5

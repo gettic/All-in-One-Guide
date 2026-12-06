@@ -327,6 +327,21 @@ end
 
 function SP.Has(t) return SP.For(t) ~= nil end
 
+-- 2026-12-06 (target button, a kill step with several mobs): the mob id of the step's spawn spot nearest the player
+-- (static spot data + the player's position, same continent), or nil. Only the step's own mobs are looked at.
+function SP.NearestMob(t)
+    local spots = t and Num(t.map) and SP.For(t)
+    if not spots then return nil end
+    local map, x, y = ns.Geo.Player()
+    if not map then return nil end
+    local me, best, bestD = { map = map, x = x, y = y }, nil, nil
+    for _, s in ipairs(spots) do
+        local d = Yards(me, s)
+        if d and (not bestD or d < bestD) then best, bestD = s, d end
+    end
+    return best and tonumber(best.short:match("^(%d+)#")) or nil
+end
+
 -- A kill step with no place of its own ("as you go", like the Tirisfal skeletons dk-obj-3901) gets a stand-in
 -- target on the map its mobs' spots are on (the player's map first): the step's fields, plus map / x / y = the spot
 -- nearest the player (else the first one). One stand-in per step and map, so the arrow sees a steady target.

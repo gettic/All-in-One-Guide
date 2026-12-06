@@ -52,11 +52,9 @@ S.schema = {
     -- width / followUIScale move the window the secure step button docks to (beta.3 fix: combat like scale)
     { key = "width", scope = "char", kind = "number", default = 272, min = 240, max = 420, step = 4, export = true, page = "window",
         combat = true },
-    -- the next steps under the step block, in step lines (the bottom / corner grip; one window 2026-11-26: default
-    -- 3 like the mock-up, min 1; a saved 4..30 keeps its value). Before: the whole step area, default 10 = the fixed height
-    -- before the grip (Theme size.stepLines), so saves without it look the same. Height only: the item button
-    -- docks to the window's top, so no combat wait.
-    { key = "lines", scope = "char", kind = "number", default = 3, min = 1, max = 30, step = 1, export = true, page = "window",
+    -- the next steps under the step block, in step lines. 2026-12-06: the next steps are gone (the window fits the
+    -- current step), so the slider left the Settings page (no page); the key stays so old saves read and keep it.
+    { key = "lines", scope = "char", kind = "number", default = 3, min = 1, max = 30, step = 1, export = true,
         whole = true },   -- whole lines only (Get / Set round)
     { key = "scale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = true, page = "window",
         combat = true },   -- moves the window the secure step button docks to

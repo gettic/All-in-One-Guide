@@ -36,3 +36,5 @@ desktop.ini
 WTF/
 **/study-only-free/**
 **/other-addons/**
+cloudflare-token.txt
+.wrangler/

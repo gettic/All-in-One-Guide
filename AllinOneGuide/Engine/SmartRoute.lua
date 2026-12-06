@@ -446,7 +446,8 @@ local function Point(n)
 end
 
 local function GoalPoint(t, room)
-    return { map = t.map, x = t.x, y = t.y, r = t.r, room = room, goal = true, pin = t.pin or SR.RidePin(t) }
+    return { map = t.map, x = t.x, y = t.y, r = t.r, room = room, goal = true, pin = t.pin or SR.RidePin(t),
+        npc = t.type ~= "objective" and tonumber(t.npc) or nil }
 end
 
 local function Linked(a, b)
@@ -886,10 +887,14 @@ SR.LIVE_OFF = 15        -- off the leg by more than this for OFF_POLLS polls: pl
 SR.LIVE_OFF_EVERY = 1   -- ... at most once a second
 SR.LIVE_R = 6           -- yards: a live point counts as reached this close (less near the next one: corners stay tight)
 SR.LIVE_TIGHT = 2.5     -- yards: ... and a turn right next to a wall or a house only this close
+SR.LIVE_OVERSHOOT = 12  -- yards: (round 26) a walk's last point past its goal by at most this is left out (LiveRoute)
 SR.AROUND_TURN = 30     -- degrees: a live point's "Go around" only where the way turns more than this
-SR.LIVE_STUCK = 1       -- s: trying to move this long without getting LIVE_GAIN yd closer to the point = stuck (Aim)
+SR.LIVE_STUCK = 3       -- s: trying to move this long without getting LIVE_GAIN yd closer to the point = stuck (Aim)
+                        -- (round 25: was 1 s - a player stopping to look round or fight re-planned the walk)
 SR.LIVE_LOOK = 4        -- a walk found after you moved on: of its first this many points, on from the farthest in view
 SR.LIVE_GAIN = 1
+SR.LIVE_UNDER_POLLS = 4 -- (round 26) a point the tracker puts on another surface, stood on this many reads: passed ...
+SR.LIVE_UNDER_YD = 0.5  -- ... at most this far from it (the arrow points at your feet)
 SR.LIVE_BLOCKED = 3     -- running without moving (LIVE_STILL yd: 2 a read) or sliding (1 a read) = stuck at once
 SR.LIVE_STILL = 0.1
 SR.LIVE_SLIDE = 0.65    -- sliding: moving less than this share of your speed (a slope this steep is a wall)
@@ -897,7 +902,21 @@ SR.LIVE_SEE_AIM = false
 SR.LIVE_UNSEEN = 1      -- s: a point you can't walk to straight from here re-plans at most this often
 SR.LIVE_FIRST = 40      -- yards: while a long walk is still being found, a quick one this far along the line leads ...
 SR.LIVE_FIRST_NODES = 400 -- ... found in at most this many cells (one slice)
+SR.LIVE_FIRST_SLICES = 4 -- (round 26) slices a new target's / room's / stuck walk gets in the read that plans it
 SR.LIVE_DOOR_LINE = true -- a walk ending at a door's outer point: that point, then the inner one (LiveRoute)
+-- (round 25, the user 2026-12-06: "it jumps all over the place, changes all the time"; steadier live arrow)
+-- (round 26: off - with the walk map's straight-line check the aimed spot slid back and forth: A-B-A flips 324 ->
+-- 850, Orgrimmar jumps 874 -> 1332; a number turns it on again, e.g. AOG_SRSET="LIVE_AHEAD=30")
+SR.LIVE_AHEAD = 0       -- yards: the arrow aims this far ahead along the live walk you follow (never past a turn that
+SR.LIVE_AHEAD_IN = 10   -- must be reached: tight, drop, ramp, door, hairpin; only along a line you can walk); indoors
+SR.LIVE_STEADY = true   -- no re-plan while you follow the walk: only off it, stuck, a new target / room, or a walk
+SR.LIVE_AGE = 20        -- that ends short of the goal (a capped search, a quick stand-in) older than this many s ...
+SR.LIVE_AGE_MOVE = 15   -- ... once you moved this far
+SR.LIVE_KEEP_YD = 30    -- a re-planned walk takes over only when also this many yards shorter (and LIVE_KEEP) ...
+SR.LIVE_HOLD = 15       -- ... and a walk that took over so is held this many s
+SR.LIVE_REJOIN = true   -- off the walk: back onto the same walk ahead first (a slant join REJOIN_F x as far ahead as
+SR.REJOIN_F = 1.25      -- you are off, then 2x, 3x, only where you can walk straight there) before planning it anew;
+SR.REJOIN_MAX = 80      -- farther off than this: planned anew
 
 -- a world point as map 0-1 on `map` (zone maps are axis-aligned: map x follows world y, map y world x)
 local function ToMap(map, c, wx, wy)
@@ -942,6 +961,22 @@ local function LiveRoute(job, map, rest, pre)
             route[#route + 1] = { map = m, x = x, y = y, r = SR.RADIUS.path, kind = "path", hint = p[3], via = true,
                 walk = true, live = true, road = p[4] or nil, tight = p.tight or nil, c = job.cont, wx = p[1], wy = p[2],
                 node = p.cell, drop = p.drop }
+        end
+    end
+    -- (round 26, Orgrimmar's flight master: "line turns back 135 deg") the walk's last point is its goal cell's middle;
+    -- with the goal itself back toward the point before (within LIVE_OVERSHOOT yd), that point is left out: the line
+    -- never runs past the goal and turns back to it
+    local g, last = rest[1], route[#route]
+    if g and last and #route >= first and last.live and last.wx and not (last.drop or last.tight) then
+        local cg, gx, gy = World(g)
+        local ax, ay
+        if #route > first then local _, x0, y0 = World(route[#route - 1]) ax, ay = x0, y0 else ax, ay = job.ax, job.ay end
+        if cg == job.cont and ax then
+            local ux, uy, wx, wy = last.wx - ax, last.wy - ay, gx - last.wx, gy - last.wy
+            local lu, lw = sqrt(ux * ux + uy * uy), sqrt(wx * wx + wy * wy)
+            if lu >= 1 and lw >= 1 and lw <= SR.LIVE_OVERSHOOT and (ux * wx + uy * wy) / (lu * lw) < 0 then
+                route[#route] = nil
+            end
         end
     end
     -- a point close to the one before or after is reached only near it (never skipped from the point before)
@@ -1295,14 +1330,28 @@ local function LivePlan(t, map, x, y, startRoom, goalRoom)
         -- first.pin: a dock on a tower, round 12)
         -- (round 19: the step's own open-air goal, in no room of ours and with no pin, is on its cell's land surface
         -- unless only much dearer - not on a hill over it)
-        job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id,
-            first.goal and not first.room and not first.pin or nil)
+        -- (round 25, the user 2026-12-06: the rogue trainer in the Den, "the arrow wants me to go to the other side of
+        -- a mounten") the step's own goal in one of our indoor rooms (a cave, a house) is on its cell's roofed surface,
+        -- never on the hill / roof over it ("roof"; LiveSearch: the others only GOAL_OFF dearer)
+        -- the step's NPC on the walk map (its spawn's surface where the spot has several: a cave under a hill, a
+        -- house's upper floor - Anvilmar under Coldridge's hill, the Den): the walk ends on the floor it stands on
+        if first.goal and not first.pin and first.npc and LW.NpcPin then
+            first.pin = LW.NpcPin(cp, first.npc, gx, gy)
+        end
+        local landArg
+        if first.goal and not first.pin then
+            if not first.room then landArg = true
+            elseif SR.rooms[first.room] and SR.rooms[first.room].indoor then landArg = "roof" end
+        end
+        job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id, landArg)
         if not job then return nil end
         job.free = DangerFree(cp, gx, gy, goal, goalRoom)
         -- (round 19) re-planned on the way (NewPlan why "live") while within a camp's reach: the free circle round
         -- you (LW.DANGER_START, for a walk that starts in a camp) let the new walk cut deeper into it (Brill 47.3,36.8)
         if SR.planOnWay and job.danger then job.danger.startIn = false end
-        LW.Run(job, 1)
+        -- (round 26) a new target / room / stuck walk gets LIVE_FIRST_SLICES slices at once: found in this read, its
+        -- first aim is the walk's own (the quick stand-in turned up to 180 degrees on the next read: "poll 2" jumps)
+        LW.Run(job, SR.planFirst or 1)
     end
     local args = { map = map, rest = rest, pre = pre }
     if not job.done then
@@ -1480,7 +1529,8 @@ local function QuickLive(job, player, args)
     return LiveRoute(q, args.map, args.rest)
 end
 
-SR.LIVE_KEEP = 0.97     -- a walk planned again on the way takes over only at most this share of the old one's length
+SR.LIVE_KEEP = 0.9      -- a walk planned again on the way takes over only at most this share of the old one's length
+                        -- (round 25: was 0.97; + LIVE_KEEP_YD, LIVE_HOLD)
 SR.LIVE_KEEP_MID = true -- ... nor when you stand on its piece (KeepOld; round 12: on again, a hairpin is only
 -- reached right at its turn - round 11's Desolace switchback wall came from cutting that turn)
 -- route length from the player along route from point i (nil when a leg can't be measured)
@@ -1500,7 +1550,10 @@ local function KeepOld(old, t, room, route, player)
     end
     local a = RouteLeft(old.route, old.i, player)
     local b = RouteLeft(route, 1, player)
-    if not (a and b and b > a * SR.LIVE_KEEP) then return false end
+    if not (a and b) then return false end
+    -- (round 25) clearly shorter = LIVE_KEEP share AND LIVE_KEEP_YD yards; a walk that took over is held LIVE_HOLD s
+    local better = b <= a * SR.LIVE_KEEP and a - b >= (SR.LIVE_KEEP_YD or 0)
+    if better and not (old.holdUntil and Now() < old.holdUntil) then return false end
     -- (only while the old walk's next point can still be walked to straight from here: its length is measured in
     -- straight lines, and a point behind a wall is farther than that)
     local LW, p = ns.LiveWalk, old.route[old.i]
@@ -1571,9 +1624,10 @@ local function NewPlan(t, player, indoors, room, why, snapped)
     local onChain = room and SR.rooms[room] and SR.rooms[room].chain
     -- (round 19) a re-plan on the way along a walk you follow: no free circle round you in a camp's reach (LivePlan)
     SR.planOnWay = why == "live" and old and old.target == t or nil
+    SR.planFirst = why ~= "live" and SR.LIVE_FIRST_SLICES or nil
     local route, how, job, args = SR.Plan(t, player.map, player.x, player.y, indoors,
         (snapped or onChain) and room or nil, WalkProgress(old, t))
-    SR.planOnWay = nil
+    SR.planOnWay, SR.planFirst = nil, nil
     -- (round 17: also just off a lift, when the walk you had isn't kept: Thunder Bluff's top was led
     -- straight at the goal into the landing's rail while the long walk was found)
     if job and not job.done and (how == "straight" or (args and args.pre))
@@ -1596,7 +1650,8 @@ local function NewPlan(t, player, indoors, room, why, snapped)
     SR.state = { target = t, key = Key(t), route = route or { GoalPoint(t, nil) }, i = 1, room = room,
         how = how, why = why, prev = player, off = 0, offAt = old and old.offAt or -huge, c = player.c,
         roomAt = why ~= "target" and old and old.roomAt or -huge, pendN = 0,
-        liveJob = job and not job.done and job or nil, liveArgs = args, at = Now(), from = player, liveOff = 0 }
+        liveJob = job and not job.done and job or nil, liveArgs = args, at = Now(), from = player, liveOff = 0,
+        holdUntil = why == "live" and how == "live" and Now() + SR.LIVE_HOLD or nil }
     ns.Bus.Fire("SmartRouteChanged", why)
     return SR.state
 end
@@ -1678,6 +1733,118 @@ local function Left(st, player)
     return total
 end
 
+-- (round 25) a point you may aim past along a live walk: none that must be reached itself (a tight turn by a wall,
+-- a drop, a ramp's point, a door, a point in another room, a hairpin)
+local function Soft(route, k)
+    local v = route[k]
+    if not (v and v.live) or v.tight or v.drop or v.ramp or v.door or v.gapFar or v.goal then return false end
+    local n = route[k + 1]
+    if not n or n.room ~= v.room then return false end
+    return not Hairpin(route[k - 1], v, n)
+end
+
+-- (round 25, steadier arrow) the arrow aims LIVE_AHEAD yd ahead along the live walk you follow (LIVE_AHEAD_IN
+-- indoors) instead of at its next point: a walk's turns come one after another without the arrow swinging at each.
+-- Never past a point that must be reached (Soft), only to a spot you can walk to straight from here (LW.Sees); the
+-- progress point stays route[st.i]. nil = aim at route[st.i].
+local function Ahead(st, player, indoors)
+    local route, i = st.route, st.i
+    local p = route and route[i]
+    local LW = ns.LiveWalk
+    if not ((SR.LIVE_AHEAD or 0) > 0 and st.how == "live" and p and p.live and route.lw and LW and LW.Sees) then return nil end
+    local cp, px, py = World(player)
+    if not cp or cp ~= route.lw.cont then return nil end
+    local left = (indoors and SR.LIVE_AHEAD_IN or SR.LIVE_AHEAD) - (Yards(player, p) or huge)
+    local best
+    for k = i, #route - 1 do
+        if left <= 0 or not Soft(route, k) then break end
+        local v, n = route[k], route[k + 1]
+        local cv, vx, vy = World(v)
+        local cn, nx, ny = World(n)
+        if not (cv == cp and cn == cp) then break end
+        local seg = sqrt((nx - vx) ^ 2 + (ny - vy) ^ 2)
+        local f = seg > 0 and math.min(1, left / seg) or 1
+        local tx, ty = vx + (nx - vx) * f, vy + (ny - vy) * f
+        if not LW.Sees(route.lw, px, py, tx, ty) then break end
+        best = { k + 1, tx, ty, k + f }
+        if f < 1 then break end
+        left = left - seg
+    end
+    -- (round 26: the A-B-A flips went 335 -> 850 with round 25's aim ahead) the aimed spot only ever moves on along
+    -- the walk: one that would fall back (the farther spot can't be seen from this step, you came nearer to the
+    -- point) keeps the last one while it still is ahead of the point you go to and can be walked to straight
+    local last = st.ahead
+    if last and last.route == route and last.at >= i and (not best or best[4] < last.at)
+        and LW.Sees(route.lw, px, py, last.wx, last.wy) then
+        return last.p
+    end
+    if not best then st.ahead = nil return nil end
+    local n = route[best[1]]
+    local x, y = ToMap(n.map, cp, best[2], best[3])
+    if not x then st.ahead = nil return nil end
+    local a = { map = n.map, x = x, y = y, r = n.r, kind = n.kind, live = true, ahead = true }
+    st.ahead = { route = route, at = best[4], wx = best[2], wy = best[3], p = a }
+    return a
+end
+SR.Ahead = Ahead
+
+-- (round 25, steadier arrow) off the walk you follow: back onto it ahead of you - a slant join REJOIN_F x (then 2x,
+-- 3x) as far along it as you are off, where you can walk straight - instead of a new walk. The join is put in as the
+-- next point (the walk and the line stay). false = no such join (then planned anew).
+function SR.Rejoin(st, player)
+    local route = st.route
+    local LW = ns.LiveWalk
+    if not (SR.LIVE_REJOIN and st.how == "live" and route and route.lw and LW and LW.Sees and st.prev) then return false end
+    local p = route[st.i]
+    if not (p and p.live) then return false end
+    local cp, px, py = World(player)
+    local ca, ax, ay = World(st.prev)
+    local cb, bx, by = World(p)
+    if not (cp and cp == ca and cp == cb and cp == route.lw.cont) then return false end
+    local vx, vy = bx - ax, by - ay
+    local l2 = vx * vx + vy * vy
+    local u = l2 > 0 and math.max(0, math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2)) or 0
+    local jx, jy = ax + u * vx, ay + u * vy
+    local off = sqrt((px - jx) ^ 2 + (py - jy) ^ 2)
+    if off > SR.REJOIN_MAX then return false end
+    for _, f in ipairs({ SR.REJOIN_F, 2, 3 }) do
+        local want = math.max(off * f, 5)
+        local sx, sy, k = jx, jy, st.i
+        local tx, ty
+        while route[k] do
+            local v = route[k]
+            local cv, wx, wy = World(v)
+            if cv ~= cp then break end
+            local seg = sqrt((wx - sx) ^ 2 + (wy - sy) ^ 2)
+            if want <= seg then
+                tx, ty = sx + (wx - sx) * want / seg, sy + (wy - sy) * want / seg
+                break
+            end
+            -- (never past a point that must be reached: the join is that point itself)
+            if not Soft(route, k) then tx, ty = wx, wy break end
+            want = want - seg
+            sx, sy, k = wx, wy, k + 1
+        end
+        if tx and route[k] and LW.Sees(route.lw, px, py, tx, ty) then
+            local v = route[k]
+            local x, y = ToMap(v.map, cp, tx, ty)
+            if x then
+                local _, wx, wy = World(v)
+                if (tx - wx) ^ 2 + (ty - wy) ^ 2 > 1 then
+                    table.insert(route, k, { map = v.map, x = x, y = y, r = SR.LIVE_R, kind = "path", via = true, walk = true,
+                        live = true, c = cp, wx = tx, wy = ty, rejoin = true, room = v.room })
+                end
+                st.i, st.prev, st.off, st.liveOff = k, player, 0, 0
+                st.stuckD, st.ahead = nil, nil
+                st.rejoins = (st.rejoins or 0) + 1
+                ns.Bus.Fire("SmartRouteChanged", "rejoin")
+                return true
+            end
+        end
+    end
+    return false
+end
+
 -- Per position poll (the arrow's 0.25 s read): the point to aim at and what it is. info = nil means
 -- "point straight at the target" (setting off, straight for this target, no route needed, no data).
 --   info = { via = true, point, hint, kind, left (via points left), goalYards (along the route), route }
@@ -1751,6 +1918,16 @@ function SR.Aim(t, map, x, y)
             local off = OffLeg(player, st.prev, st.route[st.i])
             hold = off ~= nil and off <= SR.HOLD_YARDS
         end
+        -- (round 26, Orgrimmar: the walk over the gate's wall-walk read as Durotar, the graph sent you out through the
+        -- gate and back, every 2 polls) following a live walk from open ground to open ground (a city's outdoor grid
+        -- room, its edge, the zone round it): the walk crosses that edge itself, no re-plan while on its leg
+        if not hold and st.how == "live" and st.i <= #st.route and st.route[st.i].live then
+            local cur, was = room and SR.rooms[room], st.room and SR.rooms[st.room]
+            if not (cur and cur.indoor) and not (was and was.indoor) then
+                local off = OffLeg(player, st.prev, st.route[st.i])
+                if off ~= nil and off <= SR.LIVE_OFF then hold, expected = true, false end
+            end
+        end
         if st.pendRoom == room then st.pendN = st.pendN + 1 else st.pendRoom, st.pendN = room, 1 end
         local now = Now()
         if hold then
@@ -1804,6 +1981,7 @@ function SR.Aim(t, map, x, y)
             st.route, st.i, st.how, st.prev, st.off, st.liveOff = LiveRoute(job, args.map, args.rest, args.pre), 1, "live",
                 player, 0, 0
             st.stuckD = nil
+            if why == "live" then st.holdUntil = Now() + SR.LIVE_HOLD end
             if rampAt then st.i = rampAt end
             -- the walk was found from where you stood a moment ago (a long one takes a few frames): on from the
             -- farthest of its first points you can walk to straight from here; none (you dropped off a ledge
@@ -1848,14 +2026,19 @@ function SR.Aim(t, map, x, y)
                     if reached and p.live then reached = LiveSees(route, p, n, player) end
                     -- (round 13) a live point on a cell with surfaces over each other (a tower's spiral ramp, a
                     -- bridge over a road) is reached only on its own surface: never from the floor under it
-                    if reached and p.node and OnSurface(p.c, p.node) == false then reached = false end
+                    if reached and p.node and OnSurface(p.c, p.node) == false then
+                        -- (round 26) standing right on it for LIVE_UNDER_POLLS reads (the arrow points at your feet:
+                        -- round 25's 3 s stuck wait came too late): on to the next point
+                        if d and d <= SR.LIVE_UNDER_YD then st.underN = (st.underN or 0) + 1 else st.underN = 0 end
+                        reached = st.underN >= SR.LIVE_UNDER_POLLS
+                    end
                 end
             end
             if reached then
                 -- (round 18) a ramp walked down to its foot: the floor tracker followed the walk map's own steps, not
                 -- the ramp, so it may still hold the platform; it starts over from every surface of the cell
                 if p.ramp and p.ri and p.ri < 0 and not n.ramp and ns.LiveWalk then ns.LiveWalk.here = nil end
-                st.prev, st.i, st.off = p, st.i + 1, 0
+                st.prev, st.i, st.off, st.underN = p, st.i + 1, 0, 0
             else
                 break
             end
@@ -1930,6 +2113,9 @@ function SR.Aim(t, map, x, y)
             else
                 st.blockN = 0
             end
+            -- (round 26) standing right at the point while the floor tracker puts you on another surface (under a
+            -- bridge, beside a ledge): it is never reached and the arrow points at your feet - stuck at once (round
+            -- 25's 3 s wait left it there), at most once a LIVE_UNDER s
             if da and not fight and not onRamp then
                 if st.blockN >= SR.LIVE_BLOCKED then
                     st.blockN = 0
@@ -1970,9 +2156,22 @@ function SR.Aim(t, map, x, y)
                 local cg = World(gp)
                 if cg and OnPin(cg, gp.pin) == false then SR.pinAt, st.replanNow = now, true end
             end
-            if not replanned and not st.liveJob and not onRamp and (st.replanNow
-                or (st.liveOff >= SR.OFF_POLLS and now - st.at >= (fight and SR.OFF_EVERY or SR.LIVE_OFF_EVERY))
-                or (not fight and moved and moved >= SR.LIVE_MOVE and now - st.at >= SR.LIVE_EVERY)) then
+            -- (round 25, LIVE_STEADY) no re-plan while you follow the walk; only a walk that ends short of the goal (a
+            -- capped search, a quick stand-in) is planned again on the way, every LIVE_AGE s after LIVE_AGE_MOVE yd
+            local again
+            if SR.LIVE_STEADY then
+                local lw = route.lw
+                again = lw and (lw.partial or lw.cap) and not fight and moved and moved >= SR.LIVE_AGE_MOVE
+                    and now - st.at >= SR.LIVE_AGE
+            else
+                again = not fight and moved and moved >= SR.LIVE_MOVE and now - st.at >= SR.LIVE_EVERY
+            end
+            local offNow = st.liveOff >= SR.OFF_POLLS and now - st.at >= (fight and SR.OFF_EVERY or SR.LIVE_OFF_EVERY)
+            -- (round 25) off the walk: back onto the same walk ahead first
+            if offNow and not replanned and not onRamp and not st.liveJob and SR.Rejoin(st, player) then
+                offNow, st.liveOff = false, 0
+            end
+            if not replanned and not st.liveJob and not onRamp and (st.replanNow or offNow or again) then
                 st.replanNow = nil
                 st = NewPlan(t, player, indoors, room, st.liveOff >= SR.OFF_POLLS and "off" or "live", snapped)
                 st.offAt = now
@@ -1995,7 +2194,9 @@ function SR.Aim(t, map, x, y)
     end
     local p = st.route[st.i]
     if not p or p.goal then return t, nil end
-    return p, { via = true, point = p, hint = SR.Hint(p), kind = p.kind, left = #st.route - st.i,
+    -- (round 25) aimed a little ahead along the walk; the point (progress, hint, pulse) stays p
+    local a = Ahead(st, player, indoors) or p
+    return a, { via = true, point = p, hint = SR.Hint(p), kind = p.kind, left = #st.route - st.i,
         goalYards = Left(st, player), route = st.route, index = st.i }
 end
 

@@ -28,6 +28,9 @@ Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "st
     why = "string", level = "number", item = "number", count = "number", useItem = "number", targetNpc = "number",
     model = "number", useWhen = "string", classQuest = "number", qname = "string", seen = "string",
     confirmed = "bool", knownIssue = "number", inc = "string",
+    -- 2026-12-06: NPCs for the target button only (an escort NPC, the mob kinds of a mixed kill step); unlike
+    -- targetNpc they never move the arrow, the spawn spots or the 3D view
+    buttonNpc = "list",
     -- format 2: any-order group id (`anyOrder`; not the `group` flag, which means "needs a group"), accept
     -- source (npc / item / object), pre-quests, quest XP, minutes, taxi node, inn (the bind location the
     -- route expects), spell, minimum level, dungeon id (for the repeat check)

@@ -173,6 +173,12 @@ end
 -- The nearest service NPC for a get-flight-path / set-hearth / train step without one (Data\ServiceNpcs.lua): a
 -- creature id, per class for train steps (class = a class file name, default yours), or nil.
 function MV.ServiceNpc(step, class)
+    -- (2026-12-06) a train step for your own class: the trainer picked live (Engine\Trainers.lua), the same one the
+    -- target button and the arrow use
+    if not class and ns.Trainers and type(step) == "table" then
+        local tr = ns.Trainers.For(step)
+        if tr then return tr.id end
+    end
     local v = ns.ServiceNpcs and type(step) == "table" and step.id and ns.ServiceNpcs[step.id]
     if type(v) == "table" then
         class = class or (Co.Player and Co.Player().class)

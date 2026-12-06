@@ -3,14 +3,16 @@
 -- The guide window = the one window (2026-11-26, mock-up 4f). From the top:
 -- title bar (logo, zone, menu / lock / small / close; rounded, soft shadow), the step block (3D view top-left, the
 -- step text with its coloured verb, "for <quest>" and the place line right of it, the goal lines under it at full
--- width, the goal to do now tinted), the next steps (tile, coloured verb, coords; setting "lines"), the info chips
--- (route, level / XP, time left) and the row with back / progress bar ("step i / n · p %") / next. A notice takes
--- the last next-step line. The item / target buttons sit in a row above the window's top-left (UI\StepButton.lua,
+-- width, the goal to do now tinted), the optional boxes under it (UI\OptionalBox.lua), the info chips (route,
+-- level / XP, time left) and the row with back / progress bar ("step i / n · p %") / next. Since 2026-12-06 no next
+-- steps are drawn (the bottom arrows move between steps); a notice takes the line(s) under the step block. The item /
+-- target buttons sit in a row above the window's top-left (UI\StepButton.lua,
 -- UI\TargetButton.lua). Every step stays shown in combat.
--- Anchored by its bottom-left: a tall current step grows the window UP (the bottom stays) and it
--- shrinks back on the next step; never past the screen top; in combat the height holds (the secure buttons above
--- it move only out of combat) and a too tall step is cut to what fits until the fight ends.
--- Small mode keeps the same width: title bar, the current step and one "Next:" line (a notice replaces it).
+-- Anchored by its bottom-left: the step area fits the current step (a tall step grows the window UP, a short one
+-- shrinks it; the bottom stays); never past the screen top; in combat it only grows as far as the step's smallest
+-- form + a notice need (the secure buttons above it move only out of combat) and a too tall step is cut to what fits.
+-- Small mode keeps the same width: title bar, the current step, its goals and the compact optional boxes that fit
+-- (a notice takes the last line).
 -- States: none / finished / error / safe. Clamped to the screen; the position is saved per character only after the
 -- player moves it. Opacity changes the panel alpha only (text stays at full alpha and gets a shadow under 0.5).
 -- Esc never closes it (it isn't a UI panel).
@@ -35,7 +37,8 @@ function UI.Small() return ns.Settings.Get("small") end
 -- The window width (v0.2 M3: the grip changes it; the step area's height never changes with it).
 -- UI.liveWidth / UI.liveLines: the size while a grip is being dragged (nil otherwise; saved on release).
 function UI.Width() return UI.liveWidth or ns.Settings.Get("width") end
--- The next steps' room in step-font lines (setting "lines", default 3; the bottom / corner grip changes it).
+-- The old next steps' room in step-font lines (setting "lines"). 2026-12-06: no next steps are drawn and the setting
+-- is off the Settings page; kept only so old saves and the old size maths still read it.
 -- Capped at UI.LinesFit() (a save from a bigger screen or a UI scale change could make the window taller than the
 -- screen). The saved value is kept as it is, so a bigger screen / smaller scale gets it back. While a grip drags,
 -- its own limit (UI.LinesMax) applies.
@@ -83,13 +86,20 @@ end
 -- The NEXT section's top gap (the divider sits in it).
 function UI.NextChrome() return Th.Size("sectionGap") * 2 end
 function UI.ChipH() return Th.LineHeight("small") + 4 end
--- The step area: full mode = the step block's room + the gap + the next steps' lines; small mode = its fixed lines.
+-- The step area before it fits the step: full mode = the step block's room; small mode = its fixed lines.
+-- (2026-12-06: no next steps under the block any more; the area then fits the current step, UI.Grow)
 function UI.AreaHeight(small)
     if small then return Th.Size("smallLines") * LH() end
-    return UI.BlockBase() + UI.NextChrome() + UI.Lines() * LH()
+    return UI.BlockBase()
 end
--- Extra height for a current step taller than its room (0 almost always, set by Refresh).
+-- What the area changes by to fit the current step (set by Refresh): more for a tall step, less (negative) for a short
+-- one, so there is no empty gap under it.
 function UI.Grow() return UI.grow or 0 end
+-- The least the area may change by: it keeps a step line, its pads and the notice lines.
+function UI.MinGrow(small, reserve)
+    local pad = Th.Size("blockPad")
+    return math.ceil(2 * pad + LH() + (reserve or 0) - UI.AreaHeight(small))
+end
 -- The step area as shown: its fixed lines plus the grow.
 function UI.ShownAreaHeight(small) return UI.AreaHeight(small) + UI.Grow() end
 -- Under the step area (full mode): the chips row and the back / bar / next row.
@@ -374,7 +384,7 @@ local function Chips(f)
         c.text:SetPoint("LEFT", c, "LEFT", 4, 0)
         c.text:SetPoint("RIGHT", c, "RIGHT", -4, 0)
         c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        c:SetScript("OnClick", function(self) ns.Errors.Call("ui", UI.ChipClick, self) end)
+        c:SetScript("OnClick", function(self) ns.Errors.Call("hub", UI.ChipClick, self) end)
         c:SetScript("OnEnter", function(self) if self.tip then K.Tooltip(self, self.tip, self.tipLines) end end)
         c:SetScript("OnLeave", K.HideTooltip)
         row.list[#row.list + 1] = c
@@ -383,8 +393,15 @@ local function Chips(f)
     return row
 end
 
+-- (2026-12-06, the empty guide list: errors under "ui" could switch the chip off) the Guides page, else the list in chat
+function UI.OpenGuides()
+    if ns.Hub and ns.Hub.Available() and ns.Hub.Open("guides") then return true end
+    ns.Print(ns.U.Fill(L().GUIDE_LIST, { list = (ns.Engine.GuideList()) }))
+end
+
 function UI.ChipClick(c)
-    if c.key == "range" and ns.Hub and ns.Hub.Available() then ns.Hub.Open("guides") end
+    if c.key ~= "range" then return end
+    UI.OpenGuides()
 end
 
 -- The back / progress bar / next row. The bar: a rounded track with a rim, the fill, "step i / n · p %" on it;
@@ -498,16 +515,14 @@ end
 local function GripUpdate(self)
     -- (combat started mid-drag: the window holds still; the release still saves)
     if not self.startX or Co.InCombat() then return end
-    local x, y = Co.Cursor(UI.frame)
-    if not (x and y) then return end
+    local x = Co.Cursor(UI.frame)
+    if not x then return end
     local kind = self.kind or "width"
+    -- (2026-12-06: only the width; the height follows the current step)
     if kind ~= "height" then
         UI.liveWidth = nil
         self.width = UI.SetWidthLive(self.startW + (x - self.startX))
         UI.liveWidth = self.width
-    end
-    if kind ~= "width" then
-        self.lines = UI.SetLinesLive(self.startLines + math.floor((self.startY - y) / LH() + 0.5))
     end
 end
 
@@ -539,10 +554,9 @@ function UI.GripStop(self)
     UI.liveWidth = nil
     if kind ~= "height" then ns.Settings.Set("width", math.floor((self.width or UI.Width()) + 0.5)) end
     UI.liveLines = nil
-    if kind ~= "width" then ns.Settings.Set("lines", self.lines or UI.Lines()) end
 end
 
-local GRIP_TIP = { width = "TIP_GRIP", height = "TIP_GRIP_HEIGHT", corner = "TIP_GRIP_SIZE" }
+local GRIP_TIP = { width = "TIP_GRIP", height = "TIP_GRIP_HEIGHT", corner = "TIP_GRIP" }
 
 -- kind "width" (right edge), "height" (bottom edge) or "corner" (bottom-right). The look comes from the
 -- theme: an accent line on the edge (the corner: the theme's resize glyph), shown on hover and while dragged.
@@ -689,7 +703,8 @@ function UI.Layout()
     f:SetWidth(UI.Width())
     local free = not ns.Settings.Get("locked")
     UI.grip:SetShown(free)
-    UI.gripH:SetShown(free and not small)
+    -- (2026-12-06: the window fits the current step, so its height can't be dragged any more; the corner sets the width)
+    UI.gripH:SetShown(false)
     UI.gripC:SetShown(free and not small)
     UI.noticeLine:SetHeight(LH() * (UI.noticeLines or 1))
     -- (small fonts: the notice icon never gets taller than its line)
@@ -823,35 +838,8 @@ local function Goals(top, step)
                 have = GS2.xp, need = GS2.xpMax, done = false }
         end
     end
-    -- background goals: "on the way" side lines with live counts (at most UI.SIDE_MAX, then "+n more"),
-    -- optional steps as "Optional:" lines
-    local side = {}
-    for _, b in ipairs(top:Background()) do
-        if b ~= step then
-            if b.flags.optional then
-                out[#out + 1] = { text = ns.U.Fill(L().OPTIONAL_LINE, { text = top:Text(b) }), done = false }
-            else
-                UI.SideLines(top, b, side)
-            end
-        end
-    end
-    if #side > 0 then
-        -- open parts first (done parts tick and stay, after them); route order otherwise
-        local open, done = {}, {}
-        for _, l in ipairs(side) do
-            if l.done then done[#done + 1] = l else open[#open + 1] = l end
-        end
-        for _, l in ipairs(done) do open[#open + 1] = l end
-        local max = UI.SIDE_MAX
-        for k = 1, math.min(max, #open) do out[#out + 1] = open[k] end
-        if #open > max then
-            out[#out + 1] = { text = ns.U.Fill(L().ONWAY_MORE, { n = #open - max }), more = true, done = false }
-        end
-    end
-    -- v0.2: dynamic First Aid lines ("Optional: make 12 Linen Bandage ..."), like optional steps
-    for _, t in ipairs(ns.FirstAid and ns.FirstAid.Lines() or {}) do
-        out[#out + 1] = { text = ns.U.Fill(L().OPTIONAL_LINE, { text = t }), done = false, firstAid = true }
-    end
+    -- (2026-12-06: background goals, optional steps and the First Aid tips are no goal lines any more: each gets its
+    -- own optional box under the step, UI\OptionalBox.lua)
     return out
 end
 
@@ -975,6 +963,8 @@ function UI.Model()
     m.rows = { { step = cur, number = m.index, badge = K.BadgeKind(cur), tile = kind, text = text, state = "current",
         right = not coord and UI.DistText(cur) or nil, goals = goals, sub = UI.SubLines(top, cur), focus = focus,
         note = note, textItem = textItem, noteItem = noteItem } }
+    -- the optional boxes under the step (background goals, optional steps, First Aid tips)
+    if ns.OptBox then m.rows[1].boxes, m.rows[1].boxMore = ns.OptBox.Model(top, cur) end
     -- (every next row is one line: as many as the lines setting, one spare; perf: no rows that never show)
     for _, s in ipairs(Upcoming(top, cur, UI.Lines() + 1)) do
         local plain = top:Text(s)
@@ -1224,6 +1214,24 @@ function UI.FitSmall(d, avail)
     for i = 1, math.min(#(d.goals or {}), room) do goals[i] = d.goals[i] end
     out.goals = goals
     if d.coord and #goals >= room then out.coord = nil end
+    -- the optional boxes as one line each, as many as fit under the goals (the rest: "+n more optional")
+    local left = avail - lh - #goals * lg - (out.coord and lg or 0)
+    local boxes, OB = {}, ns.OptBox
+    if OB then
+        for i, b in ipairs(d.boxes or {}) do
+            local need = OB.SmallHeight(i == 1)
+            -- (the "+n more" line needs its room too when boxes are left out)
+            if left < need then break end
+            boxes[i] = b
+            left = left - need
+        end
+    end
+    local more = (d.boxMore or 0) + #(d.boxes or {}) - #boxes
+    if more > 0 and #boxes > 0 and left < Th.LineHeight("small") + 2 then
+        boxes[#boxes] = nil
+        more = more + 1
+    end
+    out.boxes, out.boxMore, out.boxSmall = boxes, #boxes > 0 and more or 0, true
     return out
 end
 
@@ -1453,6 +1461,8 @@ local function DrawState(m)
         local rest = 6 + (UI.stateText:GetStringHeight() or LH()) + (line and 6 + (UI.endLine:GetStringHeight() or LG()) or 0)
             + (label and 8 + (UI.endButton:GetHeight() or LH()) or 0)
         local room = (UI.area:GetHeight() or 0) - ((ns.Notice and ns.Notice.Top()) and LH() + 2 or 0)
+        -- (2026-12-06: the area may be shrunk to fit a short step; Refresh grows it to this for the card)
+        UI.cardNeed = math.ceil(LH() + iconH + rest + ((ns.Notice and ns.Notice.Top()) and LH() + 2 or 0))
         local top = math.min(LH(), math.floor(room - iconH - rest))
         UI.stateIcon:ClearAllPoints()
         if top >= 2 then
@@ -1715,6 +1725,8 @@ local function FitBlock(d, avail)
     out.maxLines = 1
     out.sub = nil
     out.note = nil
+    -- (the optional boxes go first; they come back after the fight / when there is room)
+    out.boxes, out.boxMore = nil, nil
     local base = math.max(LH(), (d.lean and d.leanH or 0) + Th.Size("blockPad"))
     local room = math.max(0, math.floor((avail - base) / LG()))
     -- (v0.2.5: the waits countdown line stays first while there is a line for it)
@@ -1735,11 +1747,19 @@ function UI.Refresh()
     if not ok or type(m) ~= "table" then m = { state = "error" } end
     UI.model = m
     if m.state ~= "guide" then
-        if UI.Grow() > 0 and not Co.InCombat() then
+        -- (a shrunk area grows back for the state card also in combat: its text needs the room)
+        if UI.Grow() < 0 or (UI.Grow() > 0 and not Co.InCombat()) then
             UI.grow = 0
             UI.Layout()
         end
+        UI.cardNeed = nil
         DrawState(m)
+        -- the card's room (full mode): grow the area to fit the card + a notice, then draw it again in that room
+        if not small and UI.cardNeed and UI.cardNeed > UI.ShownAreaHeight(false) + 0.5 then
+            UI.grow = math.min(math.ceil(UI.cardNeed - UI.AreaHeight(false)), math.max(UI.Grow(), UI.GrowMax()))
+            UI.Layout()
+            DrawState(m)
+        end
         -- (no guide open: the offer wraps to 2 lines so the zone name shows; the end card keeps one line)
         DrawNotice(m.state == "finished")
         if ns.ModelView and ns.ModelView.frame then ns.Errors.Call("model", ns.ModelView.Update) end
@@ -1756,8 +1776,10 @@ function UI.Refresh()
     UI.DrawTitle(m)
     local noticeN = DrawNotice()
     local noticeShown = noticeN > 0
-    -- the notice takes the last line(s) (full mode, up to 2 when it wraps) / the "Next:" line (small mode)
-    local reserve = noticeShown and LH() * noticeN or (small and LH() or 0)
+    -- the notice takes the last line(s) under the step (full mode: up to 3 when it wraps)
+    -- (2026-12-06: no next steps and no "Next:" line any more; the window shows only the current step)
+    -- (+1: the notice sits 1 above the area's bottom in full mode, UI.Layout)
+    local reserve = noticeShown and LH() * noticeN + (small and 0 or 1) or 0
     local blockPad = Th.Size("blockPad")
     -- row 1: the step block (3D view on the left when it shows; small mode: one line + the goals that fit)
     local r = Row(1)
@@ -1784,7 +1806,8 @@ function UI.Refresh()
     if not small and ns.Waits then wok, wp = ns.Errors.Call("waits", ns.Waits.Parts) end
     d.wait = wok and wp or nil
     UI.waitShape = d.wait and (d.wait.label .. (d.wait.over and "|over" or "") .. (d.wait.time and "|t" or "")) or nil
-    local base = small and (UI.AreaHeight(true) - reserve - blockPad) or (UI.BlockBase() - blockPad)
+    local base = UI.AreaHeight(small) - reserve - blockPad
+    d.boxSmall = small or nil
     if small then d = UI.FitSmall(d, base) end
     -- v0.2 fix: anchor the row before laying it out, so its text
     -- is measured at its real width
@@ -1793,10 +1816,14 @@ function UI.Refresh()
     r:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", 0, -blockPad)
     r:Show()
     local h = ns.Rows.Set(r, d)
-    -- tall step: the window grows up (out of combat, under the screen top); else it's cut to what fits
-    local want = math.max(0, math.ceil(h - base))
+    -- the step area fits the step (2026-12-06, no next steps under it): a tall step grows the window up (out of combat,
+    -- under the screen top), a short one shrinks it (no empty gap); a step that can't fit is cut to what fits
+    local want = math.max(UI.MinGrow(small, reserve), math.ceil(h - base))
     if Co.InCombat() then
-        want = math.min(want, UI.Grow())
+        -- (2026-12-06, messy play: the area may now be shrunk to a short step) in combat it only grows as far as the
+        -- step's smallest form needs (its line or the 3D view, plus a notice that came up), never for more goals
+        local least = math.ceil((slotH or LH()) + 2 * blockPad + reserve - UI.AreaHeight(small))
+        want = math.min(want, math.max(UI.Grow(), least))
     else
         want = math.min(want, UI.GrowMax())
     end
@@ -1808,59 +1835,28 @@ function UI.Refresh()
         d = nd
         h = ns.Rows.Set(r, d)
     end
+    -- then the optional boxes (they come back when there is room again)
+    if h > base + want + 0.5 and d.boxes and #d.boxes > 0 then
+        local nd = {}
+        for k, v in pairs(d) do nd[k] = v end
+        nd.boxes, nd.boxMore = nil, nil
+        d = nd
+        h = ns.Rows.Set(r, d)
+    end
     if h > base + want + 0.5 then
         d = FitBlock(d, base + want)
-        h = ns.Rows.Set(r, d)
+        ns.Rows.Set(r, d)
     end
     if want ~= UI.Grow() then
         UI.grow = want
         UI.Layout()
     end
-    local areaH = UI.AreaHeight(small) + want
-    local y = blockPad + h
-    local shown, nextShown = 1, 0
-    -- the next steps (full mode), under a hairline
-    if not small then
-        y = y + Th.Size("sectionGap")
-        UI.divider:ClearAllPoints()
-        UI.divider:SetPoint("TOPLEFT", UI.area, "TOPLEFT", Pad(), -y)
-        UI.divider:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", -Pad(), -y)
-        y = y + Th.Size("sectionGap")
-    end
-    local full = false
-    for i = 2, #m.rows do
-        local row = Row(i)
-        local dd = m.rows[i]
-        -- (a next line is one step line high: one that can't fit isn't drawn at all; perf)
-        if not full and dd.tag and y + Th.LineHeight("step") > areaH - reserve + 0.5 then full = true end
-        if small or full then
-            row:Hide()
-        else
-            dd.boxed, dd.reserveRight, dd.lean, dd.leanX, dd.leanH = nil, nil, nil, nil, nil
-            -- 4h: fading 100 / 82 / 64 %, a faint hairline between the lines (the divider is above the first)
-            dd.fade = UI.FADE[nextShown + 1] or UI.FADE[#UI.FADE]
-            dd.sep = nextShown > 0
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", UI.area, "TOPLEFT", 0, -y)
-            row:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", 0, -y)
-            row:Show()
-            local rh = ns.Rows.Set(row, dd)
-            if y + rh > areaH - reserve + 0.5 then
-                row:Hide()
-                full = true
-            else
-                y = y + rh
-                shown = shown + 1
-                nextShown = nextShown + 1
-            end
-        end
-    end
-    UI.divider:SetShown(not small and nextShown > 0)
-    for i = #m.rows + 1, #UI.rows do UI.rows[i]:Hide() end
-    UI.shownRows = shown
-    -- small mode: one "Next:" line under the current step (a notice takes its place)
-    local nxt = m.rows[2]
-    UI.nextLine:SetText(small and not noticeShown and nxt and ns.U.Fill(L().NEXT_LINE, { text = nxt.text }) or "")
+    -- (2026-12-06, the user: "lets revome the next steps"): only the current step is drawn; the model keeps its
+    -- next rows for the arrow's "point at the next step" and the self-checks
+    UI.divider:Hide()
+    for i = 2, #UI.rows do UI.rows[i]:Hide() end
+    UI.shownRows = 1
+    UI.nextLine:SetText("")
     -- chips and the progress bar
     if not small then DrawChips(m) end
     local frac = m.count > 0 and (m.index - 1) / m.count or 0
@@ -1945,8 +1941,14 @@ function UI.StepMenu(step)
     local E, WP = ns.Engine, ns.Waypoint
     local items = {
         { text = L().MENU_STEP_SKIP, fn = function() E.Skip(step.id) end },
-        { text = L().MENU_STEP_CURRENT, fn = function() E.SetCurrent(step.id) end },
     }
+    -- ("Make current" only for a step that isn't the current one already: since 2026-12-06 the window shows only the
+    -- current step, so its menu never needs it; kept for any other caller)
+    local g0 = E.Focused()
+    local cur0 = g0 and g0:Top():Current()
+    if not (cur0 and cur0.id == step.id) then
+        items[#items + 1] = { text = L().MENU_STEP_CURRENT, fn = function() E.SetCurrent(step.id) end }
+    end
     if step.quest then
         items[#items + 1] = { text = L().MENU_STEP_NOTDOING, fn = function() E.NotDoing(step.quest) end }
     end
@@ -2019,7 +2021,7 @@ function UI.MenuItems()
     if ns.Hub and ns.Hub.Available() then
         local items = {
             { text = L().MENU_MAIN, fn = function() ns.Hub.Open() end },
-            { text = L().MENU_GUIDES, fn = function() ns.Hub.Open("guides") end },
+            { text = L().MENU_GUIDES, fn = function() ns.Errors.Call("hub", UI.OpenGuides) end },
             { text = L().MENU_SETTINGS_MAIN, fn = function() ns.SettingsUI.Open() end },
             { text = L().MENU_REPORT, fn = function() ns.HubReport.Open() end },
             { text = L().MENU_SMALL, checked = S.Get("small"), fn = function() S.Set("small", not S.Get("small")) end },
@@ -2276,8 +2278,11 @@ function UI.BlockProblem()
         local t = o and o:IsShown() and o:GetTop()
         return type(t) ~= "number" or t <= rb + 0.5
     end
-    if not (Under(UI.rows[2]) and Under(UI.divider) and Under(UI.noticeLine) and Under(UI.chips) and Under(UI.footer)) then
-        return "something overlaps the step block"
+    for _, o in ipairs({ { UI.rows[2], "next row" }, { UI.divider, "divider" }, { UI.noticeLine, "notice" },
+        { UI.chips, "chips" }, { UI.footer, "footer" } }) do
+        if not Under(o[1]) then
+            return ("something overlaps the step block (%s top %.1f, block bottom %.1f)"):format(o[2], o[1]:GetTop(), rb)
+        end
     end
     -- the text fits its line(s): it ends above the first sub / goal line
     local s1 = r.subs and r.subs[1]

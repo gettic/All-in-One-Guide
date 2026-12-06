@@ -104,6 +104,9 @@ local function Nodes()
     for id, f in pairs(T and T.FP or {}) do
         local p = Pt(f[1], f[2], f[3])
         p.node, p.side, p.npc = id, f[4], f[5] or nil
+        -- (round 25) the walking map pins "fp:<node>" to the flight master's own surface (Orgrimmar's tower top, not
+        -- the ground 52 yd under it; tools\import\walkmap.lua); no pin in the map = the walk as before
+        p.pin = "fp:" .. id
         nodes[id] = p
     end
     return nodes

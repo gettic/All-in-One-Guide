@@ -351,9 +351,33 @@ end
 R.DROP = { "eng", "qi", "l3", "it", "pre", "bg", "inc", "cf" }
 
 -- The report string (and its fields). Cut to MAX_LEN in the drop order.
+-- 2026-12-06 user bug ("players can't click anything when they want to report a mistake"): one bad game read in
+-- Fields used to stop the whole page (every click errored, three errors switched the page off). Now a report is always
+-- made: when the full facts fail, a short one with what is always there, and the reason in `eng` (no new field).
+local function Minimal(opts, err)
+    local f = { rid = R.rid or RandomId(), v = ns.version, lang = ns.Locale and ns.Locale.code, ab = opts.about or "other" }
+    pcall(function() f.c = Co.ClientLine() end)
+    pcall(function()
+        local cur = ns.Engine.Current()
+        f.sid = opts.stepId or (cur and cur.id)
+        local g = ns.Engine.Focused()
+        if g then f.pk, f.rt = g.key:match("^([^/]+)"), g.key:match("/(.+)$") end
+    end)
+    f.eng = "facts failed: " .. U.StripNames(U.Plain(tostring(err))):sub(1, 200)
+    local note = tostring(opts.note or "")
+    for _, code in ipairs(COLOUR_CODES) do note = note:gsub(code, "") end
+    if note ~= "" then f.note = U.StripNames(U.Utf8Cut(note, R.NOTE_MAX)) end
+    return f
+end
+R.Minimal = Minimal
+
 function R.Build(opts)
     opts = opts or {}
-    local f = Fields(opts)
+    local ok, f = pcall(Fields, opts)
+    if not ok then
+        if ns.Errors.Debug then ns.Errors.Debug("report facts: %s", tostring(f)) end
+        f = Minimal(opts, f)
+    end
     local s = Assemble(f)
     for _, k in ipairs(R.DROP) do
         if #s <= R.MAX_LEN then break end

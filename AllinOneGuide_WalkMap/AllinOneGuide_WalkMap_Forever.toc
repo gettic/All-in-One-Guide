@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide: walking map
 ## Notes: Walking map for the All-in-One Guide smart arrow (houses, fences, cliffs, water, roads). Loaded only when the arrow needs it.
 ## Author: gettic
-## Version: 1.0.0-beta.1
+## Version: 1.0.0-beta.2
 ## Dependencies: AllinOneGuide
 ## LoadOnDemand: 1
 ## X-License: GPL-3.0-or-later

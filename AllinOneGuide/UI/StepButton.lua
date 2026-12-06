@@ -81,6 +81,11 @@ function SB.CoveredBy(b)
         { "the arrow", ns.Arrow and ns.Arrow.frame }, { "the item button", SB.frame },
         { "the target button", ns.TargetButton and ns.TargetButton.frame },
     }
+    -- (2026-12-06) the more target buttons of a step with several NPC / mob kinds
+    local TB = ns.TargetButton
+    for i = 2, TB and TB.CAP or 0 do
+        list[#list + 1] = { "target button " .. i, TB.frames and TB.frames[i] }
+    end
     for _, e in ipairs(list) do
         local f = e[2]
         if f and f ~= b and f:IsVisible() and f:IsMouseEnabled() then
@@ -493,17 +498,24 @@ function SB.Spot(i)
     if not (x and y and ps and ps > 0) then return nil, nil, s end
     local k = w:GetEffectiveScale() / ps
     local gap = Th.Size("buttonRowGap")
+    -- (2026-12-06, more target buttons) as many spots per row as fit the window's width (frame art included); more
+    -- spots go on another row, away from the window
+    local pitch = SB.SIZE + 16
+    local ww = (w:GetWidth() or 0) * k / s
+    local per = math.max(1, math.floor((ww - SB.SIZE - 16) / pitch) + 1)
+    local row, col = math.floor((i - 1) / per), (i - 1) % per
     -- the frame art sticks out 8 on each side: the first button's frame lines up with the window's left edge
-    local bx = x * k / s + 8 + (i - 1) * (SB.SIZE + 16)
+    local bx = x * k / s + 8 + col * pitch
     local by = y * k / s + gap + SB.SIZE
     -- beta.13 (the window may now touch the screen top): no room above = the row sits under the window's bottom
     -- instead (frame art included), so the buttons never cover the title bar
     local ph = p.GetHeight and p:GetHeight()
     local b = w:GetBottom()
     if ph and b and by + 8 > ph / s then
-        by = b * k / s - gap
+        by = b * k / s - gap - row * pitch
         SB.below = true
     else
+        by = by + row * pitch
         SB.below = false
     end
     return bx, by, s
@@ -513,7 +525,7 @@ end
 -- button (spot 2) while that shows, else spot 1.
 function SB.SpotIndex()
     local TB = ns.TargetButton
-    return (TB and TB.frame and TB.frame:IsShown()) and 2 or 1
+    return (TB and TB.ShownCount and TB.ShownCount() or 0) + 1
 end
 
 -- The target button was shown / hidden / moved (from its Apply, out of combat): follow it when the item button

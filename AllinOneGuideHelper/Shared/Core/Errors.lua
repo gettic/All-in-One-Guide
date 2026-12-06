@@ -12,6 +12,12 @@ ns.Errors = E
 
 local MAX_ERRORS = 3
 local MAX_KEPT = 20
+-- Features that never switch themselves off after errors (2026-12-06 user bug: "players can't click anything when
+-- they want to report a mistake"): the Report page is how players tell us about errors, so three errors anywhere under
+-- "report" (the step history on every step change, a bad read while building the line) left every click on the page
+-- doing nothing, silently. The main window's pages ("hub") only run on the player's clicks too. Their errors are still
+-- kept and shown once.
+E.NEVER_OFF = { report = true, hub = true }
 
 local function Handler(msg)
     local stack = _G.debugstack and _G.debugstack(2, 6, 0) or ""
@@ -52,7 +58,7 @@ function E.Record(feature, msg)
         local line = L and L.ERROR_LINE or "something went wrong ({feature}). Type /aog error for details."
         ns.Print(U.Fill(line, { feature = E.PlainName(feature) }))
     end
-    if E.counts[feature] >= MAX_ERRORS and ns.Feature and feature ~= "core" then
+    if E.counts[feature] >= MAX_ERRORS and ns.Feature and feature ~= "core" and not E.NEVER_OFF[feature] then
         ns.Feature.Set(feature, "errors", "3 errors")
     end
 end

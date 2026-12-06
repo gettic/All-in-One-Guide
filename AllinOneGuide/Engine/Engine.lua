@@ -501,6 +501,34 @@ function E.Current()
     return top:Current(), top
 end
 
+-- 2026-12-06 step 3 bug: the open guide's quests are the ones worth asking the game about when a collapsed quest log
+-- header hides quests (Compat\Compat.lua Co.NumQuestEntries). A detour's quests count too.
+function E.QuestIds()
+    local g = E.Focused()
+    if not g then return nil end
+    local top = g:Top()
+    local set = g:RouteQuests()
+    if top == g then return set end
+    local both = {}
+    for q in pairs(set) do both[q] = true end
+    for q in pairs(top:RouteQuests()) do both[q] = true end
+    return both
+end
+ns.Compat.questIdSources[#ns.Compat.questIdSources + 1] = E.QuestIds
+
+-- self-test: every quest of the open guide the game says you are on is seen by the guide (collapsed headers too)
+ns.SelfChecks[#ns.SelfChecks + 1] = { label = "questlog seen", fn = function(h)
+    h.Count()
+    local set = E.QuestIds()
+    if not set or not ns.GameState.ready then return end
+    for q in pairs(set) do
+        if ns.Compat.OnQuest(q) and not ns.GameState.InLog(q) then
+            h.Problem(("questlog: quest %d is in your quest log but the guide doesn't see it"):format(q))
+            return
+        end
+    end
+end }
+
 -- ------------------------------------------------------------------ evaluation
 function E.RefreshAll()
     if not GS.CanTick() then return end

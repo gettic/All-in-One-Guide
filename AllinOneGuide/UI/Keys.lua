@@ -35,6 +35,9 @@ Ky.NAMES = {
     ["CLICK AllinOneGuideStepButton:LeftButton"] = "KEY_ITEM",
     ["CLICK AllinOneGuideTargetButton:LeftButton"] = "KEY_TARGET",
 }
+-- (2026-12-06) the more target buttons 2-8: one key each (the player's choice; never one key that steps through them)
+Ky.NUMBERED = {}
+for i = 2, 8 do Ky.NUMBERED["CLICK AllinOneGuideTargetButton" .. i .. ":LeftButton"] = i end
 
 function Ky.Run(action)
     local fn = Ky.ACTIONS[action]
@@ -47,6 +50,9 @@ end
 function Ky.SetNames()
     _G.BINDING_HEADER_ALLINONEGUIDE = ns.TITLE
     for name, key in pairs(Ky.NAMES) do _G["BINDING_NAME_" .. name] = ns.L[key] end
+    for name, n in pairs(Ky.NUMBERED) do
+        _G["BINDING_NAME_" .. name] = (tostring(ns.L.KEY_TARGET_N or "Target button {n}"):gsub("{n}", tostring(n)))
+    end
 end
 Ky.SetNames()
 ns.Bus.On("Login", Ky, Ky.SetNames, "ui", 10)

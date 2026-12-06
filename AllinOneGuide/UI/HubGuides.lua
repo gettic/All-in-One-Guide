@@ -33,36 +33,64 @@ local function FocusPack()
     return g and g.key:match("^([^/]+)")
 end
 
+-- One installed route pack's card data (2026-12-06 "can't see any guides": each card is read on its own, so one
+-- pack that can't be read leaves a plain card instead of an empty page).
+local function InstalledCard(id, h, focus)
+    local i, count = HG.Progress(id)
+    local lv = type(h.levels) == "table" and h.levels or {}
+    return { id = id, title = E.GuideTitle(id), faction = h.faction, a = lv[1], b = lv[2],
+        steps = count, at = i, fits = E.Fits(id, false), active = id == focus,
+        blurb = type(h.blurb) == "string" and h.blurb or nil }
+end
+
+-- A pack in a guide pack addon that isn't loaded (installed: loads on Switch; else one neutral status line).
+local function KnownCard(id, k)
+    local PL = ns.PackLoader
+    local st, folder = PL.PackState(id)
+    local lv = type(k.levels) == "table" and k.levels or {}
+    local title = (ns.Locale.code == "daDK" and k.da) or k.title or id
+    local faction = E.ctx and E.ctx.faction
+    return { id = id, title = title, faction = k.faction, a = lv[1], b = lv[2],
+        fits = k.faction == nil or k.faction == "Neutral" or k.faction == faction,
+        pack = st, folder = folder,
+        blurb = st ~= "ready" and folder and ns.U.Fill(L().PACKS_IN, { title = PL.Title(folder) }) or nil }
+end
+
+-- Runs fn(...) for one card; an error is kept (feature "hub", never switched off) and nil comes back.
+local function Safe(fn, ...)
+    local ok, c = ns.Errors.Call("hub", fn, ...)
+    if ok and type(c) == "table" then return c end
+    return nil
+end
+
+local function KnownList()
+    return type(ns.KnownPacks) == "table" and type(ns.KnownPacks.packs) == "table" and ns.KnownPacks.packs or {}
+end
+
 -- The cards' data: installed route packs, then planned ones that aren't installed.
 function HG.List()
-    E.UpdateCtx()
+    ns.Errors.Call("hub", E.UpdateCtx)
     local out, have = {}, {}
-    local focus = FocusPack()
+    local okF, focus = ns.Errors.Call("hub", FocusPack)
+    focus = okF and focus or nil
     for _, id in ipairs(P.List()) do
         local h = P.Header(id)
-        if h and h.kind == "route" then
+        if type(h) == "table" and h.kind == "route" then
             have[id] = true
-            local i, count = HG.Progress(id)
-            local lv = type(h.levels) == "table" and h.levels or {}
-            out[#out + 1] = { id = id, title = E.GuideTitle(id), faction = h.faction, a = lv[1], b = lv[2],
-                steps = count, at = i, fits = E.Fits(id, false), active = id == focus,
-                blurb = type(h.blurb) == "string" and h.blurb or nil }
+            -- (a pack that can't be read still gets a card that opens it)
+            out[#out + 1] = Safe(InstalledCard, id, h, focus)
+                or { id = id, title = type(h.title) == "string" and h.title or id, faction = h.faction, fits = true,
+                     active = id == focus }
         end
     end
     -- v0.2.5: packs in a guide pack addon that isn't loaded: installed (loads on Switch), or one neutral status line
     -- (not installed / turned off / out of date; tos T28: no pop-ups, no repeats)
-    local known = type(ns.KnownPacks) == "table" and type(ns.KnownPacks.packs) == "table" and ns.KnownPacks.packs or {}
+    local known = KnownList()
     local PL = ns.PackLoader
     for id, k in pairs(known) do
         if not have[id] and PL and type(k) == "table" and (k.kind == nil or k.kind == "route") then
             have[id] = true
-            local st, folder = PL.PackState(id)
-            local lv = type(k.levels) == "table" and k.levels or {}
-            local title = (ns.Locale.code == "daDK" and k.da) or k.title or id
-            out[#out + 1] = { id = id, title = title, faction = k.faction, a = lv[1], b = lv[2],
-                fits = k.faction == nil or k.faction == "Neutral" or k.faction == E.ctx.faction,
-                pack = st, folder = folder,
-                blurb = st ~= "ready" and folder and ns.U.Fill(L().PACKS_IN, { title = PL.Title(folder) }) or nil }
+            out[#out + 1] = Safe(KnownCard, id, k) or { id = id, title = k.title or id, faction = k.faction, pack = "unknown" }
         end
     end
     for _, g in ipairs(ns.PlannedGuides or {}) do
@@ -73,8 +101,11 @@ function HG.List()
         end
     end
     -- v0.2.5 C1: the "Play next" card: the focused guide is finished and its pack joins another one (on top)
-    local g = E.Focused()
-    local nx = g and g:Finished() and E.NextOf(g)
+    local okN, nx = ns.Errors.Call("hub", function()
+        local g = E.Focused()
+        return g and g:Finished() and E.NextOf(g) or nil
+    end)
+    nx = okN and type(nx) == "table" and nx or nil
     if nx then
         local found
         for _, c in ipairs(out) do if c.id == nx.pack then found = c end end
@@ -88,7 +119,7 @@ function HG.List()
     local SA = ns.StartAt
     local okSa, sa = true, nil
     if SA then okSa, sa = ns.Errors.Call("startat", SA.CardSpot) end
-    if okSa and type(sa) == "table" then
+    if okSa and type(sa) == "table" and sa.key ~= nil then
         local h = P.Header(sa.pack) or {}
         out[#out + 1] = { id = "startat:" .. sa.key, startAt = true, title = L().STARTAT_CARD, faction = h.faction, guide = sa.guide,
             line = ns.U.Fill(L().STARTAT_CARD_LINE, { level = sa.level, zone = sa.zone, guide = sa.guide }),
@@ -293,11 +324,60 @@ local function Fill(card, c)
     end
 end
 
+-- A card that couldn't be filled the normal way: its title and one button that still works (open / turn on).
+local function FillPlain(card, c)
+    card.data = c
+    card.title:SetText(tostring(c.title or c.id or "?"))
+    card.tag:SetText("")
+    card.line:SetText("")
+    card.blurb:SetText("")
+    card.state:Hide()
+    card:SetAlpha(1)
+    card.button.id, card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil, nil
+    if c.startAt then card.button.startAt = true
+    elseif c.playNext then card.button.chain = true
+    elseif c.pack == "disabled" then card.button.folder = c.folder
+    elseif not c.planned and (c.pack == nil or c.pack == "ready" or c.pack == "loaded") then card.button.id = c.id end
+    local any = card.button.id or card.button.folder or card.button.chain or card.button.startAt
+    card.button:SetLabel(card.button.folder and L().PACKS_TURN_ON or L().GUIDES_SWITCH)
+    card.button:SetShown(any and true or false)
+end
+
+-- The list even when HG.List itself fails: every installed and known route pack by its title.
+function HG.SafeList()
+    local ok, list = ns.Errors.Call("hub", HG.List)
+    if ok and type(list) == "table" then return list end
+    local out, have = {}, {}
+    for _, id in ipairs(P.List()) do
+        local h = P.Header(id)
+        if type(h) == "table" and h.kind == "route" then
+            have[id] = true
+            out[#out + 1] = { id = id, title = type(h.title) == "string" and h.title or id, faction = h.faction, fits = true }
+        end
+    end
+    for id, k in pairs(KnownList()) do
+        if not have[id] and type(k) == "table" and (k.kind == nil or k.kind == "route") then
+            local st, folder = "unknown", nil
+            if ns.PackLoader then pcall(function() st, folder = ns.PackLoader.PackState(id) end) end
+            out[#out + 1] = { id = id, title = k.title or id, faction = k.faction, pack = st, folder = folder }
+        end
+    end
+    table.sort(out, function(x, y) return tostring(x.title) < tostring(y.title) end)
+    return out
+end
+
+-- The window opened on the Guides page by a player's pick ("Click to choose a guide", "Choose a guide", /aog):
+-- every guide shows, so an old search or filter can't leave the page looking empty.
+function HG.OnOpen()
+    HG.query, HG.filter = "", "all"
+    if HG.search and HG.search.Get and HG.search.Get() ~= "" then HG.search:SetText("") end
+end
+
 -- Puts the shown cards under the controls; the page's height follows (scroll range).
 function HG.Layout()
     local page = HG.page
     if not page then return 0 end
-    local list = HG.List()
+    local list = HG.SafeList()
     local counts = { all = 0, alliance = 0, horde = 0, soon = 0 }
     local installed, planned = 0, 0
     for _, c in ipairs(list) do
@@ -329,7 +409,7 @@ function HG.Layout()
                 card = MakeCard(page)
                 HG.cards[n] = card
             end
-            Fill(card, c)
+            if not ns.Errors.Call("hub", Fill, card, c) then FillPlain(card, c) end
             card:ClearAllPoints()
             card:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -y)
             card:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, -y)
@@ -338,10 +418,18 @@ function HG.Layout()
         end
     end
     for i = n + 1, #HG.cards do HG.cards[i]:Hide() end
+    -- nothing at all to list (no guide pack addon and no index): say where the guides come from, not "no match"
+    local noneText = L().GUIDES_NONE_MATCH
+    if counts.all == 0 and ns.PackLoader then
+        local folder = ns.PackLoader.FolderForFaction(E.ctx and E.ctx.faction)
+        noneText = ns.U.Fill(L().PACKS_NONE, { title = folder and ns.PackLoader.Title(folder) or ns.TITLE or "" })
+        noneText = noneText:gsub("^%l", string.upper)
+    end
+    HG.none:SetText(noneText)
     HG.none:SetShown(n == 0)
     HG.none:ClearAllPoints()
     HG.none:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -y)
-    if n == 0 then y = y + Th.LineHeight("step") + 6 end
+    if n == 0 then y = y + math.max(Th.LineHeight("step"), HG.none:GetStringHeight() or 0) + 6 end
     HG.count:ClearAllPoints()
     HG.count:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -(y + 4))
     HG.count:SetText(ns.U.Fill(planned > 0 and L().GUIDES_COUNT or L().GUIDES_COUNT_ALL, { n = installed, m = planned }))
@@ -380,6 +468,8 @@ function HG.Build(parent, width)
     HG.top = y + Th.LineHeight("step") + 6 + 10
     HG.none = K.Text(parent, "step", "text.dim")
     HG.none:SetText(L().GUIDES_NONE_MATCH)
+    HG.none:SetWordWrap(true)
+    HG.none:SetWidth(width - 4)
     HG.count = K.Text(parent, "goal", "text.dim")
     HG.count:SetWordWrap(true)
     HG.count:SetWidth(width - 4)
@@ -390,7 +480,8 @@ end
 
 ns.Hub.AddPage("guides", { title = "HUB_GUIDES", icon = "badge.goto", order = 5,
     build = function(parent, width) return HG.Build(parent, width) end,
-    refresh = function() HG.Layout() end })
+    refresh = function() HG.Layout() end,
+    onOpen = function() HG.OnOpen() end })
 
 ns.Slash.Add("guides", function()
     if not ns.Hub.Open("guides") then ns.Print(ns.U.Fill(L().GUIDE_LIST, { list = (E.GuideList()) })) end
@@ -413,7 +504,7 @@ ns.Bus.On("LevelChanged", HG, RelayoutIfOpen, "hub", 90)
 -- installed, and a shown page has its cards laid out.
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
     h.Count()
-    local list = HG.List()
+    local list = HG.SafeList()
     local active, installed, listed = 0, 0, 0
     for _, c in ipairs(list) do
         if c.active then active = active + 1 end
@@ -441,4 +532,17 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
     -- the main window opened without a page lands on Guides (Hub.Open: never a page used last)
     h.Count()
     if ns.Hub.FIRST ~= "guides" or not ns.Hub.pages.guides then h.Problem("guides: the main window doesn't open on Guides") end
+    -- 2026-12-06 ("can't see any guides when I click on 'Click to choose a guide'"): the main window can be opened
+    -- (not switched off), the open Guides page shows a card when there is a guide and nothing hides them all,
+    -- and the page isn't left half built
+    h.Count()
+    if not ns.Hub.Available() and not ns.safeMode then h.Problem("guides: the main window is switched off (" .. tostring(select(2, ns.Feature.Get("hub"))) .. ")") end
+    -- (the guide window's "Click to choose a guide" chip and the title menu's "Choose a guide" run under "hub" since
+    -- 2026-12-06, so errors elsewhere in the guide window can't switch them off; the check above covers them)
+    if HG.page and ns.Hub.current == "guides" and ns.Hub.IsShown() and listed > 0 and HG.query == "" and HG.filter == "all"
+        and (HG.shown or 0) == 0 then
+        h.Problem("guides: the Guides page is open with " .. listed .. " guides and shows none")
+    end
+    local gp = ns.Hub.pages.guides
+    if gp and gp.child and gp.broken then h.Problem("guides: the Guides page didn't build") end
 end }

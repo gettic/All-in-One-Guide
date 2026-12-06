@@ -420,6 +420,17 @@ function PC.Check(pack, opts)
             if s.model ~= nil and (type(s.model) ~= "number" or s.model < 1 or s.model ~= math.floor(s.model)) then
                 Err(where, "model must be a display id (a whole number above 0)")
             end
+            -- target button only (2026-12-06): 1-8 creature ids, one button each
+            if s.buttonNpc ~= nil then
+                local okB = type(s.buttonNpc) == "table" and #s.buttonNpc >= 1 and #s.buttonNpc <= 8
+                for _, v in ipairs(type(s.buttonNpc) == "table" and s.buttonNpc or {}) do
+                    if type(v) ~= "number" or v < 1 or v ~= math.floor(v) then okB = false end
+                end
+                if not okB then Err(where, "buttonNpc must be a list of 1-8 creature ids") end
+            end
+            for k in pairs(s.flags or {}) do
+                if type(k) ~= "number" then Err(where, "stray field '" .. tostring(k) .. "' inside flags") end
+            end
             for _, f in ipairs(s.flags or {}) do
                 if not Fm.FLAGS[f] then Err(where, "unknown flag '" .. tostring(f) .. "'") end
             end

@@ -327,10 +327,19 @@ function ST.ButtonParts()
     local TB = ns.TargetButton or {}
     local want = TB.Wanted and TB.Wanted() or false
     local o = not want
-    return {
+    local parts = {
         { name = "target", obj = TB.frame, opt = o, shownOnly = o },
         { name = "target.icon", obj = TB.frame and TB.frame.icon, opt = o, shownOnly = o, artSelf = true },
     }
+    -- (2026-12-06) the more buttons of a step with several NPC / mob kinds: each one the step wants
+    local wants = TB.wants or {}
+    for i = 2, TB.CAP or 1 do
+        local b = TB.frames and TB.frames[i]
+        local oi = wants[i] == nil
+        parts[#parts + 1] = { name = "target" .. i, obj = b, opt = oi, shownOnly = oi }
+        parts[#parts + 1] = { name = "target" .. i .. ".icon", obj = b and b.icon, opt = oi, shownOnly = oi, artSelf = true }
+    end
+    return parts
 end
 ST.NowParts = ST.ButtonParts
 

@@ -182,6 +182,48 @@ function QG.Text(data)
     return table.concat(lines, "\n") .. "\n"
 end
 
+-- (2026-12-06) quests the dump has no giver / ender for (Forever's own quests): their starter / ender from a LOCAL
+-- QuestieDB copy (https://github.com/Questie/Questie, GPL-3.0; quest field 2 startedBy = { creatures, objects,
+-- items }, field 3 finishedBy = { creatures, objects }; numbers only). Fills db in place; the lowest id wins.
+QG.QUESTIEDB = "../.addons/QuestieDB"
+function QG.Questie(db, steps, dir)
+    local want, any = {}, false
+    for _, s in ipairs(steps) do
+        local q = s.quest
+        if q and q > 0 and (s.type == "accept" or s.type == "turnin") then
+            local has = s.type == "accept" and (db.cStart[q] or db.oStart[q] or db.itemStart[q]) or (s.type == "turnin" and (db.cEnd[q] or db.oEnd[q]))
+            if not has then want[q] = true any = true end
+        end
+    end
+    if not any then return 0 end
+    local okQS, QS = pcall(function() return assert(loadfile("tools/import/questie-spawns.lua"))("--lib", "tools") end)
+    if not okQS then return 0 end
+    local ents = QS.ReadEntities(dir .. "/QuestieDB_Forever.toc", { Quest = { ids = want, fields = { S = true, [2] = true, [3] = true } } })
+    if not ents then return 0 end
+    local function Low(list)
+        local best
+        if type(list) == "table" then
+            for _, v in pairs(list) do if type(v) == "number" and v > 0 and (not best or v < best) then best = v end end
+        end
+        return best
+    end
+    local n = 0
+    for q, e in pairs(ents.Quest or {}) do
+        local sb, fb = type(e[2]) == "table" and e[2] or {}, type(e[3]) == "table" and e[3] or {}
+        if not (db.cStart[q] or db.oStart[q] or db.itemStart[q]) then
+            db.cStart[q] = Low(sb[1])
+            if not db.cStart[q] then db.oStart[q] = Low(sb[2]) end
+            if not (db.cStart[q] or db.oStart[q]) then db.itemStart[q] = Low(sb[3]) end
+        end
+        if not (db.cEnd[q] or db.oEnd[q]) then
+            db.cEnd[q] = Low(fb[1])
+            if not db.cEnd[q] then db.oEnd[q] = Low(fb[2]) end
+        end
+        n = n + 1
+    end
+    return n
+end
+
 function QG.Main(args)
     local sql, routes, outPath, check = nil, {}, "AllinOneGuide/Data/QuestGivers.lua", false
     local i = 1
@@ -204,6 +246,7 @@ function QG.Main(args)
     end
     local db, err = QG.ReadSql(sql)
     if not db then io.stderr:write(err .. "\n") return 1 end
+    QG.Questie(db, QG.Steps(texts), QG.QUESTIEDB)
     local mobsNs = {}
     local chunk = loadfile("AllinOneGuide/Data/QuestMobs.lua")
     if chunk then chunk("AllinOneGuide", mobsNs) end

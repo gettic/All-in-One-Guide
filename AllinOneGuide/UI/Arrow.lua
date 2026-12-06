@@ -454,16 +454,37 @@ end
 -- Draws with the last bearing and the facing now. false when the facing can't be read.
 -- Optimizer #2: between position reads (A.dirty false) only the rotation and its colour change; texts, zone
 -- line, anchors, shown state and the arrival sound wait for the next read.
-local function Draw()
+-- (round 25, steadier arrow) the arrow's world bearing is eased toward the one read: small changes over
+-- EASE s (at most RATE rad/s), a change of SNAP rad or more at once; the player's own turning (facing) is never eased.
+A.EASE, A.RATE, A.SNAP = 0.18, math.rad(400), math.rad(60)
+-- (round 25) "Arrived" holds until you are LEAVE yd past the radius (no flicker at its edge)
+A.LEAVE = 3
+local function Ease(elapsed)
+    local b = A.bearing
+    if not A.shown or not elapsed or elapsed <= 0 then A.shown = b return b end
+    local d = Norm(b - A.shown)
+    if math.abs(d) >= A.SNAP then A.shown = b return b end
+    local step = d * math.min(1, elapsed / A.EASE)
+    local cap = A.RATE * elapsed
+    if step > cap then step = cap elseif step < -cap then step = -cap end
+    A.shown = Norm(A.shown + step)
+    return A.shown
+end
+A.Ease = Ease
+
+local function Draw(elapsed)
     local facing = Co.Facing()
     if type(facing) ~= "number" or not A.bearing then return false end
     local r = A.target.r or ns.Format.DEFAULT_RADIUS
     local via = A.via
     local here = not via and r > 0 and A.yards <= r   -- a via point is never "there": the goal is
+    if not here and not via and r > 0 and A.wasHere and A.hereFor == A.target and A.yards <= r + A.LEAVE then here = true end
+    A.hereFor = here and A.target or nil
     local alpha = A.alpha or 1
+    local shown = Ease(elapsed)
     if not A.dirty then
         if not here then
-            local rot = Norm(A.bearing - facing)
+            local rot = Norm(shown - facing)
             Rotate(rot)
             -- (one colour rule everywhere, the user 2026-12-03: a door / walk / hunt point too goes red -> green by
             -- direction; only the corpse arrow keeps its own colour)
@@ -471,7 +492,7 @@ local function Draw()
             if A.source == "corpse" then cr, cg, cb = Th.Color("corpse") end
             A.tex:SetVertexColor(cr, cg, cb, alpha)
         end
-        A.rotation = A.bearing - facing
+        A.rotation = shown - facing
         return true
     end
     A.dirty = false
@@ -486,7 +507,7 @@ local function Draw()
         -- the arrival sound (off by default; once per target)
         if not A.wasHere and ns.Settings.Get("arrivalSound") then Co.PlaySound(Co.SoundKit("MAP_PING")) end
     else
-        local rot = Norm(A.bearing - facing)
+        local rot = Norm(shown - facing)
         Rotate(rot)
         local cr, cg, cb = A.ColorFor(rot)
         if corpse then cr, cg, cb = Th.Color("corpse") end
@@ -530,7 +551,7 @@ local function Draw()
     A.zone:SetTextColor(zr, zg, zb, alpha)
     A.zone:ClearAllPoints()
     A.zone:SetPoint("TOP", below, "BOTTOM", 0, -2)
-    A.rotation = A.bearing - facing
+    A.rotation = shown - facing
     return true
 end
 
@@ -552,7 +573,7 @@ function A.OnUpdate(_, elapsed)
             if ns.UI.SetDistance then ns.UI.SetDistance(dist) end
         end
     end
-    if not Draw() then
+    if not Draw(elapsed) then
         SetShown(false)
         StartRetry()
     end
@@ -580,7 +601,7 @@ function A.SetTarget(step, source)
     if step and not (step.map and step.x and step.y) then step = nil end
     if step ~= A.target then A.hiddenFor, A.wasHere = nil, nil end   -- "hide until the next step" ends with the target
     A.target, A.source = step, step and (source or "step") or nil
-    A.bearing, A.yards, A.aim, A.via, A.viaTarget = nil, nil, nil, nil, nil
+    A.bearing, A.yards, A.aim, A.via, A.viaTarget, A.shown = nil, nil, nil, nil, nil, nil
     -- hunt path: a hunt for the old target ends now (a step without a spot gets no polls at all)
     if ns.Hunt then ns.Errors.Call("huntpath", ns.Hunt.Check) end
     if step and not A.frame then Build() end

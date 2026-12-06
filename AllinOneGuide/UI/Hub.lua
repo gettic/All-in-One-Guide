@@ -360,11 +360,18 @@ function Hub.Show(id, keepScroll)
     for _, other in pairs(Hub.pages) do if other.child and other ~= p then other.child:Hide() end end
     if not keepScroll then ns.UIKit.armed = nil end   -- a page opened anew: no slider keeps the wheel
     local width = math.max(200, f:GetWidth() - Hub.NAV_W - 22)
+    -- 2026-12-06 ("can't see any guides"): a page whose build failed was kept half built for the whole session (an
+    -- empty Guides page on every open); it is built again on the next open
+    if p.child and p.broken then
+        p.child:Hide()
+        p.child, p.height, p.broken = nil, nil, nil
+    end
     if not p.child then
         p.child = CreateFrame("Frame", nil, f.scroll)
         p.child:SetWidth(width)
         p.child:SetHeight(10)
         local ok, height = ns.Errors.Call("hub", p.build, p.child, width)
+        p.broken = not ok or nil
         p.height = ok and tonumber(height) or 10
         p.child:SetHeight(p.height)
     end
@@ -462,6 +469,9 @@ function Hub.Open(id, keep)
     if not f:IsShown() then Hub.keep = keep and { page = Hub.current } or nil end
     Hub.Place()
     f:Show()
+    -- a page opened by the player's pick starts clean (the Guides page: no old search or filter hiding every guide)
+    local p = Hub.pages[id or Hub.FIRST]
+    if p and p.onOpen and not keep then ns.Errors.Call("hub", p.onOpen) end
     Hub.Show(id or Hub.FIRST)
     return true
 end

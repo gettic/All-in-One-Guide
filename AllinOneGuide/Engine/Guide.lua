@@ -319,6 +319,9 @@ function Guide:Restore(snap)
     self.save.skips, self.save.notDoing, self.save.done = snap.skips, snap.notDoing, snap.done
     self.save.startAt = snap.startAt
     self:Rewind(from)   -- an Undo back to an earlier step: the goals of that step (beta.11 fix)
+    -- (2026-12-06, the optional box's Skip): an Undo on the same step or forward (a "Not doing" taken back) gets the
+    -- background goals and optional steps that ride along back too (they left the list when they stopped counting)
+    if type(from) == "number" and self.pos >= from then self:ScanBehind(self.pos) end
     if type(from) == "number" and self.pos > from then self:ScanLevel(from, self.pos - 1) end   -- level fix
     self:Store()
 end

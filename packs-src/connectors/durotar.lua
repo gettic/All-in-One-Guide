@@ -20,11 +20,13 @@ return {
           inside = "vot-den", link = { "vot-den-out" }, src = "spf", confirmed = false },
         { id = "vot-den-out", map = 1411, x = 42.66, y = 68.34, r = 4, kind = "cave", hint = "VIA_DEN_ENTRANCE",
           link = { "vot-den-in" }, src = "spf", confirmed = false },
-        -- Burning Blade Coven (north of the valley): the cave mouth, the warlock at the back.
-        { id = "vot-coven-in", map = 1411, x = 44.6, y = 55.4, r = 5, kind = "cave", hint = "VIA_CAVE_ENTRANCE",
-          inside = "vot-coven", link = { "vot-coven-out" }, src = "own", confirmed = false },
-        { id = "vot-coven-out", map = 1411, x = 45.0, y = 56.2, r = 5, kind = "cave", hint = "VIA_CAVE_ENTRANCE",
-          link = { "vot-coven-in" }, src = "own", confirmed = false },
+        -- Burning Blade Coven (north of the valley): the cave mouth, the warlock at the back. (round 25) Moved onto
+        -- Shortest Path Forever's walking grid's own way in (open ground 45.16,56.50 z66 -> roofed 45.31,56.15 z69 ->
+        -- 45.31,55.92): the old estimate (44.6,55.4) was on the hill over the cave (z 74), the walk ended up there
+        { id = "vot-coven-in", map = 1411, x = 45.3, y = 55.9, r = 4, kind = "cave", hint = "VIA_CAVE_ENTRANCE",
+          inside = "vot-coven", link = { "vot-coven-out" }, src = "spf", confirmed = false },
+        { id = "vot-coven-out", map = 1411, x = 45.2, y = 56.6, r = 4, kind = "cave", hint = "VIA_CAVE_ENTRANCE",
+          link = { "vot-coven-in" }, src = "spf", confirmed = false },
         -- Razor Hill: the inn (innkeeper inside), door on the road side.
         { id = "rzh-inn-door-in", map = 1411, x = 51.8, y = 41.8, r = 3, kind = "door", hint = "VIA_INN_DOOR",
           inside = "rzh-inn", link = { "rzh-inn-door-out" }, src = "own", confirmed = false },
@@ -46,11 +48,19 @@ return {
           link = { "org-gate-in" }, src = "cmangos", confirmed = false },
     },
     rooms = {
+        -- (round 25, the user 2026-12-06: "for rouge step 44 on 1-20 horde it cant find the rainer in the cave, the
+        -- arrow wants me to go to the other side of a mounten") west edge 41.4 -> 40.3: the Den's floor (z 38-45 under
+        -- its roof) runs west to x 40.35 (own measurement: Shortest Path Forever's grid, the roofed floor joined to the
+        -- way in); Rwag (rogue, CMaNGOS 41.28,67.99 z41) and Nartok (warlock, 40.66,68.51 z43) stand there. Left out of
+        -- the room, their spots were walked to on the hill over the Den (z 74-76). (The overhangs north and south of
+        -- the mouth are their own rooms, durotar-more.lua.)
         { id = "vot-den", map = 1411, indoor = true, subzone = "The Den",
-          poly = { { 41.4, 67.7 }, { 42.6, 67.7 }, { 42.6, 68.9 }, { 41.4, 68.9 } }, src = "own", confirmed = false },
-        -- sized from where the felstalkers and the warlock spawn (CMaNGOS, 0.5 % grid)
+          poly = { { 40.3, 67.6 }, { 42.6, 67.6 }, { 42.6, 68.9 }, { 40.3, 68.9 } }, src = "spf", confirmed = false },
+        -- sized from where the felstalkers and the warlock spawn (CMaNGOS, 0.5 % grid); (round 25) out to the roofed
+        -- mouth (x 45.1-45.6 to y 56.05; own measurement on the walking grid: roofed there, open ground west of it)
         { id = "vot-coven", map = 1411, indoor = true, subzone = "Burning Blade Coven",
-          poly = { { 41.8, 51.0 }, { 45.3, 51.0 }, { 45.3, 55.7 }, { 41.8, 55.7 } }, src = "cmangos", confirmed = false },
+          poly = { { 41.8, 51.0 }, { 45.6, 51.0 }, { 45.6, 55.95 }, { 45.1, 55.95 }, { 45.1, 55.7 }, { 41.8, 55.7 } },
+          src = "cmangos", confirmed = false },
         { id = "rzh-inn", map = 1411, indoor = true, subzone = "Razor Hill",
           poly = { { 51.1, 41.1 }, { 52.0, 41.1 }, { 52.0, 42.0 }, { 51.1, 42.0 } }, src = "own", confirmed = false },
         -- sized from where the Burning Blade cultists spawn (CMaNGOS, 0.5 % grid)

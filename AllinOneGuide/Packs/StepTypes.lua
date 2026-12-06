@@ -61,9 +61,28 @@ ST.Register("objective", {
 })
 -- Travel arrival: within r yards of the spot (or outside it with leaveArea); latched once reached.
 -- While dead / a ghost nothing arrives (v0.2: running back as a ghost doesn't tick goto steps).
+-- (2026-12-06, the user: "for the arrow you need to walk way to cluse before it change to the next step fix that")
+-- the arrival radius is never below ARRIVE_FOOT yd on foot, ARRIVE_MOUNT mounted (run speed >= MOUNT_SPEED) and
+-- ARRIVE_FAST faster still; a step's own bigger r stays. Its own small r is kept where it matters: a spot in one of
+-- the smart arrow's rooms (a building, cave, tower, crypt: never from the floor below or the other side of a wall),
+-- a step led through connector points (`via`), the player indoors, and leaveArea steps.
+ST.ARRIVE_FOOT, ST.ARRIVE_MOUNT, ST.ARRIVE_FAST = 15, 25, 40
+ST.MOUNT_SPEED, ST.FAST_SPEED = 9, 14
+function ST.ArriveRadius(step, defaultR)
+    local r = step.r or defaultR or ns.Format.DEFAULT_RADIUS
+    if r <= 0 or step.room or step.via or (step.flags and step.flags.leaveArea) then return r end
+    local Co = ns.Compat
+    if Co.Indoors and Co.Indoors() == true then return r end
+    local least = ST.ARRIVE_FOOT
+    local run = Co.RunSpeed and Co.RunSpeed()
+    if type(run) == "number" then
+        if run >= ST.FAST_SPEED then least = ST.ARRIVE_FAST elseif run >= ST.MOUNT_SPEED then least = ST.ARRIVE_MOUNT end
+    end
+    return math.max(r, least)
+end
 local function Arrived(step, guide, defaultR)
     if guide and guide.reached[step.id] then return true end
-    local r = step.r or defaultR or ns.Format.DEFAULT_RADIUS
+    local r = ST.ArriveRadius(step, defaultR)
     -- no spot (or r = 0): the player moves past it by hand
     if r <= 0 or not step.map or not step.x or not step.y then return false end
     if GS.dead then return false end

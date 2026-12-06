@@ -750,14 +750,61 @@ function Co.Hardcore()
 end
 
 -- ------------------------------------------------------------------ quest log
+-- Collapsed headers (2026-12-06 bug, the user: "way dont we go to the next step when the player get the quest?"):
+-- the game doesn't list the quests under a header the player collapsed in the quest log (the first return of
+-- C_QuestLog.GetNumQuestLogEntries counts shown entries; Blizzard's own quest search expands every header to see
+-- them: Blizzard_UIPanels_Game\Mainline\QuestMapFrame.lua QuestSearcher:SaveHeaderStates). A quest taken under such
+-- a header looked "not taken", so its accept step never ticked. The addon never expands or collapses the player's
+-- headers: when a collapsed header hides quests (shown quests < the second return), the quests are found by id with
+-- C_QuestLog.IsOnQuest among the ids worth asking about (Co.questIdSources: the open guide's quests, added by the
+-- engine, plus every quest id listed before) and listed after the shown entries (Co.QuestAt(shown + k)).
+Co.questIdSources = {}
+local logShown, logHidden, logKnown = 0, {}, {}
+
 function Co.NumQuestEntries()
     local f = F.QuestNumEntries
     if not f then return 0 end
-    return f() or 0
+    local shown, total = f()
+    shown = Co.Num(shown) or 0
+    total = Co.Num(total)
+    logShown = shown
+    for k = #logHidden, 1, -1 do logHidden[k] = nil end
+    local get, on = F.QuestInfo, F.QuestOnQuest
+    if not (total and get and on) then return shown end
+    local listed, collapsed, seen = 0, false, {}
+    for i = 1, shown do
+        local info = get(i)
+        if type(info) == "table" then
+            if info.isHeader == true then
+                if info.isCollapsed == true then collapsed = true end
+            else
+                local q = Co.Num(info.questID)
+                if q and q > 0 then listed, seen[q] = listed + 1, true logKnown[q] = true end
+            end
+        end
+    end
+    if not collapsed or listed >= total then return shown end
+    local function Ask(q)
+        if type(q) == "number" and q > 0 and not seen[q] and #logHidden < total - listed then
+            seen[q] = true
+            if Co.IsTrue(on(q)) then logHidden[#logHidden + 1] = q logKnown[q] = true end
+        end
+    end
+    for q in pairs(logKnown) do Ask(q) end
+    for _, src in ipairs(Co.questIdSources) do
+        local ok, set = pcall(src)
+        if ok and type(set) == "table" then for q in pairs(set) do Ask(q) end end
+    end
+    table.sort(logHidden)
+    return shown + #logHidden
 end
 
--- questID, isHeader for a log index (nil when there's nothing there).
+-- questID, isHeader for a log index (nil when there's nothing there). Indexes after the shown entries are the
+-- quests found under collapsed headers by the last Co.NumQuestEntries().
 function Co.QuestAt(index)
+    if type(index) == "number" and index > logShown and logHidden[index - logShown] then
+        return logHidden[index - logShown], false, false
+    end
     local f = F.QuestInfo
     if not f then return nil end
     local info = f(index)

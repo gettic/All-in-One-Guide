@@ -478,6 +478,25 @@ local function NoGround(V, GY, nodes)
     return out
 end
 
+-- (round 25, the user 2026-12-06: "it cant find the rainer in the cave, the arrow wants me to go to the other side of
+-- a mounten") the walk map's pin of NPC npc's spawn within 2 cells of (wx, wy) ("npc:<id>", "npc:<id>/2" ...: the
+-- surface it stands on, CMaNGOS height, only where its cell has several), or nil
+LW.NPC_PINS = 8
+function LW.NpcPin(cont, npc, wx, wy)
+    if not (cont and tonumber(npc) and wx and wy) then return nil end
+    local V, D = Reader(cont)
+    if not (V and type(D.pins) == "table") then return nil end
+    local gx, gy = LW.Cell(D, wx, wy)
+    for i = 1, LW.NPC_PINS do
+        local key = i == 1 and ("npc:" .. npc) or ("npc:" .. npc .. "/" .. i)
+        local node = D.pins[key]
+        if type(node) ~= "number" then return nil end
+        local px, py = Split(D.GY, node)
+        if math.max(abs(px - gx), abs(py - gy)) <= 2 then return key end
+    end
+    return nil
+end
+
 -- (round 13) the node of a ride's platform pinned in cell (gx, gy) (walk map pins "dock:<leg>"), or nil
 function LW.DockPin(D, gx, gy)
     if type(D.pins) ~= "table" then return nil end
@@ -814,6 +833,15 @@ function LW.Start(cont, ax, ay, bx, by, starts, free, goalId, land)
             end
             job.goalSet = gb.near
             for id in pairs(gb.all) do job.roofOk[id] = true end
+        elseif land == "roof" and not pinL and not near and NL(V, ggx, ggy) > 1 and (function()
+            for l = 0, NL(V, ggx, ggy) - 1 do if Kind(V, ggx, ggy, l) == ROOF then return true end end
+            return false end)() then
+            -- (round 25) a goal in one of our indoor rooms (a cave under a hill, a house) is on its cell's roofed
+            -- surface (the lowest such: the floor), the open hill / roof over it only GOAL_OFF yd dearer (Run): the
+            -- Den's rogue trainer was walked to on the hill over the Den
+            for l = 0, NL(V, ggx, ggy) - 1 do
+                if Kind(V, ggx, ggy, l) == ROOF then job.goalG = l break end
+            end
         elseif LW.WATER_GOAL and not pinL and not near and NL(V, ggx, ggy) > 1 and Kind(V, ggx, ggy, Ground(V, ggx, ggy)) == WATER then
             -- (round 23) a goal with no height over water with a dry surface in its cell (a dock's pier: Auberdine)
             -- is on that surface: reached in the water under it only GOAL_OFF yd dearer (Run), so the walk keeps to
@@ -909,6 +937,8 @@ LW.POCKET, LW.POCKET_R, LW.POCKET_COST = 300, 2, 3
 -- (round 17) a capped danger search tries once more with roofs at their plain price (LW.Run) before danger goes off
 LW.DANGER_ROOF_RETRY = true
 -- (round 17) with danger on a roof costs this x DANGER_ENEMY a yard (at least ROOF): a house stays dearer than a camp
+-- (round 24, tried and kept at 1.1: 1.4 fixed Shadowglen 57.8,40.7 (6 roof yd to save camp yd) but sent Feralas
+-- 74.6,44.7 and Thunder Bluff 51.0,36.3 under roofs; 1.6 / 2 also sent the Durotar zeppelin walk through more camp yd)
 LW.DANGER_ROOF, LW.DANGER_ROOF_NEAR = 1.1, 30
 LW.DANGER_R, LW.DANGER_RMIN, LW.DANGER_RMAX = 20, 5, 40   -- aggro yards at your level, +/- 1 a level, clamped
 local AL = {}
@@ -1356,12 +1386,28 @@ LW.Factor = Factor
 -- (a diagonal onto a roofed surface (nx, ny, nl) past a roofed corner joined to it by a step: the same roof you go
 -- under anyway, not a house's wall corner - Orgrimmar's covered walkway 56.8,46.1, SPF's own way)
 LW.CORNER_SAME = true
+-- (round 24) ... and a diagonal off a roofed surface out onto open ground past a roofed corner it steps onto: the
+-- roof you stand under, not a wall's corner - the way out of a covered street goes straight out, not one more cell
+-- under it (Stormwind Old Town 78.3,63.2: SPF's own way). Only with BOTH corners under that roof (the roof's edge
+-- runs along the diagonal): one open corner = a house's corner door, and a walk then cut through the house to it
+-- (Thunder Bluff 58.3,46.6 42 yd, Feralas 74.6,44.7 in the first full run)
+LW.CORNER_FROM = true
+local function RoofOnly(V, x, y, l, sx, sy)
+    local ts = LinkTo(V, x, y, l, sx, sy)
+    if ts == 0 then return false end
+    for t = 0, 3 do
+        if Bit(ts, t) and Kind(V, sx, sy, t) ~= ROOF then return false end
+    end
+    return true
+end
 local function SideOpen(V, GY, x, y, l, sx, sy, roofOk, nx, ny, nl)
     local ts = LinkTo(V, x, y, l, sx, sy)
     if ts == 0 then return true end
     local under = nx and LW.CORNER_SAME and Kind(V, nx, ny, nl) == ROOF
+    local from = LW.CORNER_FROM and nx and Kind(V, x, y, l) == ROOF and Kind(V, nx, ny, nl) ~= ROOF
+        and RoofOnly(V, x, y, l, x + nx - sx, y + ny - sy)
     for t = 0, 3 do
-        if Bit(ts, t) and (Kind(V, sx, sy, t) ~= ROOF or roofOk[Id(GY, sx, sy, t)]
+        if Bit(ts, t) and (Kind(V, sx, sy, t) ~= ROOF or roofOk[Id(GY, sx, sy, t)] or from
             or (under and Bit(LinkTo(V, sx, sy, t, nx, ny), nl))) then return true end
     end
     return false

@@ -91,7 +91,8 @@ end
 -- (round 12) a street in a city whose open streets SPF's ceiling data roofs (a connector room with `openRoofs`:
 -- Stormwind): a roofed spot whose ceiling is STREET_CEIL yd or more up and that is open (no roof there, or as high a
 -- one) on two opposite sides - an overhang, an arch, the gate - is open ground; a house's floor (ceiling 2-8 yd, the
--- Gilded Rose) stays a house. The same rule as the test judge (routing_wander.lua). WM.streetRooms = { { map, poly } }
+-- Gilded Rose) stays a house. The same rule as the test judge (routing_wander.lua; round 24: "open" = no roof there,
+-- as the judge since round 20). WM.streetRooms = { { map, poly } }
 WM.STREET_CEIL = 10
 WM.streetRooms = {}
 local function InPoly(poly, x, y)
@@ -125,8 +126,9 @@ function WM.Street(W, st, k, n)
             local open = {}
             for i = 1, W:Steps(st, k, n, sbuf) do
                 local s = sbuf[i]
-                local r2, g2 = W:Roofed(st, s[1], s[2])
-                if not r2 or (g2 and g2 >= WM.STREET_CEIL) then open[s[3] * 3 + s[4]] = true end
+                -- (round 24) a side is open only with no roof there, the judge's rule since round 20 (judge review #4:
+                -- "or as high a roof" made a whole 10+ yd hall a street)
+                if not W:Roofed(st, s[1], s[2]) then open[s[3] * 3 + s[4]] = true end
             end
             for dx = -1, 1 do for dy = -1, 1 do
                 if (dx ~= 0 or dy ~= 0) and open[dx * 3 + dy] and open[-dx * 3 - dy] then v = true end
@@ -794,19 +796,138 @@ function WM.Pins(W, G, points)
     for _, p in ipairs(points) do
         local wx, wy, c = W:ToWorld(p[1], p[2], p[3])
         if wx and c == G.map then
-            local s = W:Snap(st, wx, wy, p[4])
+            -- (round 25) a flight master's height: its CMaNGOS spawn (no spawn found: not pinned)
+            local z = p[4]
+            if not z and p.npc then
+                local ez, how = W:EndZ(st, c, { npc = p.npc }, wx, wy)
+                z = how == "npc" and ez or nil
+            end
+            if not z and p.door then z = WM.DoorZ(W, st, wx, wy, p, points) end
+            local s = z and W:Snap(st, wx, wy, z)
             local l = s and G.layerOf[key(s.k, s.n)]
             if l then
                 W.PG.grid(st, s.k)
                 local gx, gy = W:Global(st, s.k, s.n)
                 G.pins[p[5]] = (gx * G.GY + gy) * 4 + l
                 n = n + 1
-            else
+                if p.door then G.doorPins = (G.doorPins or 0) + 1 end
+            elseif not (p.door and not z) then
+                -- (a door with no height and nothing over it stays unpinned, as before: not a problem)
                 bad[#bad + 1] = tostring(p[5]) .. ": no kept surface at its height"
             end
         end
     end
     return n, bad
+end
+
+-- (round 25, the user 2026-12-06: "for rouge step 44 on 1-20 horde it cant find the rainer in the cave, the arrow
+-- wants me to go to the other side of a mounten") a door / cave mouth with no height whose spot has an open surface
+-- (a hill, a roof top) over a roofed one (the cave / house floor): its way in ("inside" set) on the lowest roofed
+-- surface under that open one (not the buried land under a city), its outer point on its cell's surface nearest
+-- that (the floor outside the mouth, not the hill over it). Unpinned, a live walk to the Den's overhangs ended on the
+-- hill over them. Spots with one surface, or no open surface over a roofed one, stay unpinned (as before).
+function WM.DoorZ(W, st, wx, wy, p, points)
+    local k, lc = W.PG.locate(st, wx, wy)
+    if not k then return nil end
+    local nodes = W:CellNodes(st, k, lc)
+    if #nodes < 2 then return nil end
+    if p.inside then
+        local top
+        for _, n in ipairs(nodes) do
+            if not W:Roofed(st, k, n) and (not top or st.z[k][n + 1] > top) then top = st.z[k][n + 1] end
+        end
+        local best
+        for _, n in ipairs(nodes) do
+            local z = st.z[k][n + 1]
+            if top and z < top - 6 and W:Roofed(st, k, n) and not W:Buried(st, k, n) and (not best or z < best) then best = z end
+        end
+        p.doorZ = best
+        return best
+    end
+    -- the outer point: its way in's surface first (pinned above, the list is sorted with the way in resolved first
+    -- by WM.Pins' two passes)
+    local inZ
+    for _, q in ipairs(points) do
+        if q.inside and q.doorZ and q.inside == p.linkInside then inZ = q.doorZ break end
+    end
+    if not inZ then return nil end
+    local best, bd
+    for _, n in ipairs(nodes) do
+        local d = math.abs(st.z[k][n + 1] - inZ)
+        if not W:Buried(st, k, n) and (not bd or d < bd) then best, bd = st.z[k][n + 1], d end
+    end
+    -- only when that is not already the cell's highest surface (the hill over it): else nothing to fix
+    local top = -1e9
+    for _, n in ipairs(nodes) do top = math.max(top, st.z[k][n + 1]) end
+    return (best and best < top - 6) and best or nil
+end
+
+-- (round 25, the user 2026-12-06: "it cant find the rainer in the cave, the arrow wants me to go to the other side of
+-- a mounten") the shipped routes' NPC steps (talk, train, fly ...; not kill / loot spots): { map, x, y (0-100), npc }
+-- from the compiled route rows "id|type|quest|npc|map|x|y|..." of every AllinOneGuide*\Routes\*.lua
+WM.NPC_SKIP = { objective = true, kill = true, loot = true, collect = true, farm = true, ["goto"] = true, use = true,
+    grind = true, ride = true }
+function WM.RouteNpcs(root)
+    local out, seen, files = {}, {}, {}
+    -- the route files each pack addon's .toc loads
+    for _, folder in ipairs({ "AllinOneGuide_Alliance", "AllinOneGuide_Horde", "AllinOneGuide" }) do
+        local th = io.open(root .. "/" .. folder .. "/" .. folder .. "_Forever.toc", "rb")
+        for line in (th and th:read("*a") or ""):gmatch("[^\r\n]+") do
+            local f = line:match("^%s*(Routes[\\/][%w_%-]+%.lua)%s*$")
+            if f then files[#files + 1] = root .. "/" .. folder .. "/" .. f:gsub("\\", "/") end
+        end
+        if th then th:close() end
+    end
+    for _, file in ipairs(files) do
+        local fh = io.open(file, "rb")
+        local src = fh and fh:read("*a") or ""
+        if fh then fh:close() end
+        for typ, npc, map, x, y in src:gmatch('"[^"|]*|(%a+)|[^|"]*|(%d+)|(%d+)|([%d.]+)|([%d.]+)|') do
+            local sk = npc .. ":" .. map .. ":" .. x .. ":" .. y
+            if not WM.NPC_SKIP[typ] and not seen[sk] then
+                seen[sk] = true
+                out[#out + 1] = { tonumber(map), tonumber(x), tonumber(y), tonumber(npc) }
+            end
+        end
+    end
+    return out
+end
+
+-- G.pins["npc:<id>"], ["npc:<id>/2"] ...: the surface of that NPC's CMaNGOS spawn nearest each route spot, only where
+-- its cell has several surfaces (a cave under a hill, a house's floors; one surface needs no pin). LiveSearch's
+-- LW.NpcPin picks the one within 2 cells of the step's spot; a spot further off keeps its old goal.
+function WM.NpcPins(W, G, points)
+    local st, n, count, byNode = G.st, 0, {}, {}
+    G.pins = G.pins or {}
+    for _, p in ipairs(points) do
+        local wx, wy, c = W:ToWorld(p[1], p[2], p[3])
+        if wx and c == G.map then
+            -- the spawn nearest the spot (within 60 yd, as W:EndZ)
+            local sp, bd
+            for _, q in ipairs(W.db.byId[c] and W.db.byId[c][p[4]] or {}) do
+                local d = math.sqrt((q.x - wx) ^ 2 + (q.y - wy) ^ 2)
+                if d < 60 and (not bd or d < bd) then sp, bd = q, d end
+            end
+            local s = sp and W:Snap(st, sp.x, sp.y, sp.z)
+            local l = s and G.layerOf[key(s.k, s.n)]
+            local k, lc
+            if sp then k, lc = W.PG.locate(st, sp.x, sp.y) end
+            if l and k and #W:CellNodes(st, k, lc) >= 2 then
+                W.PG.grid(st, s.k)
+                local gx, gy = W:Global(st, s.k, s.n)
+                local node = (gx * G.GY + gy) * 4 + l
+                local id = p[4] .. ":" .. node
+                if not byNode[id] then
+                    byNode[id] = true
+                    count[p[4]] = (count[p[4]] or 0) + 1
+                    local i = count[p[4]]
+                    G.pins[i == 1 and ("npc:" .. p[4]) or ("npc:" .. p[4] .. "/" .. i)] = node
+                    n = n + 1
+                end
+            end
+        end
+    end
+    return n
 end
 
 -- the connector points with a height, from packs-src\connectors (read with tools\connectors.lua)
@@ -815,8 +936,21 @@ function WM.ConnectorPoints(dir, toolsDir)
     local list = CC.LoadAll(dir)
     local out = {}
     for _, data in ipairs(list or {}) do
+        local byId = {}
+        for _, c in ipairs(data.connectors or {}) do byId[c.id] = c end
         for _, c in ipairs(data.connectors or {}) do
-            if type(c.z) == "number" then out[#out + 1] = { c.map, c.x, c.y, c.z, c.id } end
+            if type(c.z) == "number" then out[#out + 1] = { c.map, c.x, c.y, c.z, c.id }
+            elseif c.kind == "door" or c.kind == "cave" then
+                -- (round 25) doors / cave mouths with no height: WM.DoorZ (the way in "inside", the outer point by
+                -- the room of the way in it links to)
+                local linkInside
+                for _, l in ipairs(type(c.link) == "table" and c.link or {}) do
+                    if byId[l] and byId[l].inside then linkInside = byId[l].inside break end
+                end
+                if c.inside or linkInside then
+                    out[#out + 1] = { c.map, c.x, c.y, false, c.id, door = true, inside = c.inside, linkInside = linkInside }
+                end
+            end
         end
     end
     -- (round 12) and the travel legs' docks with a height (a zeppelin tower's platform: packs-src\travel\legs.lua
@@ -829,9 +963,21 @@ function WM.ConnectorPoints(dir, toolsDir)
             local d = l.dock
             if type(d) == "table" and type(d[5]) == "number" then out[#out + 1] = { d[1], d[2], d[3], d[5], "dock:" .. l.id } end
         end
+        -- (round 25) the flight masters: pin "fp:<node>", the id TravelPick gives its flight master aim, on the
+        -- surface of the flight master's own spawn height (CMaNGOS, W:EndZ in WM.Pins; z nil here). Orgrimmar's Doras
+        -- stands on a tower top 52 yd over the ground under it: unpinned, the walk led to the tower's foot.
+        for _, f in ipairs(t.fp or {}) do
+            if type(f.node) == "number" and type(f.npc) == "number" and f.map and f.x and f.y then
+                out[#out + 1] = { f.map, f.x, f.y, false, "fp:" .. f.node, npc = f.npc }
+            end
+        end
     end
     table.sort(out, function(a, b) return a[5] < b[5] end)
-    return out
+    -- (round 25) the ways in first: WM.DoorZ places an outer point by its way in's surface
+    local ins, rest = {}, {}
+    for _, p in ipairs(out) do if p.door and p.inside then ins[#ins + 1] = p else rest[#rest + 1] = p end end
+    for _, p in ipairs(rest) do ins[#ins + 1] = p end
+    return ins
 end
 
 -- ------------------------------------------------------------------ command line
@@ -855,7 +1001,15 @@ local function Main(args)
     end
     local here = (arg and arg[0] or ""):match("^(.*)[/\\]") or "."
     local SW = assert(loadfile(here .. "/spfwalk.lua"))()
-    local W = assert(SW.Open({ spf = spf, cache = cache }))
+    -- (round 25) the CMaNGOS dump (GPL) for the flight masters' spawn heights (fp pins); --sql <file> (no
+    -- default); without it the flight masters are not pinned (a WARN each)
+    local sql = nil
+    for i = 4, #args do if args[i] == "--sql" then sql = args[i + 1] end end
+    do
+        local fh = sql and io.open(sql, "rb")
+        if fh then fh:close() else sql = nil end
+    end
+    local W = assert(SW.Open({ spf = spf, cache = cache, sql = sql }))
     local version
     do
         local fh = io.open(spf .. "/ShortestPathForever.toc", "rb")
@@ -881,6 +1035,10 @@ local function Main(args)
             local pins, bad = WM.Pins(W, G, WM.ConnectorPoints(pinDir, here .. "/.."))
             for _, s in ipairs(bad) do print("WARN pin " .. s) end
             print(("map %d: %d pins (connector points with a height)"):format(map, pins))
+            if W.db then
+                print(("map %d: %d NPC pins (the shipped routes' NPCs on a cell with several surfaces)"):format(map,
+                    WM.NpcPins(W, G, WM.RouteNpcs(here .. "/../.."))))
+            end
             local tiles, bytes, uniform = WM.Encode(G)
             -- round trip
             for k, t in pairs(tiles) do

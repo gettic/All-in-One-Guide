@@ -132,6 +132,18 @@ local travel = PC.Travel()
 local nodesFilled, nodesMissed = 0, 0
 local walksFilled, walkWarns = 0, {}
 local enText = TL.LoadLocales(opts.addon)   -- walk hint keys must exist (connectors.lua CC.WalkCheck)
+-- spots for steps with a place but none of their own (packs-src\places\places.lua, tools\import\places.lua)
+local PL = assert(loadfile(toolsDir .. "/import/places.lua"))("--lib", toolsDir)
+local places = L.LoadData("packs-src/places/places.lua")
+local trainers
+do
+    local tns = {}
+    local fn = loadfile(opts.addon .. "/Data/ClassTrainers.lua")
+    if fn and pcall(fn, "x", tns) then trainers = tns.ClassTrainers end
+end
+local placesFilled, placesExempt, placesLiveN, placesWarns = 0, 0, 0, {}
+local placesLive = PL.LiveData(L, opts.addon)
+if not places then print("ERROR packs-src/places/places.lua is missing or broken: run tools/import/places.lua") failed = failed + 1 end
 for _, f in ipairs(opts.files) do
     local pack, err = L.LoadData(f)
     if not pack then
@@ -140,6 +152,23 @@ for _, f in ipairs(opts.files) do
     elseif L.IsPack(pack) then
         local errs, _, routes = PC.Check(pack, { ns = ns, exploits = exploits, words = words, name = f,
             connectors = connectors })
+        -- (2026-12-06) steps with a place but no spot get their NPC's / object's / trainer's spot (tools\import\places.lua);
+        -- first, so the rooms, taxi nodes and walks below see it. One left without a reason fails the build.
+        if routes and places then
+            local n, left, nLive = PL.Fill(routes, places, pack.faction, trainers, placesLive)
+            placesLiveN = placesLiveN + nLive
+            placesFilled = placesFilled + n
+            for _, e in ipairs(left) do
+                if PL.Exempt(e.reason) then
+                    placesExempt = placesExempt + 1
+                elseif PL.Warn(e.reason) then
+                    placesWarns[#placesWarns + 1] = f .. ": " .. tostring(e.id) .. ": " .. e.reason
+                else
+                    errs[#errs + 1] = f .. ": " .. tostring(e.route) .. "/" .. tostring(e.id) .. " (" .. e.type
+                        .. ") has a place but no spot: " .. e.reason .. " (run tools/import/places.lua or give it map / x / y)"
+                end
+            end
+        end
         if connectors then PC.CC().SetRooms(routes, connectors) end
         if travel and routes then
             local filled, miss = TR.FillNodes(routes, travel, PC.MapSizes(), pack.faction)
@@ -290,6 +319,9 @@ else
     print("ERROR packs-src/travel/travel.lua is missing or broken: run tools/import/travel.lua")
     failed = failed + 1
 end
+Warns(placesWarns)
+print(("places: %d step(s) got their NPC's / trainer's / objective's spot, %d objective(s) placed in game, %d left on purpose (item-started, several classes, learn), %d objective(s) with nothing to place them by")
+    :format(placesFilled, placesLiveN, placesExempt, #placesWarns))
 Warns(walkWarns)
 print(("walks: %d step(s) got a baked walk, %d no longer fit their leg"):format(walksFilled, #walkWarns))
 -- the All-in-One Guide Data Helper's copy of the recorder (tools\data\helper-files.lua): each file copied unchanged

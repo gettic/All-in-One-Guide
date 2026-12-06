@@ -194,6 +194,20 @@ ns.Locale.Add("enUS", {
     OPTIONAL_LINE = "Optional: {text}",           -- an optional step shown as a background goal
     ONWAY_MORE = "+{n} more on the way",          -- side lines over the 3 shown under a step
     ONWAY_TIP = "Do on the way:",                 -- hover heading over the step's side goals
+    -- the optional box under the current step (UI\OptionalBox.lua, 2026-12-06)
+    OPTBOX_HEAD = "OPTIONAL - do it at the same time",
+    OPTBOX_XP = "(+{xp} XP)",
+    OPTBOX_SMALL = "Optional: {quest}",           -- small mode: the box as one line
+    OPTBOX_SKIP = "Skip it",
+    OPTBOX_SKIP_TIP = "Not doing this quest: its steps leave the guide. Undo brings them back.",
+    OPTBOX_SKIP_TIP_FA = "Turns the First Aid tips off. Settings brings them back.",
+    OPTBOX_MORE = "+{n} more optional",
+    OPTBOX_FIRSTAID = "First Aid",
+    OPTBOX_DROP = "{mobs} drop {items}",          -- "scavengers drop paws" (the why line; plural words)
+    OPTBOX_FROM = "{items}: dropped by {mobs}.",
+    OPTBOX_AND = "and",
+    OPTBOX_KILL = "Kill them as you meet them.",
+    OPTBOX_PICK = "Pick them up as you pass.",
     UNDER_XP = "at {have}/{need} XP",             -- right side of a step waiting for the next level
     UNDER_LEVEL_ONE = "in {n} level",
     UNDER_LEVEL_MANY = "in {n} levels",
@@ -416,9 +430,10 @@ ns.Locale.Add("enUS", {
     KEY_BACK = "Previous step",
     KEY_SKIP = "Skip the current step",
     KEY_ITEM = "Use the step's item",
-    KEY_TARGET = "Target the step's mob",
+    KEY_TARGET = "Target the step's NPC or mob",
+    KEY_TARGET_N = "Target the step's NPC or mob, button {n}",
     SET_TARGETBUTTON = "Target button",
-    SETTIP_TARGETBUTTON = "A button above the window: press it to target the step's mob (English game client only)",
+    SETTIP_TARGETBUTTON = "A button above the window: press it to target the step's NPC or mob (English game client only)",
     SET_ITEMICONS = "Item pictures",
     SETTIP_ITEMICONS = "Small pictures of the items a step names, with the game's item tooltip when you point at them",
     ITEM_FALLBACK = "item",

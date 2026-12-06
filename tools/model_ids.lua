@@ -172,6 +172,16 @@ function MI.ExtraNpcs()
     for _, v in pairs(ns.ServiceNpcs or {}) do
         if type(v) == "table" then for _, e in pairs(v) do ids[#ids + 1] = e end else ids[#ids + 1] = v end
     end
+    -- (2026-12-06) every class trainer: a train step's trainer is picked live (Engine\Trainers.lua)
+    local chunk = loadfile("AllinOneGuide/Data/ClassTrainers.lua")
+    if chunk then chunk("AllinOneGuide", ns) end
+    for _, list in pairs(ns.ClassTrainers or {}) do
+        local k = 1
+        while list[k] do
+            ids[#ids + 1] = list[k]
+            k = k + 3 + 3 * (list[k + 2] or 0)
+        end
+    end
     return ids
 end
 

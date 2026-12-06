@@ -705,6 +705,11 @@ function R.Set(row, d)
         h = h + LG
     end
     for i = n + 1, #row.lines do ShowLine(row.lines[i], false) end
+    -- (2026-12-06) the optional boxes under the current step's goals (UI\OptionalBox.lua)
+    local OB = ns.OptBox
+    if OB then
+        if current and d.boxes and #d.boxes > 0 then h = OB.Draw(row, d, h, reserve) else OB.Hide(row) end
+    end
     -- 4h: a next step is one line: framed verb tag + target (cut with "..." before the coords), fading
     local tagged = state == "upcoming" and d.tag ~= nil
     row.tagged = tagged
