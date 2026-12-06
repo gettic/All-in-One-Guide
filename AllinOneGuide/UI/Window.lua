@@ -347,7 +347,7 @@ local function NoticeLine(f)
         local cur = UI.notice
         if not cur then return end
         if button == "RightButton" then ns.Menu.Open(n, ns.Notice.MenuItems(cur))
-        elseif cur.button and cur.button.fn then ns.Errors.Call("ui", cur.button.fn) end
+        elseif cur.button and cur.button.fn then ns.Errors.Click("ui", cur.button.fn) end
     end)
     n.btn:SetScript("OnEnter", function() local h = n:GetScript("OnEnter") if h then h(n) end end)
     n.btn:SetScript("OnLeave", K.HideTooltip)
@@ -384,7 +384,7 @@ local function Chips(f)
         c.text:SetPoint("LEFT", c, "LEFT", 4, 0)
         c.text:SetPoint("RIGHT", c, "RIGHT", -4, 0)
         c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        c:SetScript("OnClick", function(self) ns.Errors.Call("hub", UI.ChipClick, self) end)
+        c:SetScript("OnClick", function(self) ns.Errors.Click("hub", UI.ChipClick, self) end)
         c:SetScript("OnEnter", function(self) if self.tip then K.Tooltip(self, self.tip, self.tipLines) end end)
         c:SetScript("OnLeave", K.HideTooltip)
         row.list[#row.list + 1] = c
@@ -393,7 +393,7 @@ local function Chips(f)
     return row
 end
 
--- (2026-12-06, the empty guide list: errors under "ui" could switch the chip off) the Guides page, else the list in chat
+-- (2026-12-06, the empty guide list) the Guides page, else (safe mode: no main window) the list in chat
 function UI.OpenGuides()
     if ns.Hub and ns.Hub.Available() and ns.Hub.Open("guides") then return true end
     ns.Print(ns.U.Fill(L().GUIDE_LIST, { list = (ns.Engine.GuideList()) }))
@@ -599,10 +599,10 @@ local function Grip(f, kind)
         K.HideTooltip()
     end)
     g:SetScript("OnMouseDown", function(self, button)
-        if button == "LeftButton" then ns.Errors.Call("ui", UI.GripStart, self) end
+        if button == "LeftButton" then ns.Errors.Click("ui", UI.GripStart, self) end
     end)
     g:SetScript("OnMouseUp", function(self)
-        ns.Errors.Call("ui", UI.GripStop, self)
+        ns.Errors.Click("ui", UI.GripStop, self)
         self.line:Hide()
     end)
     -- hidden mid-drag (window closed, locked by a key): the drag ends and what was dragged is kept
@@ -1317,9 +1317,9 @@ local function Row(i)
         r:SetScript("OnMouseUp", function(self, button)
             if not self.step then return end
             if button == "RightButton" then
-                ns.Errors.Call("ui", function() ns.Menu.Open(self, UI.StepMenu(self.step)) end)
+                ns.Errors.Click("ui", function() ns.Menu.Open(self, UI.StepMenu(self.step)) end)
             elseif button == "LeftButton" then
-                ns.Errors.Call("ui", UI.StepClick, self.step, self.current)
+                ns.Errors.Click("ui", UI.StepClick, self.step, self.current)
             end
         end)
         r:SetScript("OnEnter", function(self) if self.step then ns.Errors.Call("ui", UI.StepTip, self) end end)

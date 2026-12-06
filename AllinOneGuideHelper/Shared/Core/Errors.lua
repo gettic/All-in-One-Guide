@@ -2,7 +2,8 @@
 -- Copyright (C) 2026 gettic
 -- Error safety: every call into a feature runs in xpcall; an error is shown once as one chat line
 -- and kept for the copy box (with the stored self-test line). A feature that errors 3 times turns
--- itself off (reason in /aog status). Debug log: a ring buffer, off by default (/aog debug on).
+-- itself off (reason in /aog status), except E.NEVER_OFF; the player's own clicks (E.Click) still run.
+-- Debug log: a ring buffer, off by default (/aog debug on).
 -- Safe mode core: after two loads in a row that never finished, the next load runs on defaults in
 -- memory, touches no saves (except the small boot record) and loads nothing on demand.
 local _, ns = ...
@@ -17,7 +18,24 @@ local MAX_KEPT = 20
 -- "report" (the step history on every step change, a bad read while building the line) left every click on the page
 -- doing nothing, silently. The main window's pages ("hub") only run on the player's clicks too. Their errors are still
 -- kept and shown once.
-E.NEVER_OFF = { report = true, hub = true }
+-- "ui" (2026-12-06, after beta.7: "When I click the menu, I still can't choose any guides" / "players can't report
+-- problems"): the guide window is the addon. Three window errors in play (a real-client-only error in a refresh, the
+-- arrow's ticker, a hook) switched it off: the window stopped following the guide, and every click wrapped in "ui" (the
+-- title menu button, its rows, the dialogs' buttons) was dropped without a word.
+-- The guide and the arrow (the user, 2026-12-06: "Never switch off guide + arrow"): everything that moves the guide on
+-- (steps, quest log / bag / XP / level reads, waits, rides, pack loading, quest giver and lost-quest checks, start at
+-- my level, flight paths, hearth) and everything that points the way (arrow routing, hunt path, travel pick, spots,
+-- position / facing reads, waypoint, map and minimap pins, the path line, the item and target buttons) keeps running
+-- after errors; each error is still kept and shown once.
+E.NEVER_OFF = { report = true, hub = true, ui = true,
+    -- the guide moving on
+    engine = true, packs = true, waits = true, ride = true, startat = true, lostquest = true, questgiver = true,
+    questlog = true, gamestate = true, questdata = true, questitems = true, questlimit = true, names = true,
+    bags = true, xp = true, hearth = true, taxi = true, player = true, reminders = true, firstaid = true,
+    -- the arrow and the way
+    smartarrow = true, huntpath = true, travelpick = true, spots = true, waypoint = true, arrow = true,
+    position = true, worldpos = true, facing = true, pins = true, mappins = true, minimappins = true,
+    pathline = true, targetbutton = true, stepbutton = true, itemicons = true }
 
 local function Handler(msg)
     local stack = _G.debugstack and _G.debugstack(2, 6, 0) or ""
@@ -66,6 +84,23 @@ end
 -- Runs fn(...) safely for a feature. Returns ok, results...
 function E.Call(feature, fn, ...)
     if ns.Feature and feature and not ns.Feature.IsOn(feature) then return false end
+    local ok, a, b, c, d = xpcall(fn, Handler, ...)
+    if not ok then
+        E.Record(feature, a)
+        return false
+    end
+    return true, a, b, c, d
+end
+
+-- Runs a player's own action (a click, a key binding, a typed text, a dialog answer) safely for a feature. Unlike
+-- E.Call it is never dropped because the feature switched itself off after errors ("errors"): the switch-off is
+-- there to stop automatic code (tickers, events) from erring over and over, never to make the player's clicks dead
+-- (2026-12-06, the beta.7 menu / report bug). Turned off by the player, a missing API or safe mode: not run.
+function E.Click(feature, fn, ...)
+    if ns.Feature and feature then
+        local st = ns.Feature.Get(feature)
+        if st ~= "on" and st ~= "errors" then return false end
+    end
     local ok, a, b, c, d = xpcall(fn, Handler, ...)
     if not ok then
         E.Record(feature, a)

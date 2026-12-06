@@ -55,7 +55,7 @@ function SU.Build()
     if make and layout and layout.AddInitializer then
         -- addSearchTags = false: not in the options search
         SU.button = make(L().SETTINGS_OPEN_LABEL, L().SETTINGS_OPEN_BUTTON,
-            function() ns.Errors.Call("ui", SU.Open) end, L().TIP_SETTINGS_OPEN, false)
+            function() ns.Errors.Click("ui", SU.Open) end, L().TIP_SETTINGS_OPEN, false)
         layout:AddInitializer(SU.button)
     end
     F.SetRegAddOn(cat)

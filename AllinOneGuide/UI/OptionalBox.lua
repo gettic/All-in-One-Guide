@@ -281,7 +281,7 @@ local function SkipButton(row, bx)
             or L().OPTBOX_SKIP_TIP })
     end)
     b:SetScript("OnLeave", function(self) self.hover:Hide() K.HideTooltip() end)
-    b:SetScript("OnClick", function() ns.Errors.Call("ui", OB.Skip, bx.box) end)
+    b:SetScript("OnClick", function() ns.Errors.Click("ui", OB.Skip, bx.box) end)
     return b
 end
 

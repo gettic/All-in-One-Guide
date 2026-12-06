@@ -254,7 +254,7 @@ local function Build()
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePos() end)
     -- v0.2 M3: right-click menu, hover, mouse wheel = size
     f:SetScript("OnMouseUp", function(self, button)
-        if button == "RightButton" then ns.Errors.Call("ui", function() ns.Menu.Open(self, A.MenuItems()) end) end
+        if button == "RightButton" then ns.Errors.Click("ui", function() ns.Menu.Open(self, A.MenuItems()) end) end
     end)
     f:SetScript("OnEnter", function(self) ns.Errors.Call("ui", A.Tip, self) end)
     f:SetScript("OnLeave", K.HideTooltip)

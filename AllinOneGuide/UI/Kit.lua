@@ -369,7 +369,8 @@ function K.GlyphButton(parent, slotKey, size, tipText, onClick)
     icon:SetPoint("CENTER")
     b.icon, b.hover = icon, hover
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnClick", function(self, button) ns.Errors.Call("ui", onClick, self, button) end)
+    -- (a player's click: Errors.Click runs it even after "ui" errors; 2026-12-06 dead title menu button)
+    b:SetScript("OnClick", function(self, button) ns.Errors.Click("ui", onClick, self, button) end)
     b:SetScript("OnEnter", function(self)
         self.hover:Show()
         self.icon:SetVertexColor(Th.Color("buttonHover"))
@@ -426,7 +427,7 @@ function K.TitleBar(frame, opts)
             local m = tb.moving or (opts.moveFrame and opts.moveFrame()) or frame
             tb.moving = nil
             m:StopMovingOrSizing()
-            if opts.dragStop then ns.Errors.Call(opts.feature or "ui", opts.dragStop) end
+            if opts.dragStop then ns.Errors.Click(opts.feature or "ui", opts.dragStop) end
         end)
     end
     local ls = Th.Size("titleLogo")
@@ -480,7 +481,7 @@ function K.Button(parent, text, fn, opts)
     b:SetLabel(text)
     b:SetScript("OnEnter", function(self) self.hover:Show() end)
     b:SetScript("OnLeave", function(self) self.hover:Hide() end)
-    if fn then b:SetScript("OnClick", function(self) ns.Errors.Call(opts.feature or "ui", fn, self) end) end
+    if fn then b:SetScript("OnClick", function(self) ns.Errors.Click(opts.feature or "ui", fn, self) end) end
     return b
 end
 
@@ -510,7 +511,7 @@ function K.Choice(parent, text, fn, radio, feature)
     b.text:SetText(text or "")
     b:SetScript("OnEnter", function(self) self.hover:Show() end)
     b:SetScript("OnLeave", function(self) self.hover:Hide() end)
-    b:SetScript("OnClick", function(self) ns.Errors.Call(feature or "ui", fn, self) end)
+    b:SetScript("OnClick", function(self) ns.Errors.Click(feature or "ui", fn, self) end)
     function b.Set(self, on)
         self.on = on and true or false
         self.tick:SetShown(self.on)
@@ -605,7 +606,7 @@ function K.Slider(parent, d, onChange, feature)
         v = K.SnapValue(d, v)
         if v == nil or v == self.v then return end
         self:Set(v)
-        ns.Errors.Call(feature or "ui", onChange, v)
+        ns.Errors.Click(feature or "ui", onChange, v)
     end
     local function EndDrag(self)
         self:SetScript("OnUpdate", nil)
@@ -658,7 +659,7 @@ function K.Dropdown(parent, d, onChange, feature)
         local items = {}
         for _, v in ipairs(d.choices) do
             items[#items + 1] = { text = Label(v), checked = v == self.v,
-                fn = function() ns.Errors.Call(feature or "ui", onChange, v) end }
+                fn = function() ns.Errors.Click(feature or "ui", onChange, v) end }
         end
         ns.Menu.Open(self, items)
     end, { feature = feature })
@@ -708,7 +709,7 @@ function K.SearchBox(parent, placeholder, onChange, feature)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     e:SetScript("OnTextChanged", function(self)
         Hint()
-        ns.Errors.Call(feature or "ui", onChange, self:GetText() or "")
+        ns.Errors.Click(feature or "ui", onChange, self:GetText() or "")
     end)
     f:SetScript("OnHide", function() e:ClearFocus() end)
     f:EnableMouse(true)
@@ -752,7 +753,7 @@ function K.Chip(parent, text, fn, feature)
     end
     c:SetScript("OnEnter", function(self) self.hover:Show() end)
     c:SetScript("OnLeave", function(self) self.hover:Hide() end)
-    c:SetScript("OnClick", function(self) ns.Errors.Call(feature or "ui", fn, self) end)
+    c:SetScript("OnClick", function(self) ns.Errors.Click(feature or "ui", fn, self) end)
     c:SetLabel(text)
     return c
 end

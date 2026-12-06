@@ -42,7 +42,7 @@ for i = 2, 8 do Ky.NUMBERED["CLICK AllinOneGuideTargetButton" .. i .. ":LeftButt
 function Ky.Run(action)
     local fn = Ky.ACTIONS[action]
     if not fn or ns.safeMode then return false end
-    ns.Errors.Call("ui", fn)
+    ns.Errors.Click("ui", fn)   -- (the player's key: never dropped after "ui" errors)
     return true
 end
 

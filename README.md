@@ -388,6 +388,8 @@ Saved reports wait in the outbox (up to 40). If the outbox is full with reports 
 
 For a bug in the addon itself, use the **Addon bug** form: run `/aog selftest`, then `/aog status`, and paste the lines. If the addon hit an error, `/aog error` shows the details.
 
+An error is shown once, as one chat line. The guide window, the guide moving on and the arrow keep running after errors, and your clicks and keys always work. Other parts switch themselves off after 3 errors; `/aog status` lists them.
+
 ## Help on Discord
 
 The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI helper called Murloc Helper answers questions.

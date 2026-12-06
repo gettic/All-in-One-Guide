@@ -101,7 +101,7 @@ local function NavButton(i)
         self.hover:Hide()
         Hub.NavLook(self)
     end)
-    b:SetScript("OnClick", function(self) ns.Errors.Call("hub", Hub.NavClick, self) end)
+    b:SetScript("OnClick", function(self) ns.Errors.Click("hub", Hub.NavClick, self) end)
     Hub.navButtons[i] = b
     return b
 end

@@ -200,7 +200,7 @@ function MM.Build()
     f.hl:SetAlpha(Th.Alpha("hover", 0.35))
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnClick", function(self, button) ns.Errors.Call("minimap", MM.Click, button, self) end)
+    f:SetScript("OnClick", function(self, button) ns.Errors.Click("minimap", MM.Click, button, self) end)
     f:SetScript("OnDragStart", function(self)
         MM.dragAngle = nil
         self:SetScript("OnUpdate", function() ns.Errors.Call("minimap", DragUpdate) end)
@@ -230,7 +230,7 @@ function MM.Broker()
         label = ns.TITLE,
         icon = file,
         OnClick = function(frame, button)
-            ns.Errors.Call("minimap", MM.Click, button, type(frame) == "table" and frame.GetCenter and frame or nil)
+            ns.Errors.Click("minimap", MM.Click, button, type(frame) == "table" and frame.GetCenter and frame or nil)
         end,
         OnTooltipShow = function(tip)
             if not (tip and tip.AddLine) then return end
@@ -307,7 +307,7 @@ end
 
 -- Addon Compartment (names in AllinOneGuide_Forever.toc). Globals by necessity: Blizzard calls them by name.
 function AllinOneGuide_OnCompartmentClick(_, buttonName)
-    ns.Errors.Call("minimap", MM.Click, buttonName)
+    ns.Errors.Click("minimap", MM.Click, buttonName)
 end
 function AllinOneGuide_OnCompartmentEnter(_, button)
     if button then K.Tooltip(button, MM.Tip()) end

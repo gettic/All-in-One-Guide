@@ -198,6 +198,10 @@ local function CheckPart(p, coverers)
     end
 
     Count()
+    -- (IsRectValid is false until a frame is drawn or GetSize resolves the rect (warcraft.wiki.gg
+    -- API_ScriptRegion_IsRectValid); without this a region nothing has measured yet, like the title logo, read
+    -- "no position" in a client with no drawn frame (wowless, beta.7))
+    Read(o, "GetSize")
     local valid
     st, valid = Read(o, "IsRectValid")
     if st == "secret" then return Skip(p.name, "(secret)") end
@@ -689,7 +693,23 @@ local function StepFull2()
             if Hub.current == "guides" then return Later(2, StepHub) end
             return Finish()
         end
-        Hub.Open("guides", true)
+        -- (2026-12-06, the beta.7 menu bug) opened the player's way: the title menu button's own click script, so a
+        -- wrapper that drops the click shows up here; kept like Open(.., true): the page from before comes back
+        local before = Hub.current
+        local mods = ns.DB.account and ns.DB.account.modules
+        local main = type(mods) == "table" and type(mods.main) == "table" and mods.main or nil
+        local lastPage = main and main.page
+        local menu = ns.UI and ns.UI.title and ns.UI.title.menu
+        local click = menu and menu:GetScript("OnClick")
+        if click then click(menu, "LeftButton") end
+        -- (the self-test's own open never becomes the page used last)
+        if main and main.page ~= lastPage then main.page = lastPage end
+        if not (Hub.IsShown() and Hub.current == "guides") then
+            Problem("UI", "title.menu", "a left-click doesn't open the main window on Guides")
+            Hub.Open("guides", true)
+        else
+            Hub.keep = { page = before }
+        end
         run.state.hub = true
         return Later(2, StepHub)
     end

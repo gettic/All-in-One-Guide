@@ -52,7 +52,7 @@ local function Button(i)
         local item = self.item
         if not item or item.disabled then return end
         if not item.keepOpen then Mn.Close() end
-        if item.fn then ns.Errors.Call("ui", item.fn) end
+        if item.fn then ns.Errors.Click("ui", item.fn) end   -- (a player's click: never dropped after "ui" errors)
         if item.keepOpen and Mn.items then Mn.Open(Mn.anchor, Mn.items, Mn.opts) end
     end)
     Mn.buttons[i] = b

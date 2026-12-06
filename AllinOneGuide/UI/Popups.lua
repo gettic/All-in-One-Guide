@@ -89,7 +89,7 @@ function Pp.Answer(yes)
     if Pp.frame then Pp.frame:Hide() end
     if p then
         local fn = yes and p.accept or (not yes and p.cancel)
-        if fn then ns.Errors.Call("ui", fn) end
+        if fn then ns.Errors.Click("ui", fn) end   -- (the player's answer: never dropped after "ui" errors)
     end
     Pp.Next()
 end

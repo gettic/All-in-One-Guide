@@ -537,6 +537,15 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "guides", fn = function(h)
     -- and the page isn't left half built
     h.Count()
     if not ns.Hub.Available() and not ns.safeMode then h.Problem("guides: the main window is switched off (" .. tostring(select(2, ns.Feature.Get("hub"))) .. ")") end
+    -- (2026-12-06, after beta.7) the ways into the Guides page: the guide window ("ui": its title menu button, the
+    -- menu's rows, the dialogs) must not be switched off by errors (Core\Errors.lua NEVER_OFF), and player clicks run
+    -- through Errors.Click; the full run also clicks the title menu button itself (SelfTest StepFull2)
+    -- (beta.8: the guide and the arrow too, every E.NEVER_OFF part) none of them may be switched off by errors
+    for feat in pairs(ns.Errors.NEVER_OFF or {}) do
+        local st, why = ns.Feature.Get(feat)
+        if st == "errors" then h.Problem("guides: " .. feat .. " switched itself off (" .. tostring(why) .. ")") end
+    end
+    if type(ns.Errors.Click) ~= "function" then h.Problem("guides: player clicks have no safe runner (Errors.Click)") end
     -- (the guide window's "Click to choose a guide" chip and the title menu's "Choose a guide" run under "hub" since
     -- 2026-12-06, so errors elsewhere in the guide window can't switch them off; the check above covers them)
     if HG.page and ns.Hub.current == "guides" and ns.Hub.IsShown() and listed > 0 and HG.query == "" and HG.filter == "all"
