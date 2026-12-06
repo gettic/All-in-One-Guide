@@ -585,6 +585,17 @@ function E.Rewire()
             items[id] = true
             want.ItemsChanged = true
         end
+        -- 2026-12-06: waiting on a step "on the way": a quest, flight path, bind or spot ahead moves the guide on
+        local top = g:Top()
+        if top:WatchesAhead() then
+            want.QuestsChanged, want.QuestTurnedIn, want.TaxiChanged, want.BindChanged = true, true, true, true
+            want.Position, want.ZoneChanged = true, true
+            local ahead = top.ahead
+            if ahead and ahead.items and next(ahead.items) then
+                want.ItemsChanged = true
+                for id in pairs(ahead.items) do items[id] = true end
+            end
+        end
     end
     do
         for _, s in ipairs(vis) do

@@ -551,6 +551,73 @@ function Guide:WaitingFor(id)
     end
 end
 
+-- ------------------------------------------------------------------ done ahead (2026-12-06 bug fix)
+-- Players don't walk to the exact spot of every "go to" step or click every step the game can't confirm: they take
+-- the next quest, learn the flight path, and expect the guide to follow. Steps "on the way" are passable: travel
+-- (goto / fly / hearth / ride) and the ones the player ticks (getfp, sethearth, train, learn, note, useitem).
+-- While the guide waits on a passable step (or on a picked step that was already done), the steps ahead up to and
+-- including the first quest step not done yet are watched; when one of them turns done (the quest taken, handed in,
+-- objectives done, the flight path learned ...) the guide moves on to it (and past it). Only a change seen while waiting counts,
+-- so a step whose next quest was taken long before still shows once (reaching a "go to" spot ahead, the far end of a
+-- boat ride ... counts too: the player went on). A level / grind step ahead ends the watch (TravelDone covers those).
+Guide.AHEAD = 25        -- steps that apply looked at ahead of the current one, at most
+Guide.AHEAD_RAW = 200   -- (other classes' / races' steps in between don't count, up to this many route steps)
+
+local function Passable(s)
+    local d = ST.Get(s.type)
+    return d.travel == true or d.manualDone == true
+end
+Guide.Passable = Passable
+
+local function QuestStep(s)
+    local t = s.type
+    return s.quest ~= nil and (t == "accept" or t == "turnin" or t == "objective" or t == "useitem")
+end
+
+-- Is the guide waiting on a step a later done step may move it past? (also used for the engine's event wiring)
+function Guide:WatchesAhead()
+    if self:Finished() then return false end
+    local s = self:Step(self.pos)
+    if not s or s.anyOrder then return false end
+    if self.pinned then return self.pinDone or Passable(s) end
+    return Passable(s)
+end
+
+-- The index of the step ahead the player has just done (the furthest one), or nil. Keeps what it saw in self.ahead.
+function Guide:DoneAhead()
+    if not self:WatchesAhead() then
+        self.ahead = nil
+        return nil
+    end
+    local i = self.pos
+    local s = self:Step(i)
+    local a = self.ahead
+    if not (a and a.pos == i and a.id == s.id) then
+        a = { pos = i, id = s.id, seen = {}, items = {} }   -- items: counted item ids ahead (the engine watches them)
+        self.ahead = a
+    end
+    local hit, looked = nil, 0
+    for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
+        local t = self:Step(j)
+        if t and not t.flags.optional and not t.whileUntil and self:Applicable(t) and not self:Skipped(t) then
+            looked = looked + 1
+            if looked > Guide.AHEAD then break end
+            local quest = QuestStep(t)
+            if not quest and not Passable(t) then break end   -- level / grind / unknown: the watch ends
+            if t.item then a.items[t.item] = true end
+            -- (a set-hearth step ahead is never asked: "the bind changed while it showed" starts when it shows)
+            if t.type ~= "sethearth" then
+                local d = self:Done(t)
+                if a.seen[j] == false and d then hit = j end
+                a.seen[j] = d
+                if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)
+            end
+        end
+    end
+    if hit then self.ahead = nil end
+    return hit
+end
+
 -- ------------------------------------------------------------------ moving
 local AddOptional
 
@@ -947,11 +1014,20 @@ function Guide:Refresh()
         local s = self:Step(self.pos)
         if not s or (not self.pinDone and self:Done(s)) then self.pinned = false end
     end
+    -- 2026-12-06: the player did a step ahead while the guide waited on the way there: on to it (a pick lets go too)
+    local ahead = self:DoneAhead()
+    if ahead then self.pos, self.pinned = ahead, false end
     if not self.pinned then
         self:CheckQuest()
         self:Advance()
         self:CheckQuest()
         if self.levelBack then self:LevelLeave() end   -- Advance may have moved far away: drop it at once
+    end
+    -- what the steps ahead look like at the (new) position: a change from here on moves the guide on
+    local again = self:DoneAhead()
+    if again then
+        self.pos, self.pinned = again, false
+        self:Advance()
     end
     self:Store()
     return before ~= self:CurrentId()
