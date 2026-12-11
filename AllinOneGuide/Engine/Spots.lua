@@ -505,6 +505,64 @@ local function OpenCount(st)
     return n
 end
 
+-- The round's k-th spot from the current one, in the way you go round it (st.dir: 1 = the tour's order, -1 = back
+-- along it).
+local function Step(st, k)
+    return (st.cur - 1 + k * (st.dir or 1)) % #st.spots + 1
+end
+
+-- (2026-12-07, phase 3, routing_steady: Valley of Trials, you joined the boars' round at 3098#18, the next spot was
+-- 3098#39 in a pocket and then the round's closing leg to 3098#1 - back the way you came) Which way round from the
+-- spot you join at: the tour's own order (a fixed round, never nearest-first), except when its next two legs take the
+-- round's closing leg (from the list's last spot back to its first: where the tour ends, not a leg it chose) and the
+-- other way's next two open spots are clearly shorter (DIR_GAIN, straight yd).
+SP.DIR_GAIN = 0.7
+local function Direction(st)
+    local n = #st.spots
+    if n < 3 then return 1 end
+    local function Len(dir)
+        local sum, prev, found, wraps, pi = 0, st.spots[st.cur], 0, false, st.cur
+        for k = 1, n - 1 do
+            local j = (st.cur - 1 + k * dir) % n + 1
+            local s = st.spots[j]
+            if not SP.Cleared(s) then
+                local d = Yards(prev, s)
+                if not d then return nil end
+                if (dir == 1 and j < pi) or (dir == -1 and j > pi) then wraps = true end
+                sum, prev, found, pi = sum + d, s, found + 1, j
+                if found == 2 then break end
+            end
+        end
+        return found > 0 and sum or nil, wraps
+    end
+    local fwd, fwdWraps = Len(1)
+    local back, backWraps = Len(-1)
+    if fwd and back and fwdWraps and not backWraps and back < fwd * SP.DIR_GAIN then return -1 end
+    return 1
+end
+
+-- A spot's walk the other way round: the walk TO the spot after it in the tour, backwards (from that spot), "up"
+-- read as "down". Cached on the state (one table per spot: the smart arrow keys its plan on it).
+local SWAP = { VIA_WALK_UP = "VIA_WALK_DOWN", VIA_WALK_DOWN = "VIA_WALK_UP" }
+local function BackAim(st, i)
+    st.back = st.back or {}
+    local hit = st.back[i]
+    if hit then return hit end
+    local n, p = #st.spots, st.spots[i]
+    local from = st.spots[i % n + 1]
+    local walk
+    if type(from.walk) == "table" and #from.walk > 1 then
+        walk = { { map = from.map, x = from.x * 100, y = from.y * 100 } }
+        for w = #from.walk, 2, -1 do
+            local q = from.walk[w]
+            walk[#walk + 1] = { map = q.map, x = q.x, y = q.y, floor = q.floor, hint = q.hint and (SWAP[q.hint] or q.hint) }
+        end
+    end
+    hit = setmetatable({ walk = walk or false, noFoot = walk and true or nil }, { __index = p })
+    st.back[i] = hit
+    return hit
+end
+
 -- "Spawn spot 3 of 15": the place in this round (1 = where you joined it)
 local function Place(st)
     return (st.pos - 1) % #st.spots + 1
@@ -532,6 +590,7 @@ local function Info(st, map, x, y)
     if SR and SR.Aim and SR.On() and Num(map) then
         -- (the first spot after an entry walk: still along that walk)
         local aim = (st.entryT and st.entryAt == st.cur and st.pos == 1) and st.entryT or p
+        if aim == p and st.dir == -1 then aim = BackAim(st, st.cur) end
         local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, aim, map, x, y)
         if ok and a and v then
             info.point, info.way, info.goalYards = a, v, v.goalYards
@@ -546,6 +605,7 @@ end
 -- (smart walk) a stand-in that came with an entry walk joins at that walk's spot while it is open and not far off
 -- (ENTRY_KEEP), and the arrow goes on along the entry walk (st.entryT: the spot with the entry walk as its walk).
 SP.ENTRY_KEEP = 200
+local Next   -- (below)
 local function Start(st, d)
     SP.stats.picks = SP.stats.picks + 1
     local t = st.target
@@ -562,16 +622,38 @@ local function Start(st, d)
             end
         end
     end
+    -- (2026-12-07) standing at a spot of the round: the round starts there and goes on from it; else (a /reload
+    -- mid-round, back from a vendor) on from the spot cleared last, when it is near (OUT yd): the order is kept
+    local from = st.reached
+    st.reached = nil
+    st.dir = 1
+    if not from then
+        local lt
+        for k, s in ipairs(st.spots) do
+            local u = SP.cleared[s.id]
+            if u and u > Now() and d[k] and d[k] <= SP.OUT then
+                local tc = u - (s.resp or 0)
+                if not lt or tc > lt then from, lt = k, tc end
+            end
+        end
+    end
+    if from then
+        st.cur, st.pos, st.waiting = from, 1, false
+        st.dir = Direction(st)
+        if SP.Cleared(st.spots[from]) then Next(st) end
+        return
+    end
     local i = NearestOpen(st, d)
     st.waiting = i == nil
     st.cur, st.pos = i or Soonest(st), 1
+    if i then st.dir = Direction(st) end
 end
 
 -- On to the next open spot of the round (cleared ones are skipped); none open: wait at the one that opens first.
-local function Next(st)
+function Next(st)
     local n = #st.spots
     for k = 1, n do
-        local j = (st.cur - 1 + k) % n + 1
+        local j = Step(st, k)
         if not SP.Cleared(st.spots[j]) then
             st.cur, st.pos, st.waiting = j, st.pos + k, false
             SP.stats.advances = SP.stats.advances + 1
@@ -609,9 +691,18 @@ function SP.Aim(t, map, x, y)
     end
     -- reached = cleared at once (v0.3.1 fix: it waited until you walked away again); also in combat, noted quietly
     -- and shown after the fight
+    -- (2026-12-07, the user: "Instead of removing a point when I go to it, you should just continue from there
+    -- instead") the spot you come to - any spot of the round, not only the one the arrow points at - is where the
+    -- round goes on from: st.reached (the nearest within ARRIVE, once per arrival; taken out of combat)
+    local at, ad
     for i, s in ipairs(st.spots) do
-        if d[i] and d[i] <= SP.ARRIVE and not SP.Cleared(s) then Clear(s) end
+        if d[i] and d[i] <= SP.ARRIVE then
+            if not SP.Cleared(s) then Clear(s) end
+            if not ad or d[i] < ad then at, ad = i, d[i] end
+        end
     end
+    if at and at ~= st.atSpot then st.reached = at end
+    st.atSpot = at
     if not st.active then
         if not st.spot and Num(t.x) and Num(t.y) then st.spot = { map = t.map, x = t.x, y = t.y } end
         local sd = st.spot and Yards(player, st.spot)
@@ -633,6 +724,32 @@ function SP.Aim(t, map, x, y)
         st.out = 0
     end
     if SP.inCombat then return Info(st, map, x, y) end   -- holds its spot, no new hint
+    -- at another spot of the round than the one aimed at: the round goes on from that one (the next open spot after
+    -- it in the round's order); never back to one you skipped, never a jump past the next one
+    if st.reached then
+        local j = st.reached
+        st.reached = nil
+        -- (phase 6, spot_arrow "pacing in the middle": back and forth between two cleared spots the round went on
+        -- from each in turn to the same next spot - its place number "spot i of n" changed every few steps) a cleared
+        -- spot whose next open spot is the one aimed at already: nothing changes
+        if j ~= st.cur and SP.Cleared(st.spots[j]) and not st.waiting then
+            local n = #st.spots
+            for k = 1, n do
+                local q = (j - 1 + k * (st.dir or 1)) % n + 1
+                if not SP.Cleared(st.spots[q]) then
+                    if q == st.cur then j = st.cur end
+                    break
+                end
+            end
+        end
+        if j ~= st.cur then
+            local n = #st.spots
+            st.pos = st.pos + ((j - st.cur) * (st.dir or 1)) % n
+            st.cur = j
+            SP.stats.rejoins = (SP.stats.rejoins or 0) + 1
+            if not SP.Cleared(st.spots[j]) then st.waiting = false end
+        end
+    end
     if st.waiting then
         -- all cleared: wait at the spot that opens first, until one is open again (then on round the order)
         if not SP.Cleared(st.spots[st.cur]) then st.waiting = false
@@ -647,7 +764,8 @@ end
 local function Way(st)
     local SR, p = ns.SmartRoute, st.spots[st.cur]
     local sr = SR and SR.state
-    local own = sr and (sr.target == p or (st.entryT ~= nil and sr.target == st.entryT))
+    local own = sr and (sr.target == p or (st.entryT ~= nil and sr.target == st.entryT)
+        or (st.back ~= nil and sr.target == st.back[st.cur]))
     if not (own and type(sr.route) == "table" and sr.i and sr.i < #sr.route and SR.On()) then return nil end
     return sr
 end
@@ -660,7 +778,7 @@ end
 -- (the current spot, a spot cleared, the way moved on); the same table is the re-lay key (SP.RouteKey).
 local function Trail(st)
     local p, sr = st.spots[st.cur], Way(st)
-    local key = ("%d:%d:%s:%d"):format(st.cur, SP.clears, tostring(sr and sr.route), sr and sr.i or 0)
+    local key = ("%d:%d:%s:%d:%d"):format(st.cur, SP.clears, tostring(sr and sr.route), sr and sr.i or 0, st.dir or 1)
     if st.trail and st.trailKey == key then return st.trail end
     local out = {}
     if sr then for k = sr.i, #sr.route - 1 do out[#out + 1] = sr.route[k] end end
@@ -668,12 +786,19 @@ local function Trail(st)
     out.roundFrom = #out
     local n, prev = #st.spots, st.cur
     for k = 1, n - 1 do
-        local j = (st.cur - 1 + k) % n + 1
+        local j = Step(st, k)
         local s = st.spots[j]
         if not SP.Cleared(s) then
-            if s.walk and prev == (j - 2) % n + 1 then
+            if (st.dir or 1) == 1 and s.walk and prev == (j - 2) % n + 1 then
                 for w = 2, #s.walk do
                     local q = s.walk[w]
+                    out[#out + 1] = { map = q.map, x = q.x / 100, y = q.y / 100, floor = q.floor }
+                end
+            elseif st.dir == -1 and prev == j % n + 1 and st.spots[prev].walk then
+                -- (back along the round: the walk to the spot before it, backwards)
+                local wk = st.spots[prev].walk
+                for w = #wk, 2, -1 do
+                    local q = wk[w]
                     out[#out + 1] = { map = q.map, x = q.x / 100, y = q.y / 100, floor = q.floor }
                 end
             end

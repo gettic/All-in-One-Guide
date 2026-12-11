@@ -34,12 +34,13 @@ return {
           inside = "gsh-inn", link = { "gsh-inn-door-out" }, src = "own", confirmed = false },
         { id = "gsh-inn-door-out", map = 1429, x = 43.0, y = 65.6, r = 3, kind = "door", hint = "VIA_INN_DOOR",
           link = { "gsh-inn-door-in" }, src = "own", confirmed = false },
-        -- Fargodeep Mine (south-west of Goldshire): the tunnelers live inside, the miners work outside its east
-        -- mouth; the mouth is our estimate between the two groups.
-        { id = "eln-fargodeep-in", map = 1429, x = 39.3, y = 80.8, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
-          inside = "eln-fargodeep", link = { "eln-fargodeep-out" }, src = "own", confirmed = false },
-        { id = "eln-fargodeep-out", map = 1429, x = 40.3, y = 80.8, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
-          link = { "eln-fargodeep-in" }, src = "own", confirmed = false },
+        -- Fargodeep Mine (south-west of Goldshire): its only walkable mouth is on the hill's west side (2026-12-07,
+        -- measured on SPF's grid: roofed floor z14-18 steps out to open ground z16 at 38.2-38.4, 82.2-82.6; the
+        -- old estimate 39.3/40.3, 80.8 stood on the hill top over the tunnels, z74).
+        { id = "eln-fargodeep-in", map = 1429, x = 38.45, y = 82.3, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
+          inside = "eln-fargodeep", link = { "eln-fargodeep-out" }, src = "spf", confirmed = false },
+        { id = "eln-fargodeep-out", map = 1429, x = 37.9, y = 82.62, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
+          link = { "eln-fargodeep-in" }, src = "spf", confirmed = false },
         -- Jasperlode Mine (north-east of Goldshire): the mine runs north, the camp is south of its mouth.
         { id = "eln-jasperlode-in", map = 1429, x = 61.2, y = 53.0, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",
           inside = "eln-jasperlode", link = { "eln-jasperlode-out" }, src = "own", confirmed = false },
@@ -58,10 +59,17 @@ return {
         { id = "nsh-echo-mine", map = 1429, indoor = true, subzone = "Echo Ridge Mine",
           poly = { { 46.5, 27.0 }, { 50.5, 27.0 }, { 50.5, 31.4 }, { 46.5, 31.4 } }, src = "own", confirmed = false },
         { id = "gsh-inn", map = 1429, indoor = true, subzone = "Lion's Pride Inn",
-          poly = { { 43.2, 65.0 }, { 44.6, 65.0 }, { 44.6, 66.6 }, { 43.2, 66.6 } }, src = "own", confirmed = false },
-        -- sized from where the kobold tunnelers spawn (CMaNGOS, 0.5 % grid)
+          -- (phase 12) the roofed ground cells on SPF's grid (was a box 43.2-44.6 x 65.0-66.6 that took in the open
+          -- ground north-east and east of the house: a walk round it to the door "entered" the inn there and was led
+          -- through the east wall)
+          poly = { { 43.09, 65.20 }, { 44.01, 65.20 }, { 44.01, 65.55 }, { 44.47, 65.55 }, { 44.47, 66.24 }, { 44.01, 66.24 },
+              { 44.01, 66.58 }, { 43.09, 66.58 } }, src = "own", confirmed = false },
+        -- the roofed tunnels on SPF's grid (2026-12-07; was a box round the CMaNGOS tunneler spawns that took in
+        -- the open ground west of the hill and left out Goldtooth's end of the mine)
         { id = "eln-fargodeep", map = 1429, indoor = true, subzone = "Fargodeep Mine",
-          poly = { { 35.5, 78.5 }, { 39.6, 78.5 }, { 39.6, 87.5 }, { 35.5, 87.5 } }, src = "cmangos", confirmed = false },
+          poly = { { 38.0, 82.9 }, { 39.1, 82.9 }, { 39.1, 83.6 }, { 39.8, 83.6 }, { 40.5, 83.1 }, { 40.9, 82.6 },
+                   { 42.1, 82.2 }, { 42.1, 77.1 }, { 40.3, 76.9 }, { 39.8, 77.3 }, { 39.3, 78.3 }, { 39.3, 80.0 },
+                   { 38.6, 80.1 }, { 38.2, 81.0 }, { 38.0, 82.0 } }, src = "spf", confirmed = false },
         -- sized from where the kobold miners and geomancers spawn north of the camp (CMaNGOS, 0.5 % grid)
         { id = "eln-jasperlode", map = 1429, indoor = true, subzone = "Jasperlode Mine",
           poly = { { 59.8, 48.5 }, { 62.2, 48.5 }, { 62.2, 53.3 }, { 59.8, 53.3 } }, src = "cmangos", confirmed = false },

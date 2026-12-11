@@ -98,6 +98,11 @@ end
 function TL.LintLocale(rules, en, da, extraWords)
     local errs, warns = {}, {}
     local function E(k, m) errs[#errs + 1] = k .. ": " .. m end
+    -- an empty Danish table (Danish waits until v1.0): one warning, not one per key
+    if da and next(da) == nil then
+        warns[1] = "(all keys): not in Danish yet (daDK.lua is empty until v1.0; English shows)"
+        da = nil
+    end
     local keys = {}
     for k in pairs(en) do keys[#keys + 1] = k end
     table.sort(keys)
@@ -143,10 +148,18 @@ function TL.LintStepText(rules, text, lang, extraWords, kind)
     local len = Utf8Len(Bare(text))
     if len > cap then out[#out + 1] = ("%d characters (max %d)"):format(len, cap) end
     if kind == "text" and rules.firstWords then
-        local first = StartsWith(text, rules.firstWords)
+        -- a lead-in such as "As you go, " (step-text rule R1: background goals) comes before the step verb
+        local head = text
+        for _, lead in ipairs(rules.leadIns or {}) do
+            if head:sub(1, #lead) == lead then
+                head = head:sub(#lead + 1):gsub("^%l", string.upper)
+                break
+            end
+        end
+        local first = StartsWith(head, rules.firstWords)
         if not first then
-            out[#out + 1] = "doesn't start with a step verb (" .. tostring(text:match("^(%S+)")) .. ")"
-        elseif StartsWith(text, rules.countVerbs) then
+            out[#out + 1] = "doesn't start with a step verb (" .. tostring(head:match("^(%S+)")) .. ")"
+        elseif StartsWith(head, rules.countVerbs) then
             local low = " " .. Bare(text):lower() .. " "
             local place = false
             for _, w in ipairs(rules.placeWords or {}) do
@@ -182,6 +195,23 @@ function TL.LintStepText(rules, text, lang, extraWords, kind)
     return out
 end
 
+-- Player slang in an English step text or note (step-text review rule R3): a list of messages.
+function TL.PackJargon(rules, text)
+    local out = {}
+    local plain = Bare(text):gsub("{item:%d+}", "item")
+    local lower = plain:lower()
+    for _, w in ipairs(rules.packJargon or {}) do
+        if lower:find("%f[%w]" .. w .. "%f[^%w']") then out[#out + 1] = "slang '" .. w .. "' (plain words for new players)" end
+    end
+    for _, w in ipairs(rules.packJargonExact or {}) do
+        if plain:find("%f[%w]" .. w .. "%f[^%w']") then out[#out + 1] = "short form '" .. w .. "' (write it out: north-east ...)" end
+    end
+    for _, p in ipairs(rules.packJargonPatterns or {}) do
+        if plain:find(p[1]) then out[#out + 1] = p[2] end
+    end
+    return out
+end
+
 -- A loaded source pack (after include expansion: routes). Returns errors, warnings.
 function TL.LintPack(rules, pack, routes, name, extraWords)
     local errs, warns = {}, {}
@@ -193,6 +223,12 @@ function TL.LintPack(rules, pack, routes, name, extraWords)
                 if type(v) == "string" then
                     for _, m in ipairs(TL.LintStepText(rules, v, k == "da" and "da" or "en", extraWords, k)) do
                         list[#list + 1] = ("%s: %s #%d %s %s: %s"):format(name, r.id, i, tostring(s.id), k, m)
+                    end
+                    -- slang is a warning only, also in strict packs (the route-writer rewrites them pack by pack)
+                    if k ~= "da" then
+                        for _, m in ipairs(TL.PackJargon(rules, v)) do
+                            warns[#warns + 1] = ("%s: %s #%d %s %s: %s"):format(name, r.id, i, tostring(s.id), k, m)
+                        end
                     end
                 end
             end

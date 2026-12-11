@@ -390,7 +390,8 @@ end
 -- The one title bar (look review #5): the guide window, the Hub, the dialog and the copy box. Height
 -- size.title, logo size.titleLogo at 4, close button at -3, title text between them.
 --   opts.close = fn (a close button), opts.closeTip = text or fn, opts.drag = true (drag moves `frame`),
---   opts.canDrag = fn -> bool (e.g. not while locked), opts.dragStop = fn (after a drag), opts.feature
+--   opts.canDrag = fn -> bool (e.g. not while locked), opts.altDrag = true (Alt+drag moves it anyway),
+--   opts.dragStop = fn (after a drag), opts.feature
 function K.TitleBar(frame, opts)
     opts = opts or {}
     local tb = CreateFrame("Frame", nil, frame)
@@ -416,7 +417,8 @@ function K.TitleBar(frame, opts)
     if opts.drag then
         tb:RegisterForDrag("LeftButton")
         tb:SetScript("OnDragStart", function()
-            if not opts.canDrag or opts.canDrag() then
+            -- (basics batch Q7: opts.altDrag = Alt+drag moves it even when canDrag says no, e.g. a locked window)
+            if not opts.canDrag or opts.canDrag() or (opts.altDrag and Co.Modifier("alt")) then
                 -- moveFrame: the frame that really moves (the NOW window moves the guide window with it)
                 local m = opts.moveFrame and opts.moveFrame() or frame
                 tb.moving = m
@@ -570,7 +572,8 @@ end
 function K.Slider(parent, d, onChange, feature)
     local s = CreateFrame("Button", nil, parent)
     local w = Th.Size("slider")
-    s:SetSize(w + 52, Th.LineHeight("step") + 4)
+    local vw = d.valueWidth or 46   -- (basics batch Q14: the chat tab's "3: Combat Log" needs a wider value)
+    s:SetSize(w + 6 + vw, Th.LineHeight("step") + 4)
     s.d, s.w = d, w
     s.track = K.Fill(s, "ARTWORK", "sliderTrack")
     s.track:SetSize(w, Th.Size("barSmall"))
@@ -583,7 +586,7 @@ function K.Slider(parent, d, onChange, feature)
     s.thumb:SetSize(tw, tw + 4)
     s.value = K.Text(s, "goal", "text", "RIGHT")
     s.value:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-    s.value:SetWidth(46)
+    s.value:SetWidth(vw)
     function s.Set(self, v)
         v = tonumber(v) or d.min
         self.v = v

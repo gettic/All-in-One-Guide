@@ -200,7 +200,7 @@ local function CheckPart(p, coverers)
     Count()
     -- (IsRectValid is false until a frame is drawn or GetSize resolves the rect (warcraft.wiki.gg
     -- API_ScriptRegion_IsRectValid); without this a region nothing has measured yet, like the title logo, read
-    -- "no position" in a client with no drawn frame (wowless, beta.7))
+    -- "no position" in a client with no drawn frame (a test client, beta.7))
     Read(o, "GetSize")
     local valid
     st, valid = Read(o, "IsRectValid")
@@ -296,6 +296,8 @@ function ST.MainParts()
         { name = "area", obj = UI.area },
         { name = "row1", obj = UI.rows and UI.rows[1], opt = not guide, shownOnly = not guide },
         { name = "row1.tile", obj = UI.rows and UI.rows[1] and UI.rows[1].badge.disc, opt = true, shownOnly = true, artSelf = true },
+        -- (2026-12-09) the tick box on the current step (UI\TickBox.lua; setting tickBox)
+        { name = "row1.tickbox", obj = UI.rows and UI.rows[1] and UI.rows[1].check, opt = true, shownOnly = true },
         { name = "divider", obj = UI.divider, opt = true, shownOnly = true, thin = true },
         { name = "state", obj = UI.stateText, shownOnly = true },
         { name = "state.icon", obj = UI.stateIcon, shownOnly = true, artSelf = true },
@@ -322,6 +324,13 @@ function ST.MainParts()
         -- beta.4: the height grip (bottom edge) and the size corner (hidden while locked and in small mode)
         { name = "grip.height", obj = UI.gripH, opt = true, shownOnly = true },
         { name = "grip.corner", obj = UI.gripC, opt = true, shownOnly = true, art = { "icon" } },
+        -- (basics batch P1 / P7) the current step's first sub line: the elite / group / dangerous warning when it has one
+        { name = "row1.sub1", obj = UI.rows and UI.rows[1] and UI.rows[1].subs and UI.rows[1].subs[1] and UI.rows[1].subs[1].text, opt = true, shownOnly = true },
+        -- (basics batch P5) the peek rows under the step: the "COMING UP" caption and up to 3 one-line rows
+        { name = "peek.head", obj = UI.peekHead, opt = true, shownOnly = true },
+        { name = "peek.row1", obj = UI.rows and UI.rows[2], opt = true, shownOnly = true },
+        { name = "peek.row2", obj = UI.rows and UI.rows[3], opt = true, shownOnly = true },
+        { name = "peek.row3", obj = UI.rows and UI.rows[4], opt = true, shownOnly = true },
     }
 end
 
@@ -371,6 +380,10 @@ function ST.HubParts()
         { name = "guides.chip.soon", obj = chips.soon, opt = not HG.soonShown, shownOnly = not HG.soonShown },
         { name = "guides.card1", obj = card, opt = not hasCard, shownOnly = not hasCard },
         { name = "guides.card1.emblem", obj = card and card.emblem, opt = not hasCard, shownOnly = not hasCard, artSelf = true },
+        -- (basics batch) the settings search page's box and the Skipped page's buttons (only while their page is open)
+        { name = "search.box", obj = (ns.HubSearch or {}).search, opt = true, shownOnly = true },
+        { name = "skipped.restart", obj = ((ns.HubSkipped or {}).page or {}).restart, opt = true, shownOnly = true },
+        { name = "skipped.restore", obj = ((ns.HubSkipped or {}).page or {}).restore, opt = true, shownOnly = true },
     }
 end
 
@@ -421,11 +434,198 @@ function ST.ArrowParts()
         { name = "arrow", obj = A.frame, opt = true, shownOnly = true },
         { name = "arrow.tex", obj = A.tex, opt = true, shownOnly = true, artSelf = true },
         { name = "arrow.ring", obj = A.arrived, opt = true, shownOnly = true, artSelf = true },
-        -- smart arrow: the way line and the goal line (only while it leads to a door / gate first)
+        -- (2026-12-11 arrow extras) the arrived look's centre dot and its one ripple (the "Goal:" line is gone)
+        { name = "arrow.dot", obj = A.dot, opt = true, shownOnly = true, artSelf = true },
+        { name = "arrow.ripple", obj = A.ripple, opt = true, shownOnly = true, artSelf = true },
+        -- (look polish) the plain ring that breathes over a ring art with its own tick (flag.arrivedHasTick)
+        { name = "arrow.breath", obj = A.breath, opt = true, shownOnly = true, artSelf = true },
+        -- smart arrow: the way line (what it leads to, "+2" when more stops follow)
         { name = "arrow.via", obj = A.viaText, opt = true, shownOnly = true },
-        { name = "arrow.goal", obj = A.goalLine, opt = true, shownOnly = true },
     }
 end
+
+-- ---------------------------------------------------------------------------
+-- Basics batch (part D, 2026-12-11): one line each for the peek
+-- rows, the warning line, the level chip, the arrow's distance unit, the key bindings, the settings search and the
+-- minimap menu ("skipped page" is in UI\HubSkipped.lua). Reads only; they also run after every messy-play action.
+
+-- a shown text with a raw "{token}" or "nil" in it (a fill that missed)
+local function RawText(t)
+    return type(t) ~= "string" or t == "" or t:find("{%a+}") ~= nil or t:find("%f[%a]nil%f[%A]") ~= nil
+end
+
+-- the guide window as drawn now: model, row 1 (nil unless the window shows a guide step)
+local function DrawnGuide()
+    local UI = ns.UI
+    if not (UI and UI.frame and UI.IsShown and UI.IsShown()) then return nil end
+    local m = UI.model
+    if not (m and m.state == "guide" and m.rows and m.rows[1] and UI.rows and UI.rows[1]) then return nil end
+    return m, UI.rows[1]
+end
+
+ST.BASICS = {}
+
+-- P5: the caption shows exactly when peek rows do; as many rows as peekShown, never more than 3 or than the model
+-- has; none in the small window; never the current step or a skipped one.
+ST.BASICS[#ST.BASICS + 1] = { label = "peek", fn = function(h)
+    h.Count()
+    local UI = ns.UI
+    local m = DrawnGuide()
+    if not m then return end
+    local n = UI.peekShown or 0
+    if n < 0 or n > 3 then return h.Problem("peek: " .. n .. " rows") end
+    if n > #m.rows - 1 then h.Problem(("peek: %d rows, the guide has %d next"):format(n, #m.rows - 1)) end
+    if UI.Small() and n > 0 then h.Problem("peek: rows in the small window") end
+    if UI.peekHead and UI.peekHead:IsShown() ~= (n > 0) then h.Problem("peek: caption " .. (n > 0 and "missing" or "without rows")) end
+    local top = m.top
+    for i = 2, n + 1 do
+        local r = UI.rows[i]
+        local d = m.rows[i]
+        if not (r and r:IsShown()) then h.Problem("peek: row " .. (i - 1) .. " hidden") break end
+        local s = d and d.step
+        if s and s == m.cur then h.Problem("peek: the current step again") end
+        if s and top and top.SkipReason and top:SkipReason(s) == "skip" then h.Problem("peek: a skipped step " .. tostring(s.id)) end
+    end
+    if UI.rows[n + 2] and UI.rows[n + 2]:IsShown() then h.Problem("peek: a row after the peek rows shows") end
+    h.Info(("peek: setting %d, %d shown"):format(UI.PeekSetting(), n))
+end }
+
+-- P1: every warning has its texts in every theme's colour; a step with a warning shows it: the first sub line in the
+-- full window, the " · Elite" tag at the end of the one line in the small window.
+ST.BASICS[#ST.BASICS + 1] = { label = "danger line", fn = function(h)
+    h.Count()
+    local UI, L, Th = ns.UI, ns.L, ns.Theme
+    for k, key in pairs(UI.DANGER_TEXT or {}) do
+        if RawText(L[key]) then h.Problem("danger line: no text " .. key) end
+        local tag = (UI.DANGER_TAG or {})[k]
+        if not tag or RawText(L[tag]) then h.Problem("danger line: no tag text for " .. k) end
+    end
+    for name in pairs(Th.themes or {}) do
+        if Th.Raw("color.tagDanger", name) == nil then h.Problem("danger line: theme " .. name .. " lacks color.tagDanger") end
+    end
+    local m, row = DrawnGuide()
+    if not m then return end
+    local first = UI.Dangers(m.cur)[1]
+    if not first then return end
+    if UI.Small() then
+        local want = UI.DangerTag(m.cur)
+        local got = row.text and row.text:GetText() or ""
+        if want and not got:find(want, 1, true) then h.Problem("danger line: no " .. first .. " tag in the small window") end
+    else
+        local s = row.subs and row.subs[1]
+        local want = L[UI.DANGER_TEXT[first]]
+        local got = s and s.text:IsShown() and s.text:GetText() or ""
+        if not got:find(want, 1, true) then h.Problem("danger line: the " .. first .. " line is not the first sub line") end
+    end
+    h.Info("danger line: " .. first)
+end }
+
+-- P29: the level chip's text has the level; rested only when there is some and the level isn't the last; no raw
+-- tokens in the chip texts or their tooltips.
+ST.BASICS[#ST.BASICS + 1] = { label = "level chip", fn = function(h)
+    h.Count()
+    local UI, L = ns.UI, ns.L
+    for _, key in ipairs({ "CHIP_LEVEL", "CHIP_LEVEL_XP", "CHIP_RESTED", "TIP_RESTED" }) do
+        if type(L[key]) ~= "string" or L[key] == "" then h.Problem("level chip: no text " .. key) end
+    end
+    local m = DrawnGuide()
+    if not m or not UI.ChipTexts then return end
+    local c = UI.ChipTexts(m)
+    local lv = ns.Engine.ctx and ns.Engine.ctx.level
+    local lc = c.level
+    if type(lv) == "number" then
+        if not lc then return h.Problem("level chip: none at level " .. lv) end
+        if not tostring(lc.text):find(tostring(lv), 1, true) then h.Problem("level chip: no level in " .. tostring(lc.text)) end
+        local rp = Co.RestedPct and Co.RestedPct()
+        local restedWord = (L.CHIP_RESTED or ""):match("^[^{]*"):gsub("^[%s·]+", "")
+        local has = restedWord ~= "" and tostring(lc.text):find(restedWord, 1, true) ~= nil
+        local want = type(rp) == "number" and rp >= 1 and lv < (UI.MAX_LEVEL or 60)
+        if has ~= want then h.Problem("level chip: rested " .. (want and "missing" or "shown without rested XP")) end
+    end
+    for _, k in ipairs({ "range", "level", "time" }) do
+        local e = c[k]
+        if e then
+            if e.text ~= nil and RawText(e.text) then h.Problem("level chip: " .. k .. " text " .. tostring(e.text)) end
+            for _, l in ipairs(e.lines or {}) do
+                if RawText(l) then h.Problem("level chip: " .. k .. " tip line " .. tostring(l)) end
+            end
+        end
+    end
+end }
+
+-- P28: the arrow's unit is one of its choices ("both" too); the distance text it gives has no raw token.
+ST.BASICS[#ST.BASICS + 1] = { label = "arrow unit", fn = function(h)
+    h.Count()
+    local S, L, A = ns.Settings, ns.L, ns.Arrow
+    local d = S.byKey and S.byKey.arrowUnit
+    local unit = S.Get("arrowUnit")
+    if d and d.choices then
+        local ok, both = false, false
+        for _, c in ipairs(d.choices) do
+            if c == unit then ok = true end
+            if c == "both" then both = true end
+        end
+        if not ok then h.Problem("arrow unit: saved " .. tostring(unit) .. " is no choice") end
+        if not both then h.Problem("arrow unit: no \"both\" choice") end
+    end
+    local fill = tostring(L.ARROW_BOTH or "")
+    if not (fill:find("{dist}", 1, true) and fill:find("{time}", 1, true)) then h.Problem("arrow unit: ARROW_BOTH lacks {dist} / {time}") end
+    if A and A.DistanceText then
+        local t = A.DistanceText(120)
+        if RawText(t) then h.Problem("arrow unit: " .. tostring(unit) .. " gives " .. tostring(t)) end
+    end
+end }
+
+-- P21: every binding has a text in the key binding page and every addon binding an action.
+ST.BASICS[#ST.BASICS + 1] = { label = "keys", fn = function(h)
+    h.Count()
+    local Ky, L = ns.Keys, ns.L
+    if not Ky then return h.Problem("keys: no key bindings part") end
+    local n = 0
+    for name, key in pairs(Ky.NAMES or {}) do
+        n = n + 1
+        if type(L[key]) ~= "string" or L[key] == "" then h.Problem("keys: no text " .. key) end
+        local g = _G["BINDING_NAME_" .. name]
+        if type(g) ~= "string" or g == "" then h.Problem("keys: no name for " .. name) end
+        local action = name:match("^ALLINONEGUIDE_(%u+)$")
+        if action and not (Ky.ACTIONS or {})[action:lower()] then h.Problem("keys: " .. name .. " does nothing") end
+    end
+    if type(_G.BINDING_HEADER_ALLINONEGUIDE) ~= "string" then h.Problem("keys: no heading") end
+    h.Info("keys: " .. n .. " bindings")
+end }
+
+-- Settings search: finds a common word in any case, nothing for an empty box; every result names a known page.
+ST.BASICS[#ST.BASICS + 1] = { label = "settings search", fn = function(h)
+    h.Count()
+    local HSe, L = ns.HubSearch, ns.L
+    if not (HSe and HSe.Matches) then return h.Problem("settings search: missing") end
+    local lower, upper = HSe.Matches("arrow"), HSe.Matches("  ARROW ")
+    if #lower == 0 then h.Problem("settings search: \"arrow\" finds nothing") end
+    if #upper ~= #lower then h.Problem("settings search: capitals or spaces change the results") end
+    if #HSe.Matches("") ~= 0 then h.Problem("settings search: an empty box shows results") end
+    for _, d in ipairs(lower) do
+        if not (d.page and L["PAGE_" .. tostring(d.page):upper()]) then h.Problem("settings search: " .. tostring(d.key) .. " has no page name") end
+    end
+    for _, key in ipairs({ "SEARCH_PAGE", "SEARCH_HINT", "SEARCH_ON_PAGE", "SEARCH_NONE" }) do
+        if type(L[key]) ~= "string" or L[key] == "" then h.Problem("settings search: no text " .. key) end
+    end
+end }
+
+-- Minimap right-click menu: "Open the guide menu" first, "Hide this button" last, every row a text and a click.
+ST.BASICS[#ST.BASICS + 1] = { label = "minimap menu", fn = function(h)
+    h.Count()
+    local MM, L = ns.MinimapButton, ns.L
+    if not (MM and MM.MenuItems) then return end
+    local items = MM.MenuItems()
+    if not (items[1] and items[1].text == L.MENU_MINIMAP_HUB) then h.Problem("minimap menu: the guide menu is not row 1") end
+    if not (items[#items] and items[#items].text == L.MENU_MINIMAP_HIDE) then h.Problem("minimap menu: \"Hide\" is not last") end
+    for i, it in ipairs(items) do
+        if RawText(it.text) or type(it.fn) ~= "function" then h.Problem("minimap menu: row " .. i .. " has no text or click") end
+        if i > 1 and i < #items and type(it.checked) ~= "boolean" then h.Problem("minimap menu: switch row " .. i .. " has no tick") end
+    end
+end }
+
+for _, c in ipairs(ST.BASICS) do ns.SelfChecks[#ns.SelfChecks + 1] = c end
 
 -- ---------------------------------------------------------------------------
 -- Saved data (on copies only: the real SavedVariables are never written)
@@ -520,6 +720,8 @@ local function CheckTheme()
         elseif kind == "file" then
             local v = Th.Raw(key)
             if type(v) ~= "string" or not v:find("^Interface\\") then bad = "not a game file path" end
+        elseif kind == "flag" then
+            if type(Th.Raw(key)) ~= "boolean" then bad = "not true / false" end
         end
         if bad then Problem("THEME", key, bad) end
     end

@@ -5,28 +5,41 @@
 -- All-in-One Guide Data Helper). Same hard rules: own character only, NPC / object ids only from Creature / Vehicle /
 -- GameObject GUIDs, no names, no other players, gains only, a secret or nil value skips the record, "Don't record"
 -- stops everything (G.Stop fires "stop": the move ticker ends, no event stays).
--- Kinds: walk (A1 edges + A4 height bands), ind (A2 indoors cells), door (A3), wat (A5 swim / breath / fatigue cells),
--- ledge (A6), stuck (A7), ride (A8 boats / zeppelins / trams), tele (A9), fcost (A10), hcd (A11), gwp (A12),
+-- Kinds: walk (A1 edges), ind (A2 indoors cells), door (A3), wat (A5 swim / breath / fatigue cells),
+-- ledge (A6 falls), stuck (A7), ride (A8 boats / zeppelins / trams), tele (A9), fcost (A10), hcd (A11), gwp (A12),
 -- aggro (A13), chase (A14), pack (A16), mspd (V5), vig (C9), apoi + hday (C10); death cause band dc (C4, on GatherMore's
--- death record); the reset hours (C8) are in the page header (Gather.lua).
+-- death record); the reset hours (C8) are in the page header (Gather.lua); real-player arrow checks (2026-12-07):
+-- reach (N1), walk letters a / n (N2), alost (N3).
 -- Movement kinds (G.SORTED) are written sorted by key with no time, step or order field (tos A1 fix). The sampler runs
 -- only between PLAYER_STARTED_MOVING and PLAYER_STOPPED_MOVING: one 1 s ticker that only checks IsFalling, with one
 -- position sample every 5th tick; it stops when not moving, on a taxi, at logout, when recording is off and when the
 -- position is secret / nil (instances). Cells: 0.5 % squares, cell number = x index * 1000 + y index (index = coord %
--- * 2, 0-199). Heights: the player's own height (Co.UnitZ) in 5-yard bands (never the raw value).
+-- * 2, 0-199).
+-- Rev 9 (2026-12-11, recorder floor plan, tos ok with conditions): no height at all. The game's own position read
+-- gives 0 for the height on 16001 (warcraft.wiki.gg, the unit position API page: "Always 0"), so the old 5-yard bands (zb, the ":z" edge part, A4's lift
+-- edges) were dead and are gone. Instead: a fall is timed with IsFalling (a 0.2 s ticker only while falling) and its
+-- drop worked out from the fall time (ledge dz); a floor tag ("f<n>", 0 = the ground, 1 = an open top over a roofed
+-- ground) rides inside walk edge / ind cell entries, only where there is evidence (the walking map's surfaces with the
+-- indoors flag, an NPC / flight master pinned on the walking map, a fall from a known floor). Guide only: the Data
+-- Helper has no walking map, so it writes falls and indoors flips but no floor tag.
 local _, ns = ...
 local G = ns.Gather
 if not G then return end
 local Co = ns.Compat
 local Bump = G.Bump
-local W = { TICK = 1, EVERY = 5, JUMP = 20, FALL_MIN = 5, ZB = 5, STILL = 3, SPELL_AGE = 15, RIDE_AGE = 600,
+local W = { TICK = 1, EVERY = 5, JUMP = 20, STILL = 3, SPELL_AGE = 15, RIDE_AGE = 600,
     LOAD_AGE = 120, RIDE_MIN = 20, HEARTH = 6948, HEARTH_SPELL = 8690, RIDING = 762, IND_KEEP = 2000, DEDUPE = 400 }
 G.World = W
 
 -- kinds written sorted by key (no walking order on the page) and the per-batch caps (pages hold 3000 characters)
-for _, k in ipairs({ "walk", "ind", "wat", "door", "ledge", "stuck", "chase", "tele", "ride" }) do G.SORTED[k] = true end
+-- (2026-12-07, real-player arrow checks N1 / N3: reach, alost; checked against Blizzard's rules)
+for _, k in ipairs({ "walk", "ind", "wat", "door", "ledge", "stuck", "chase", "tele", "ride", "reach", "alost" }) do
+    G.SORTED[k] = true
+end
 for k, n in pairs({ walk = 8, ind = 4, wat = 4, door = 30, ledge = 20, stuck = 30, chase = 30, ride = 10, tele = 20,
-    fcost = 60, gwp = 40, aggro = 40, pack = 40, mspd = 20, vig = 40, apoi = 30, hday = 10 }) do G.KCAP[k] = n end
+    fcost = 60, gwp = 40, aggro = 40, pack = 40, mspd = 20, vig = 40, apoi = 30, hday = 10, reach = 40, alost = 30 }) do
+    G.KCAP[k] = n
+end
 
 local S = {}             -- this session's in-memory state (fresh at every start)
 W.S = function() return S end
@@ -47,18 +60,18 @@ function G.Handle(ev, fn)
 end
 local Handle = G.Handle
 
--- ------------------------------------------------------------------ where (0.5 % cells, height bands)
+-- ------------------------------------------------------------------ where (0.5 % cells)
 local function Read()
     local m = Co.PlayerMap()
     if not m then return nil end
     local x, y = Co.PlayerPos(m)
     if not x then return nil end
     local xi, yi = math.min(199, math.floor(x * 200)), math.min(199, math.floor(y * 200))
-    local z = Co.UnitZ()
-    return { m = m, x = x, y = y, xi = xi, yi = yi, pc = xi * 1000 + yi, z = z and math.floor(z / W.ZB) or nil, zr = z }
+    return { m = m, x = x, y = y, xi = xi, yi = yi, pc = xi * 1000 + yi }
 end
 W.Read = Read
-local function CellZ(p) return p.z and (p.pc .. ":" .. p.z) or tostring(p.pc) end
+-- an ind cell entry: the cell, with its floor tag when known (rev 9)
+local function CellF(p) return p.fl and (p.pc .. ":f" .. p.fl) or tostring(p.pc) end
 local function Whole(v) return math.floor(v * 100) end
 local function Cell5(p) return G.Cell(p.x * 100, p.y * 100, G.CELL) end
 local function Seen(set, key, cap)
@@ -83,6 +96,193 @@ local function InstMap()
     return v and v >= 0 and v or nil
 end
 
+-- ------------------------------------------------------------------ floors (rev 9, guide only)
+-- The floor tag of where you stand, only from evidence (never a guess; unknown = nil = left off the entry):
+--   * the walking map (AllinOneGuide_WalkMap, read only and only when the arrow already loaded it) has one surface
+--     at your spot and the indoors flag fits it (roofed / open): 0;
+--   * of the spot's surfaces exactly one fits the game's indoors flag (roofed / open): 0 for the land's own surface,
+--     1 for an open top over a roofed ground (a tower's top, a roof terrace); anything else unknown (an inn's two
+--     roofed floors, a cave under a hill);
+--   * a mark on this 0.5 % cell from the last W.FL_AGE s: the floor of the NPC / flight master you just talked to
+--     (its pin on the walking map, within W.PIN_NEAR cells of you), or one floor under the one a fall started on.
+-- Own player only; no range or distance to any unit is read (tos part 3).
+W.ROOF = 4             -- the walking map's kind of a roofed surface (LiveSearch.lua: GROUND 1, ROAD 2, WATER 3, ROOF 4)
+W.FL_AGE = 60
+W.PIN_NEAR = 3
+-- the walking map at the spot p: LW, its reader, its data, the cell; nil when not loaded / not this continent / Helper
+local function Walkmap(p)
+    if ns.HELPER or not p then return nil end
+    local LW, Geo = ns.LiveWalk, ns.Geo
+    if not (LW and type(LW.raw) == "table" and LW.Reader and LW.NL and LW.Kind and LW.Ground and LW.Cell and Geo
+        and Geo.World) then return nil end
+    local cont, wx, wy = Geo.World(p.m, p.x, p.y)
+    local D = cont and LW.raw[cont]
+    if not (type(D) == "table" and type(wx) == "number" and type(wy) == "number") then return nil end
+    local V = LW.Reader(cont)
+    if not V then return nil end
+    local gx, gy = LW.Cell(D, wx, wy)
+    return LW, V, D, gx, gy, cont, wx, wy
+end
+-- the floor of surface l of a cell: 0 = the land's own surface (or the only one), 1 = the cell's only open surface
+-- over a roofed ground; nil = can't say
+local function FloorOf(LW, V, gx, gy, l)
+    local n = LW.NL(V, gx, gy)
+    if n == 1 then return 0 end
+    if n < 2 or not l then return nil end
+    local g = LW.Ground(V, gx, gy)
+    if l == g then return 0 end
+    if LW.Kind(V, gx, gy, g) ~= W.ROOF or LW.Kind(V, gx, gy, l) == W.ROOF then return nil end
+    for o = 0, n - 1 do
+        if o ~= l and LW.Kind(V, gx, gy, o) ~= W.ROOF then return nil end
+    end
+    return 1
+end
+W.FloorOf = FloorOf
+local function FloorAt(p, ind)
+    local LW, V, _, gx, gy = Walkmap(p)
+    if LW then
+        local n = LW.NL(V, gx, gy)
+        -- one surface: 0, but only when the indoors flag fits it (outdoors on a spot whose only surface is roofed - a
+        -- tower top the map lacks - is no evidence: unknown)
+        if n == 1 then
+            if ind ~= nil and (LW.Kind(V, gx, gy, 0) == W.ROOF) == ind then return 0 end
+        elseif n >= 2 and ind ~= nil then
+            local fit, cnt = nil, 0
+            for l = 0, n - 1 do
+                if (LW.Kind(V, gx, gy, l) == W.ROOF) == ind then fit, cnt = l, cnt + 1 end
+            end
+            local f = cnt == 1 and FloorOf(LW, V, gx, gy, fit) or nil
+            if f then return f end
+        end
+    end
+    local k = S.flMark
+    if k and p and k.m == p.m and k.pc == p.pc and Now() - k.t <= W.FL_AGE then return k.fl end
+    return nil
+end
+-- p's floor tag (nil = unknown); a broken read never stops the sampler
+function W.Floor(p, ind)
+    if ns.HELPER or not p then return nil end
+    local ok, f = pcall(FloorAt, p, ind)
+    if ok and type(f) == "number" and f >= 0 and f == math.floor(f) then return f end
+    return nil
+end
+-- an anchor: the NPC (id) or flight master (taxi node) you talk to is pinned on the walking map near you -> its floor
+-- is yours, marked on your cell
+local function AnchorAt(npc, node)
+    local p = Read()
+    local LW, V, D, gx, gy, cont, wx, wy = Walkmap(p)
+    if not (LW and LW.Split and type(D.pins) == "table") then return end
+    local key
+    if npc and LW.NpcPin then key = LW.NpcPin(cont, npc, wx, wy) end
+    if not key and node then key = "fp:" .. node end
+    local pin = key and D.pins[key]
+    if type(pin) ~= "number" then return end
+    local px, py, l = LW.Split(D.GY, pin)
+    if math.max(math.abs(px - gx), math.abs(py - gy)) > W.PIN_NEAR then return end
+    local fl = FloorOf(LW, V, px, py, l)
+    if fl then S.flMark = { m = p.m, pc = p.pc, fl = fl, t = Now() } end
+end
+function W.Anchor(npc, node)
+    if ns.HELPER or not G.on then return end
+    pcall(AnchorAt, npc, node)
+end
+
+-- ------------------------------------------------------------------ real-player arrow checks (N1-N3, 2026-12-07)
+-- Same hard rules as above; every line sorted (G.SORTED), capped (G.KCAP), with
+-- no time, step, target, quest or order on it. In-memory times below only throttle; they are never saved.
+--   reach (N1): where an NPC is really reached: npc, m, pa (0.5 % cell), inb (1 indoors / 0 outdoors), counted
+--     (rev 9: no height band; the talk also anchors the floor tag, W.Anchor). From the talk / vendor / trainer windows already handled (read only); the NPC id only
+--     from Co.UnitNpcId("npc") (Creature / Vehicle GUIDs: never a player, pet or object); any secret / nil part = skip.
+--     (2026-12-11) inb stays off the pages while it is in G.HOLD (the Addon Manager doesn't take it yet).
+--   walk letters a / n (N2): G.ArrowShown() = our own arrow frame shown (true / false), nil = unknown (Data Helper).
+--   alost (N3): where the arrow got lost: m, pa, why (w = no way found, r = planned again and again, t = the
+--     player kept walking away from where it pointed). G.ArrowLost(why) is the one way in.
+W.REACH_AGE, W.LOST_GAP, W.LOST_KEEP = 60, 30, 200
+W.LOST_RB, W.LOST_WIN = 8, 30                       -- r: this many re-plans for one target within LOST_WIN s
+W.AWAY, W.AWAY_N, W.AWAY_YD = math.rad(120), 2, 20  -- t: facing this far off the arrow, AWAY_N samples running
+W.LOST_WHY = { w = true, r = true, t = true }
+
+function G.ArrowShown()
+    if ns.HELPER then return nil end
+    local A = ns.Arrow
+    local f = A and A.frame
+    local read = f and (f.IsVisible or f.IsShown)
+    if not read then return nil end
+    local ok, v = pcall(read, f)
+    if not ok or type(v) ~= "boolean" then return nil end
+    return v
+end
+
+function G.ArrowLost(why)
+    if not (G.on and W.LOST_WHY[why]) then return nil end
+    local p = Read()
+    if not p then return nil end                    -- no / secret position (instances): nothing
+    local key = table.concat({ "alost", p.m, p.pc, why }, ":")
+    local seen, t = S.lostAt, Now()
+    if type(seen) ~= "table" or (S.lostN or 0) >= W.LOST_KEEP then seen = {} S.lostAt, S.lostN = seen, 0 end
+    if seen[key] and t - seen[key] < W.LOST_GAP then return nil end
+    if not seen[key] then S.lostN = (S.lostN or 0) + 1 end
+    seen[key] = t
+    return G.Add(key, { k = "alost", m = p.m, pa = p.pc, why = why })
+end
+
+local function Norm(a)
+    a = a % (2 * math.pi)
+    if a > math.pi then a = a - 2 * math.pi end
+    return a
+end
+-- t: called from W.Sample (every 5th tick while moving). Out of combat, arrow shown, not aboard, the target farther
+-- than W.AWAY_YD; the facing secret / nil = no answer (the count starts again)
+function W.Away(p, still)
+    local A = ns.Arrow
+    if still or not p or Co.InCombat() or G.ArrowShown() ~= true or not A or A.aboard ~= nil
+        or type(A.bearing) ~= "number" or type(A.yards) ~= "number" or A.yards <= W.AWAY_YD then
+        S.away = 0
+        return
+    end
+    local facing = Co.Facing()
+    if type(facing) ~= "number" then S.away = 0 return end
+    if math.abs(Norm(A.bearing - facing)) < W.AWAY then S.away = 0 return end
+    S.away = (S.away or 0) + 1
+    if S.away == W.AWAY_N then G.ArrowLost("t") end
+end
+
+local function Reach()
+    local id, what = Co.UnitNpcId("npc")
+    if not (id and what == "npc") then return end
+    local last, t = S.reach, Now()
+    if last and last.id == id and t - last.t < W.REACH_AGE then return end   -- gossip, then its quest: once
+    W.Anchor(id)
+    local p = Read()
+    local ind = Co.Indoors()
+    if not p or ind == nil then return end
+    S.reach = { id = id, t = t }
+    local inb = ind and 1 or 0
+    G.Add(table.concat({ "reach", id, p.m, p.pc, inb }, ":"), { k = "reach", npc = id, m = p.m, pa = p.pc, inb = inb })
+end
+W.Reach = Reach
+for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "TRAINER_SHOW" }) do
+    Handle(ev, Reach)
+end
+
+-- r: the smart arrow planned again (not for a new target or the "point straight" switch) W.LOST_RB times for one
+-- target within W.LOST_WIN s while shown. The bus event comes from the arrow's own update (Engine\SmartRoute.lua).
+G.BUS.SmartRouteChanged = function(_, why)
+    if why == "target" or why == "straight" or G.ArrowShown() ~= true then return end
+    local SR = ns.SmartRoute
+    local target = SR and SR.state and SR.state.target
+    local rb, t = S.rb, Now()
+    if not rb or rb.target ~= target or t - rb.at > W.LOST_WIN then
+        rb = { target = target, at = t, n = 0 }
+        S.rb = rb
+    end
+    rb.n = rb.n + 1
+    if rb.n >= W.LOST_RB then
+        S.rb = nil
+        G.ArrowLost("r")
+    end
+end
+
 -- ------------------------------------------------------------------ the move-gated sampler
 local function Mode()
     local mounted, swim = Co.FlagOf("Mounted"), Co.FlagOf("Swimming")
@@ -105,31 +305,40 @@ function W.Sample(p, still)
     local q = S.last
     S.last = p
     p.ind = ind
+    p.fl = W.Floor(p, ind)
     if q and q.m == p.m then
         if math.max(math.abs(p.xi - q.xi), math.abs(p.yi - q.yi)) > W.JUMP then
             local sp = RecentSpell()
             if sp then Teleport(q, p, sp) end
             S.still = 1
         else
-            -- A1 + A4: a step from cell to cell (or up / down a lift), counted per mode
-            local dz = p.z and q.z and math.abs(p.z - q.z) or 0
-            if p.pc ~= q.pc or dz >= 2 then
+            -- A1: a step from cell to cell, counted per mode; rev 9: with the floor tags when both ends have one
+            -- ("a_b:f0" same floor, "a_b:f0:f1" up a floor; a floor change inside one cell = "a_a:f0:f1")
+            local both = p.fl ~= nil and q.fl ~= nil
+            if p.pc ~= q.pc or (both and p.fl ~= q.fl) then
                 local e = q.pc .. "_" .. p.pc
-                if q.z and p.z then e = e .. ":" .. q.z .. (p.z ~= q.z and (":" .. p.z) or "") end
-                G.Pack("walk", p.m, { k = "walk", m = p.m }, "ed", e, mode)
+                if both then e = e .. ":f" .. q.fl .. (p.fl ~= q.fl and (":f" .. p.fl) or "") end
+                local r = G.Pack("walk", p.m, { k = "walk", m = p.m }, "ed", e, mode)
+                -- N2: one more letter per sample, a = our arrow was shown / n = it wasn't; none = unknown (the Data
+                -- Helper has no arrow). Never a step, target or waypoint on the edge (tos N2)
+                local shown = G.ArrowShown()
+                local x = r and shown ~= nil and type(r.ed) == "table" and r.ed[e]
+                if x then
+                    local l = shown and "a" or "n"
+                    x[l] = (x[l] or 0) + 1
+                end
             end
             -- A3: indoors flipped between two samples (pa = the outside cell, pb = the inside one)
             if ind ~= nil and q.ind ~= nil and ind ~= q.ind then
                 local out, inn = ind and q or p, ind and p or q
-                G.Add(table.concat({ "door", p.m, out.pc, inn.pc, inn.z or "" }, ":"), { k = "door", m = p.m, pa = out.pc,
-                    pb = inn.pc, zb = inn.z })
+                G.Add(table.concat({ "door", p.m, out.pc, inn.pc }, ":"), { k = "door", m = p.m, pa = out.pc, pb = inn.pc })
             end
             -- A7: moving (speed above 0), the same cell for W.STILL samples, out of combat
             local _, cur = Co.RunSpeed()
             if not still and p.pc == q.pc and cur and cur > 0 and not Co.InCombat() then
                 S.still = (S.still or 1) + 1
                 if S.still == W.STILL then
-                    G.Add(table.concat({ "stuck", p.m, p.pc, p.z or "" }, ":"), { k = "stuck", m = p.m, pa = p.pc, zb = p.z })
+                    G.Add(table.concat({ "stuck", p.m, p.pc }, ":"), { k = "stuck", m = p.m, pa = p.pc })
                 end
             elseif p.pc ~= q.pc then
                 S.still = 1
@@ -140,14 +349,14 @@ function W.Sample(p, still)
     end
     -- A2: indoors cells (outdoors only where indoors was seen too)
     if ind == true then
-        G.Pack("ind", p.m, { k = "ind", m = p.m }, "cs", CellZ(p), "i")
+        G.Pack("ind", p.m, { k = "ind", m = p.m }, "cs", CellF(p), "i")
         if not S.ind[p.pc] and S.indN < W.IND_KEEP then S.ind[p.pc], S.indN = true, S.indN + 1 end
     elseif ind == false and S.ind[p.pc] then
-        G.Pack("ind", p.m, { k = "ind", m = p.m }, "cs", CellZ(p), "o")
+        G.Pack("ind", p.m, { k = "ind", m = p.m }, "cs", CellF(p), "o")
     end
     -- A5: swimming / under water
-    if swim == true then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", CellZ(p), "s") end
-    if Co.FlagOf("Submerged", "player") == true then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", CellZ(p), "u") end
+    if swim == true then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", tostring(p.pc), "s") end
+    if Co.FlagOf("Submerged", "player") == true then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", tostring(p.pc), "u") end
     -- V5: mount speed band (% of the base run speed 7 yd/s, steps of 10) per riding skill
     if mounted == true and swim ~= true and not S.fall and not still then
         local _, cur = Co.RunSpeed()
@@ -160,28 +369,86 @@ function W.Sample(p, still)
             G.Add("mspd:" .. S.rd .. ":" .. sb, { k = "mspd", rd = S.rd, sb = sb })
         end
     end
+    -- N3: walking away from where the arrow points (this move-gated sample, no OnUpdate of its own)
+    W.Away(p, still)
 end
 
--- A6: the 1 s check (only IsFalling; a position only where a fall starts and lands)
+-- A6 (rev 9): falls timed with IsFalling. The 1 s move ticker sees a fall start; from then a 0.2 s ticker runs ONLY
+-- while IsFalling stays true and stops on landing, reload, death, a loading screen, a taxi, "Don't record". The time
+-- counts from the first tick that saw it, so the drop is a lower bound (never more than the real one): drop =
+-- 0.5 * W.GRAV * t^2 yd, at most W.TERM yd/s. A record only for a fall of W.FALL_S s or more (a jump on flat ground
+-- or down stairs falls about 0.65 s: nothing), out of combat at both ends (a knockback), never with a slow fall /
+-- levitate / parachute buff on (W.SLOW, own auras only) and never when one of those reads is missing or secret
+-- (unknown = skipped, tos 2b). No hook on the jump key. dz = the drop in W.FALL_STEP yd steps.
+W.FALL_TICK, W.FALL_S, W.FALL_MAX, W.FALL_STEP = 0.2, 0.9, 8, 5
+W.GRAV, W.TERM = 19.29, 60.15
+-- 130 Slow Fall (mage), 1706 Levitate (priest): the classic ids (warcraft.wiki.gg); 12438 Slow Fall (Parachute Cloak)
+-- and 16593 (Noggenfogger Elixir's slow fall) not checked on Forever
+W.SLOW = { 130, 1706, 12438, 16593 }
+function W.Drop(sec)
+    local tt = W.TERM / W.GRAV
+    if sec <= tt then return 0.5 * W.GRAV * sec * sec end
+    return 0.5 * W.GRAV * tt * tt + W.TERM * (sec - tt)
+end
+-- true = this fall can't be judged: a fight, dead, a slow fall buff, or any of those reads missing / secret
+local function Unsafe()
+    if Co.FlagOf("InCombatLockdown") ~= false then return true end
+    if Co.FlagOf("DeadOrGhost", "player") ~= false then return true end
+    local f = Co.fn.PlayerAura
+    if not f then return true end
+    for _, id in ipairs(W.SLOW) do
+        local ok, a = pcall(f, id)
+        if not ok or a ~= nil then return true end      -- the buff (or a secret / odd answer): no record
+    end
+    return false
+end
+function W.FallEnd()
+    local t = W.fallTicker
+    W.fallTicker = nil
+    if t and t.Cancel then t:Cancel() end
+    S.fall = nil
+end
+local function Land()
+    local a = S.fall
+    W.FallEnd()
+    local now = Now()
+    S.landed = { t = now }
+    if not a or a.bad or Unsafe() then return end
+    local sec = now - a.t
+    if sec < W.FALL_S or sec > W.FALL_MAX then return end
+    local p = Read()
+    if not (p and p.m == a.m) then return end
+    local dz = math.floor(W.Drop(sec) / W.FALL_STEP) * W.FALL_STEP
+    G.Add(table.concat({ "ledge", a.m, a.pc, p.pc, dz }, ":"), { k = "ledge", m = a.m, pa = a.pc, pb = p.pc, dz = dz })
+    -- the floor: one under the one the fall started on (a known upper floor only); else unknown here
+    if a.fl and a.fl >= 1 then S.flMark = { m = p.m, pc = p.pc, fl = a.fl - 1, t = now } else S.flMark = nil end
+end
+function W.FallTick()
+    local a = S.fall
+    if not (G.on and a) then return W.FallEnd() end
+    local f = Co.FlagOf("Falling", "player")
+    if f == true then
+        -- far too long (levitating, a stuck read): no record; the ticker ends, and this fall isn't seen again
+        if Now() - a.t > W.FALL_MAX then S.fallSkip = true W.FallEnd() end
+        return
+    end
+    if f ~= false then return W.FallEnd() end            -- missing / secret: unknown, skipped
+    Land()
+end
+-- the 1 s check (only IsFalling; a position only where a fall starts and lands)
 function W.Fall()
     local f = Co.FlagOf("Falling", "player")
     if f == nil or f == "?" then return end
-    if f and not S.fall then
-        local p = Read()
-        if p and p.zr then S.fall = { m = p.m, pc = p.pc, zr = p.zr, z = p.z } end
-    elseif not f and S.fall then
-        local a = S.fall
-        S.fall = nil
-        local p = Read()
-        if not (p and p.zr and p.m == a.m) then return end
-        local drop = a.zr - p.zr
-        if drop < W.FALL_MIN then return end
-        S.landed = { t = Now() }
-        local dz = math.floor(drop / 5) * 5
-        G.Add(table.concat({ "ledge", a.m, a.pc, p.pc, dz }, ":"), { k = "ledge", m = a.m, pa = a.pc, pb = p.pc, dz = dz, zb = a.z })
-    end
+    if not f then S.fallSkip = nil return end
+    if S.fall or S.fallSkip or W.fallTicker then return end
+    local p = Read()
+    if not p then return end                       -- no / secret position (instances): no fall
+    S.fall = { m = p.m, pc = p.pc, t = Now(), fl = W.Floor(p, Co.Indoors()), bad = Unsafe() }
+    W.fallTicker = Co.Ticker(W.FALL_TICK, function() ns.Errors.Call("gather", W.FallTick) end)
 end
 
+-- final = the player stopped moving: a fall in the air goes on to its landing; anything else (a taxi, a loading
+-- screen, logout, "Don't record", no position) ends the fall unrecorded and forgets the floor mark
 function W.Stop(final)
     local t = W.ticker
     W.ticker = nil
@@ -190,6 +457,9 @@ function W.Stop(final)
         W.Fall()
         local p = Read()
         if p then W.Sample(p, true) end
+    elseif not final then
+        W.FallEnd()
+        S.flMark = nil
     end
 end
 
@@ -230,7 +500,7 @@ Handle("MIRROR_TIMER_START", function(_, name)
     if type(name) ~= "string" or Co.IsSecret(name) or not MIRROR[name] then return end
     S.mirror[name] = true
     local p = Read()
-    if p then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", CellZ(p), MIRROR[name]) end
+    if p then G.Pack("wat", p.m, { k = "wat", m = p.m }, "cs", tostring(p.pc), MIRROR[name]) end
 end)
 Handle("MIRROR_TIMER_STOP", function(_, name)
     if type(name) ~= "string" or Co.IsSecret(name) or not MIRROR[name] then return end
@@ -300,6 +570,9 @@ end
 G.On_("taxiOpen", function()
     local from = G.origin
     if not from then return end
+    -- (rev 9) the flight master's floor anchors yours (its NPC pin, else the node's "fp:" pin on the walking map)
+    local id, what = Co.UnitNpcId("npc")
+    W.Anchor(what == "npc" and id or nil, from)
     local n = 0
     for slot, to in pairs(G.slots or {}) do
         if to ~= from and n < 40 and not Seen(S.fcost, from .. ":" .. to) then
@@ -512,17 +785,29 @@ G.On_("stop", function()
     ns.Events.Off("CALENDAR_UPDATE_EVENT_LIST", CAL)
     S.ride, S.load, S.fall = nil, nil, nil
 end)
+-- (rev 9) a death: the fall in progress is dropped (after GatherMore's death record read its cause) and the floor
+-- mark forgotten (a ghost runs back from the graveyard)
+G.On_("dead", function()
+    W.FallEnd()
+    S.flMark = nil
+end)
 G.On_("logout", function() W.Stop() end)
 
--- self-test probe lines (never the player's task): the height read, the interact distance check in combat (the first
--- real use answers it), the reset hour reads
+-- self-test probe lines (never the player's task): the fall read, the floor tag here, the interact distance check in
+-- combat (the first real use answers it), the reset hour reads
 ns.SelfChecks = ns.SelfChecks or {}
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "gather probes", fn = function(h)
     h.Count()
-    local z, why = Co.UnitZ()
+    local fall = Co.FlagOf("Falling", "player")
     local d, w = Co.ResetHours()
     local cid = G.db and type(G.db.probe) == "table" and G.db.probe.cid or "not tried yet"
-    h.Info(("gather probes: height %s, reset daily %s weekly %s, interact distance in combat %s, sampler %s"):format(
-        z and "ok" or (why == "missing" and "missing" or "unknown here"), tostring(d or "unknown"), tostring(w or "unknown"),
-        cid, W.ticker and "running" or "idle"))
+    -- (N1-N3) the facing read (turned-away check) and the arrow-shown flag (nil = unknown, the Data Helper)
+    local shown = G.ArrowShown()
+    -- (rev 9) the floor tag where you stand (unknown without the walking map, in the Data Helper, or with no evidence)
+    local fl = W.Floor(Read(), Co.Indoors())
+    h.Info(("gather probes: falls %s, floor %s, reset daily %s weekly %s, interact distance in combat %s, sampler %s, facing %s, arrow flag %s"):format(
+        fall == nil and "missing" or (fall == "?" and "secret here" or "ok"), fl and tostring(fl) or "unknown here",
+        tostring(d or "unknown"), tostring(w or "unknown"),
+        cid, W.ticker and "running" or "idle", Co.Facing() and "ok" or "unknown here",
+        shown == nil and "unknown" or (shown and "shown" or "hidden")))
 end }

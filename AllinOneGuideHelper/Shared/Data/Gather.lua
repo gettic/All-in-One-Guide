@@ -7,7 +7,8 @@
 -- (Data\GatherMore.lua kind react: 4 buckets, never a standing or a faction); rev 8 (the data gaps): the walking
 -- network, indoors / water cells, doors, falls, boats, teleports, aggro bands, packs, offer lists, vendor / trainer /
 -- recipe lists, talent trees, currency gains and more (Data\GatherWorld.lua, Data\GatherFacts.lua; reset hours in the
--- page header). Movement kinds are written sorted, with no time or order (G.SORTED). The addon never sends anything
+-- page header); rev 9: no height (always 0 on 16001), falls timed instead, floor tags inside walk / ind entries
+-- (Data\GatherWorld.lua). Movement kinds are written sorted, with no time or order (G.SORTED). The addon never sends anything
 -- (no network, no addon / chat messages): the Addon Manager may read the sealed pages after the game is closed,
 -- and only when the player said yes there.
 -- Rules (hard):
@@ -866,12 +867,20 @@ function G.Cap(s)
     return cut ~= "" and cut or nil
 end
 
+-- (2026-12-11) fields kept on the saved records but held off the pages until the Addon Manager's report worker
+-- takes them: its POST /data drops a whole page with one unknown key for good (the Addon Manager key notes).
+-- Take a name out of here once the worker's D1_KEYS has it. inb: the reach indoors bit (the ind cells still say it).
+-- (rev 9) Never hold "fl": it is the old, accepted trav field (flights taken); the floor tags are no page key, they
+-- live inside the ed / cs values ("a_b:f1", "pc:f0").
+G.HOLD = { inb = true }
+
 -- One live record as an "AOGD1 k=...;..." line (nil for a broken one).
 function G.Line(r)
     if type(r) ~= "table" or type(r.k) ~= "string" then return nil end
     local f = {}
     for _, k in ipairs(ns.Serializer.kinds.D1) do
         local v = r[k]
+        if G.HOLD[k] then v = nil end
         if v ~= nil and k ~= "rid" and k ~= "h" and k ~= "ck" and (type(v) == "number" or type(v) == "string") then f[k] = G.Cap(v)
         elseif type(v) == "table" and k ~= "pos" then f[k] = G.Cap(G.PackText(v)) end   -- rev 8: a packed list (G.Pack)
     end

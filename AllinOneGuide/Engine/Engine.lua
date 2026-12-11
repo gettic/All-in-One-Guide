@@ -26,6 +26,9 @@ ctx.itemCount = function(id)
     return Co.ItemCount(id) or 0
 end
 
+-- basics batch P14: ammo<200 reads the ammo slot's count (nil = uses no ammo / unknown: the condition is false)
+ctx.ammo = function() return Co.AmmoCount() end
+
 -- v0.2: skill=<name>>=<n> reads the First Aid module's last (debounced) read; nil = unknown
 ctx.skill = function(name)
     local r = ns.FirstAid and ns.FirstAid.Rank(name)
@@ -404,7 +407,7 @@ end
 -- "Play next" (a click only, tos T34): opens the joined guide at the join step. A joined guide already started is
 -- only focused (its progress is never reset). The finished guide closes; its save stays. Safe to repeat (a reload
 -- in the middle, a double click). Returns the new guide, or nil + reason.
-function E.Chain(g)
+function E.Chain(g, auto)
     g = g or E.Focused()
     if not (g and g:Finished()) then return nil, "not finished" end
     local nx = E.NextOf(g)
@@ -428,12 +431,74 @@ function E.Chain(g)
     local ng = E.Open(nx.pack, route.id)
     if not ng then return nil, "missing" end
     E.SaveActive()
-    table.insert(E.undo, { kind = "chain", from = oldKey, to = key })
+    -- (Q2 label: Undo goes back to the finished guide)
+    table.insert(E.undo, { kind = "chain", from = oldKey, to = key, label = GuideTitle(oldKey:match("^([^/]+)/")) })
     while #E.undo > E.UNDO_MAX do table.remove(E.undo, 1) end
+    E.finSeen[key] = ng:Finished()
     ns.Bus.Fire("StepChanged", ng)
-    ns.Print(ns.U.Fill(ns.L.CHAIN_OPENED, { guide = GuideTitle(nx.pack) }))
+    if auto then
+        ns.Print(ns.U.Fill(ns.L.AUTO_NEXT_DONE, { guide = GuideTitle(oldKey:match("^([^/]+)/")), next = GuideTitle(nx.pack) }))
+    else
+        ns.Print(ns.U.Fill(ns.L.CHAIN_OPENED, { guide = GuideTitle(nx.pack) }))
+    end
     return ng
 end
+
+-- P32 (basics batch, the user: "Yes, on by default"; tos 2026-12-10 full version ok): a guide finished *during play*
+-- (its last step done, ticked or skipped this session) opens the next guide by itself after E.AUTO_NEXT_DELAY s,
+-- through E.Chain (undo-able). Never for a guide that was already finished when it was opened or at login (finSeen
+-- holds each open guide's last finished state), never with the setting off, in safe mode or read-only. The next pack
+-- must be installed and turned on ("loaded" / "ready"; a turned-off pack keeps the end card's click). In combat the
+-- open waits for the fight's end (chat line AUTO_NEXT_COMBAT).
+E.finSeen = {}
+E.AUTO_NEXT_DELAY = 2
+E.autoNextToken = 0
+function E.AutoNextCheck(g)
+    if not g or not g.key then return end
+    local fin = g:Finished() == true
+    local was = E.finSeen[g.key]
+    E.finSeen[g.key] = fin
+    if was ~= false or not fin then return end
+    if ns.safeMode or ns.DB.readOnly.char or not ns.Settings.Get("autoNextGuide") then return end
+    local nx = E.NextOf(g)
+    if not (nx and (nx.state == "loaded" or nx.state == "ready")) then return end
+    E.autoNextToken = E.autoNextToken + 1
+    local token, key = E.autoNextToken, g.key
+    E.autoNextKey, E.autoNextTries, E.autoNextWait = key, 0, nil
+    Co.After(E.AUTO_NEXT_DELAY, function() ns.Errors.Call("engine", E.AutoNextRun, token, key) end)
+end
+
+-- The delayed part: still the same focused, finished guide (no Back / Undo / other guide in the 2 s), else nothing.
+function E.AutoNextRun(token, key)
+    if token ~= E.autoNextToken then return false end
+    local g = E.Focused()
+    if not (g and g.key == key and g:Finished()) then E.autoNextKey = nil return false end
+    if Co.InCombat() then
+        if not E.autoNextWait then
+            E.autoNextWait = true
+            local nx = E.NextOf(g)
+            ns.Print(ns.U.Fill(ns.L.AUTO_NEXT_COMBAT, { guide = GuideTitle(key:match("^([^/]+)/")),
+                next = nx and nx.title or "" }))
+        end
+        return false
+    end
+    E.autoNextWait, E.autoNextKey = nil, nil
+    local ng, why = E.Chain(g, true)
+    if not ng and why == "queued" and (E.autoNextTries or 0) < 5 then
+        -- (the pack is loading: a few more tries when it's in)
+        E.autoNextTries = (E.autoNextTries or 0) + 1
+        E.autoNextKey = key
+        Co.After(E.AUTO_NEXT_DELAY, function() ns.Errors.Call("engine", E.AutoNextRun, token, key) end)
+    end
+    return ng ~= nil
+end
+ns.Bus.On("StepChanged", E.finSeen, function(_, g) ns.Errors.Call("engine", E.AutoNextCheck, g) end, "engine", 90)
+ns.Bus.On("CombatEnded", E.finSeen, function()
+    if E.autoNextWait and E.autoNextKey then
+        local key = E.autoNextKey
+        Co.After(0.5, function() ns.Errors.Call("engine", E.AutoNextRun, E.autoNextToken, key) end)
+    end
+end, "engine", 90)
 
 -- "/aog guide elwynn": a pack id, or the id without its "demo-" part.
 function E.FindPack(word)
@@ -699,13 +764,35 @@ end
 -- Undo (v0.2): the last 10 of the player's skip / next / not doing / set current actions, this session.
 -- An "Undo" button shows on the notice line for 10 s after a skip or "not doing"; /aog undo works later too.
 E.undo = {}
-E.UNDO_MAX, E.UNDO_SECONDS = 10, 10
+-- (basics batch Q2: the undo line stays 30 s; every entry may carry a `label`, "Skipped: Kill Hogger")
+E.UNDO_MAX, E.UNDO_SECONDS = 10, 30
 local undoToken = 0
 
 local function PushUndo(entry)
     table.insert(E.undo, entry)
     if #E.undo > E.UNDO_MAX then table.remove(E.undo, 1) end
 end
+
+-- Q2: what the next Undo takes back, as a short label ("Skipped: Kill Hogger"), or nil when the stack is empty.
+-- An entry without its own label gets the plain word (UNDO).
+function E.UndoLabel()
+    local u = E.undo[#E.undo]
+    if not u then return nil end
+    if type(u.label) == "string" and u.label ~= "" then return u.label end
+    return ns.L.UNDO
+end
+
+-- A step's plain text for an undo label (colour codes and links out, cut to 40 letters); nil when it has none.
+local function StepLabel(top, step)
+    if not (top and step) then return nil end
+    local ok, t = pcall(top.Text, top, step)
+    if not ok or type(t) ~= "string" then return nil end
+    t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", "")
+    t = t:gsub("^%s+", ""):gsub("%s+$", "")
+    if t == "" then return nil end
+    return ns.U.Utf8Cut and ns.U.Utf8Cut(t, 40) or t
+end
+E.StepLabel = StepLabel
 
 -- v0.3: the one undo line (10 s, Undo button; /aog undo works later too). entry = a new undo stack entry (nil:
 -- the caller pushed it); opts { source, menu = { { text, fn } }, why (hover line), quiet }. Used by Skip / Not
@@ -724,11 +811,27 @@ function E.UndoLine(text, entry, opts)
     end)
 end
 
-local function UndoNotice(kind)
+-- The undo text for an action on `step` (Q2: it names the step, "Skipped: Kill Hogger"; the old plain text for a
+-- step with no text).
+local function UndoText(kind, top, step)
     local L = ns.L
-    -- quiet: Act's StepChanged redraws it
-    E.UndoLine(kind == "NotDoing" and L.UNDO_NOTDOING or L.UNDO_SKIPPED, nil, { quiet = true })
+    local name = StepLabel(top, step)
+    if kind == "NotDoing" then
+        return name and ns.U.Fill(L.UNDO_NOTDOING_STEP, { step = name }) or L.UNDO_NOTDOING
+    elseif kind == "Tick" then
+        return name and ns.U.Fill(L.UNDO_TICKED_STEP, { step = name }) or L.UNDO_TICKED
+    end
+    return name and ns.U.Fill(L.UNDO_SKIPPED_STEP, { step = name }) or L.UNDO_SKIPPED
 end
+E.UndoText = UndoText
+
+local function UndoNotice(text)
+    -- quiet: Act's StepChanged redraws it
+    E.UndoLine(text, nil, { quiet = true })
+end
+
+-- (2026-12-09) set only while E.Tick runs Act: every tick gets the undo line (a box is easier to hit by mistake)
+local ticking = false
 
 local function Act(method, ...)
     local g = E.Focused()
@@ -748,11 +851,34 @@ local function Act(method, ...)
                 top:Store()
             end
         end
-        if method ~= "Back" then PushUndo({ guide = top, snap = before }) end
-        if method == "Skip" or method == "NotDoing" or (method == "Next" and cur and not wasDone
+        -- Q2: the entry's label says what Undo takes back (the step it was on: skipped / ticked / not doing / moved)
+        local kind
+        if ticking and cur and not wasDone then
+            kind = ST.Get(cur.type).manualDone and "Tick" or "Skip"
+        elseif method == "Skip" or method == "NotDoing" or (method == "Next" and cur and not wasDone
             and not ST.Get(cur.type).manualDone) then
-            UndoNotice(method)
+            kind = method
+            -- (taking a "Not doing" back has no undo line of its own)
+            if method == "NotDoing" and select(2, ...) == false then kind = nil end
         end
+        local text
+        if kind then
+            -- (Skip / NotDoing name their own step or quest when given one; else the step it was on)
+            local subject = cur
+            local arg = ...
+            if method == "Skip" and arg ~= nil then
+                local i = top:IndexOf(top:Resolve(arg))
+                subject = (i and top:Step(i)) or cur
+            end
+            text = UndoText(kind, top, subject)
+            -- (not doing: the quest's own name when known)
+            local qn = method == "NotDoing" and type(arg) == "number" and ns.Names and ns.Names.Quest(arg)
+            if type(qn) == "string" and qn ~= "" then text = ns.U.Fill(ns.L.UNDO_NOTDOING_STEP, { step = qn }) end
+        end
+        if method ~= "Back" then
+            PushUndo({ guide = top, snap = before, label = text or StepLabel(top, cur) })
+        end
+        if text then UndoNotice(text) end
         E.RefreshAll()
         ns.Bus.Fire("StepChanged", g)
         -- v0.3 game data recording (Data\Gather.lua): what the player did on which step (the guide + step id only)
@@ -770,6 +896,18 @@ function E.Skip(id) return Act("Skip", id) end
 function E.SetCurrent(id) return Act("SetCurrent", id) end
 function E.Back() return Act("Back") end
 function E.Next() return Act("Next") end
+-- (2026-12-09) the tick box (UI\TickBox.lua): Next on the step the box was drawn for, only while it is still the
+-- focused guide's current step (a stale click does nothing). Changes only our own save (done / skips), never the game.
+function E.Tick(id)
+    local g = E.Focused()
+    local cur = g and g:Top():Current()
+    if id == nil or not cur or cur.id ~= id then return false end
+    ticking = true
+    local ok, r = pcall(Act, "Next")
+    ticking = false
+    if not ok then error(r, 0) end
+    return r
+end
 -- "Not doing this quest": its steps and its follow-ups (through `pre`) drop out; on = false takes it back.
 function E.NotDoing(questID, on) return Act("NotDoing", questID, on) end
 
@@ -880,7 +1018,163 @@ function E.PushDetour(kind, id)
     return true
 end
 
+-- ------------------------------------------------------------------ basics batch P11 / P12
+-- P11: why a step of guide `top` is left out, for the Skipped page: "skip" (the player skipped it), "notdoing",
+-- "notoffered" (the quest giver didn't offer it); nil for anything else (not on this server, before the start spot,
+-- a lost quest: those have their own ways back).
+function E.SkippedWhy(top, step)
+    local why = top and step and top:SkipReason(step)
+    if why == "skip" or why == "notdoing" or why == "notoffered" then return why end
+    return nil
+end
+
+-- P11: the skipped steps of guide `top` in route order, { step, why } each; a quest marked "Not doing" shows once
+-- (its first step), not once per step.
+function E.SkippedList(top)
+    local out, seenQ = {}, {}
+    if not top then return out end
+    for i = 1, top:Count() do
+        local s = top:Step(i)
+        local why = s and top:Applicable(s, true) and E.SkippedWhy(top, s)
+        if why then
+            local q = s.quest
+            local qkey = (why ~= "skip" and q) and (why .. ":" .. q) or nil
+            if not (qkey and seenQ[qkey]) then
+                if qkey then seenQ[qkey] = true end
+                out[#out + 1] = { step = s, why = why }
+            end
+        end
+    end
+    return out
+end
+
+-- P11 "Bring back" (undo-able): a skipped step behind the current one becomes the current step (pinned, as picking
+-- it); one ahead just comes back on the way. A "Not doing" quest is taken back; a quest the giver didn't offer is
+-- shown again. Returns true when something changed.
+function E.BringBack(id)
+    local g = E.Focused()
+    if not g then return false end
+    local top = g:Top()
+    local i = top:IndexOf(top:Resolve(id))
+    local s = i and top:Step(i)
+    local why = s and E.SkippedWhy(top, s)
+    if not why then return false end
+    local before = top:Snapshot()
+    local ok
+    if why == "notdoing" then
+        -- (the quest itself, or the dropped quest it follows through `pre`)
+        local nd = top.save.notDoing or {}
+        local q = s.quest
+        if not nd[q] then
+            for _, p in ipairs(top:PreMap()[q] or {}) do if top:Dropped(p) then q = p break end end
+        end
+        ok = top:NotDoing(q, false)
+    elseif why == "notoffered" then
+        local QG = ns.QuestGiver
+        ok = QG and QG.ShowAgain and QG.ShowAgain(s.quest) or false
+    else
+        top.save.skips[s.id] = nil
+        if i < top.pos then
+            ok = top:SetCurrent(s.id)
+        else
+            top:Store()
+            ok = true
+        end
+    end
+    if not ok then return false end
+    local label = ns.U.Fill(ns.L.BROUGHT_BACK, { step = StepLabel(top, s) or tostring(s.id) })
+    if why == "notoffered" then
+        E.UndoLine(label, nil, { quiet = true })
+    else
+        E.UndoLine(label, { guide = top, snap = before, label = label }, { quiet = true })
+    end
+    E.RefreshAll()
+    ns.Bus.Fire("StepChanged", g)
+    return true
+end
+
+-- P12 "Start this guide over" (the focused guide; its detours close; other guides untouched). The player's skips,
+-- ticks, "not doing", start spot and place are cleared; quests the game says are done stay done (the steps advance
+-- past them again). Undo takes it back this session; the old progress is also kept as one saved backup
+-- (save.restartBackup) so "Bring back my old progress" works after a /reload: saved data is never thrown away.
+local function BackupOf(save)
+    local U = ns.U
+    return { skips = U.Copy(save.skips or {}), done = save.done and U.Copy(save.done) or nil,
+        notDoing = save.notDoing and U.Copy(save.notDoing) or nil, startAt = save.startAt and U.Copy(save.startAt) or nil,
+        current = save.current, pin = save.pin, finished = save.finished, time = Co.Now and Co.Now() or nil }
+end
+
+function E.Restart()
+    local g = E.Focused()
+    if not g or ns.DB.readOnly.char then return false end
+    for _ = 1, 10 do
+        if g:Top() == g then break end
+        g:PopDetour()
+    end
+    local before = g:Snapshot()
+    local save = g.save
+    save.restartBackup = BackupOf(save)
+    save.skips, save.done, save.notDoing, save.startAt = {}, nil, nil, nil
+    save.current, save.pin, save.finished = nil, nil, nil
+    g.pos, g.pinned, g.pinDone, g.passed, g.bg = 1, false, false, nil, {}
+    g:Advance()
+    g:Store()
+    local title = GuideTitle(g.key:match("^([^/]+)/"))
+    E.UndoLine(ns.U.Fill(ns.L.UNDO_RESTART, { guide = title }), { guide = g, snap = before,
+        label = ns.U.Fill(ns.L.UNDO_RESTART, { guide = title }),
+        after = function(gg) gg.save.restartBackup = nil end }, { quiet = true })
+    ns.Print(ns.U.Fill(ns.L.RESTART_DONE, { guide = title }))
+    E.RefreshAll()
+    ns.Bus.Fire("StepChanged", g)
+    return true
+end
+
+-- P12: the saved backup of guide `g` (the focused one by default), or nil.
+function E.RestartBackup(g)
+    g = g or E.Focused()
+    local b = g and g.save and g.save.restartBackup
+    return type(b) == "table" and b or nil
+end
+
+-- P12 "Bring back my old progress": the backup goes back in (undo-able); the backup itself is used up.
+function E.RestoreBackup()
+    local g = E.Focused()
+    local b = E.RestartBackup(g)
+    if not b or ns.DB.readOnly.char then return false end
+    for _ = 1, 10 do
+        if g:Top() == g then break end
+        g:PopDetour()
+    end
+    local before = g:Snapshot()
+    local save = g.save
+    save.skips = type(b.skips) == "table" and b.skips or {}
+    save.done, save.notDoing, save.startAt = b.done, b.notDoing, b.startAt
+    save.current, save.pin, save.finished = b.current, b.pin, b.finished
+    save.restartBackup = nil
+    g.pinned, g.pinDone, g.passed, g.bg = false, false, nil, {}
+    g:Load()
+    g:Store()
+    PushUndo({ guide = g, snap = before, label = ns.L.RESTART_BACKUP,
+        after = function(gg) gg.save.restartBackup = b end })
+    E.RefreshAll()
+    ns.Bus.Fire("StepChanged", g)
+    return true
+end
+
 -- Slash words for moving by hand (the window gets buttons in M3).
+ns.Slash.Add("next", function() E.Next() end, "HELP_NEXT")   -- Q9
+-- P12: asks first (the confirm dialog), then E.Restart. Used by /aog restart and the active card's button.
+function E.AskRestart()
+    local g = E.Focused()
+    if not g then return false end
+    local title = GuideTitle(g.key:match("^([^/]+)/"))
+    if ns.Popups and ns.Popups.Confirm then
+        return ns.Popups.Confirm({ kind = "restart", text = ns.U.Fill(ns.L.DIALOG_RESTART, { guide = title }),
+            accept = function() E.Restart() end })
+    end
+    return E.Restart()
+end
+ns.Slash.Add("restart", function() E.AskRestart() end, "HELP_RESTART")
 ns.Slash.Add("skip", function() E.Skip() end, "HELP_SKIP")
 ns.Slash.Add("undo", function()
     if not E.Undo() then ns.Print(ns.L.UNDO_NONE) end

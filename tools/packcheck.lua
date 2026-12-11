@@ -6,6 +6,7 @@
 --   luajit tools/packcheck.lua [--addon AllinOneGuide] [--exploits packs-src/known-exploits.lua]
 --                              [--words <file with one never-use word per line>] [packs-src/x.lua ...]
 --                              [--previous <folder with the last release's compiled Routes\*.lua>] [--verbose]
+--                              [--spawns <local spawn file>]   (or the AOG_SPAWNS environment variable)
 --   WARN lines are route lint (v0.2): they never fail the run. Prints every ERROR, one line per kind of warning
 --   (count + first one), and last "packcheck: <P> packs, <S> steps, <E> errors, <W> warnings"; --verbose prints
 --   every WARN and each pack's stats line (grind, zone changes, returns, backtracks, travel per map) instead.
@@ -876,15 +877,17 @@ PC.TALK = { accept = true, turnin = true, train = true, learn = true, sethearth 
 PC.NPC_WARN, PC.NPC_FAIL = 15, 50   -- yards
 
 local Spawns, MapSizes
--- The spawn data made by tools\import\questie-spawns.lua: a local copy only (never published), else tools\data\npc-spawns.lua; false when
--- neither is there (then the check is skipped quietly).
-PC.SPAWN_FILES = { "../plans/tools/data/npc-spawns.lua", "data/npc-spawns.lua" }
+-- The spawn data made by tools\import\questie-spawns.lua: a local copy only (never published), named by
+-- `--spawns <file>` or the AOG_SPAWNS environment variable (PC.SpawnFile; a path relative to the project root, or a
+-- full path), else tools\data\npc-spawns.lua; false when neither is there (then the check is skipped quietly).
+PC.SPAWN_FILES = { "data/npc-spawns.lua" }
+PC.SpawnFile = os.getenv("AOG_SPAWNS")
 function PC.Spawns()
     if Spawns == nil then
-        local chunk
+        local chunk = PC.SpawnFile and PC.SpawnFile ~= "" and loadfile(PC.SpawnFile) or nil
         for _, rel in ipairs(PC.SPAWN_FILES) do
-            chunk = loadfile(Here(rel))
             if chunk then break end
+            chunk = loadfile(Here(rel))
         end
         Spawns = false
         if chunk then
@@ -1016,8 +1019,56 @@ local function OnWayLint(r, W)
     end
 end
 
+-- Basics P1 (WARN, for the route-writer): a kill step (objective / grind / kill) whose enemy is elite, rare elite or
+-- a boss in Data\MobLevels.lua (tools\mob_levels.lua), or whose quest has a suggested group size there, but whose row
+-- has no `elite` / `group` flag. The window works it out anyway; the flag makes the Hardcore filter see it too. The
+-- enemies are the window's (UI.StepMobs): the step's npc, its targetNpc, else the quest's Data\QuestMobs.lua list.
+local MobData
+function PC.MobData(addon)
+    if MobData == nil then
+        local t = {}
+        for _, f in ipairs({ "MobLevels", "QuestMobs" }) do
+            local fn = loadfile((addon or "AllinOneGuide") .. "/Data/" .. f .. ".lua")
+            if fn then pcall(fn, "x", t) end
+        end
+        MobData = t.MobLevels and t or false
+    end
+    return MobData or nil
+end
+
+local function EliteLint(r, W, data)
+    for i, s in ipairs(r.steps) do
+        if s.type == "objective" or s.type == "grind" or s.type == "kill" then
+            local mobs = {}
+            local function Add(v) if type(v) == "number" then mobs[#mobs + 1] = v end end
+            Add(s.npc)
+            if type(s.targetNpc) == "table" then for _, v in ipairs(s.targetNpc) do Add(v) end else Add(s.targetNpc) end
+            if #mobs == 0 and s.quest and type((data.QuestMobs or {})[s.quest]) == "table" then
+                for _, v in ipairs(data.QuestMobs[s.quest]) do Add(v) end
+            end
+            local where = r.id .. " #" .. i .. " " .. tostring(s.id)
+            if not HasFlag(s, "elite") then
+                for _, id in ipairs(mobs) do
+                    local ml = data.MobLevels[id]
+                    local rank = type(ml) == "table" and ml[3] or 0
+                    if rank == 1 or rank == 2 or rank == 3 then
+                        W(where, ("kill step's enemy %d is %s in the mob data but the row has no elite flag")
+                            :format(id, rank == 1 and "elite" or rank == 2 and "rare elite" or "a boss"))
+                        break
+                    end
+                end
+            end
+            local n = s.quest and (data.QuestGroup or {})[s.quest]
+            if n and n >= 2 and not HasFlag(s, "group") then
+                W(where, ("quest %d suggests %d players in the quest data but the row has no group flag"):format(s.quest, n))
+            end
+        end
+    end
+end
+
 function PC.Lint(pack, routes, opts)
     opts = opts or {}
+    local mobData = opts.mobData == nil and PC.MobData(opts.addon) or opts.mobData or nil
     local F, maps = PC.Facts(), PC.Maps()
     local out = {}
     local function W(where, msg) out[#out + 1] = where .. ": " .. msg end
@@ -1039,6 +1090,7 @@ function PC.Lint(pack, routes, opts)
         PC.WaitsLint(r, knownWaits, W)
         PC.RideLint(r, W)
         PC.TravelNoteLint(r, W)
+        if mobData then EliteLint(r, W, mobData) end
         local accepted, inLog, logN = {}, {}, 0
         local level, bound = startLevel, pack.startInn ~= nil
         local nodes = {}
@@ -1173,6 +1225,9 @@ function PC.Main(argv)
         if a == "--addon" or a == "--exploits" or a == "--words" or a == "--previous" then
             opts[a:sub(3)] = argv[i + 1]
             i = i + 2
+        elseif a == "--spawns" then
+            PC.SpawnFile = argv[i + 1]
+            i = i + 2
         elseif a == "--verbose" then
             opts.verbose = true
             i = i + 1
@@ -1191,6 +1246,17 @@ function PC.Main(argv)
     local total, packs, steps, warns = 0, 0, 0, {}
     local connectors = PC.Connectors()
     local travelTable = PC.Travel()
+    -- places fill as tools\build.lua does it (for the baked-walk check below)
+    local PL = loadfile(Here("import/places.lua"))
+    PL = PL and PL("--lib", toolsDir)
+    local places = PL and L.LoadData("packs-src/places/places.lua")
+    local trainers, placesLive
+    if places then
+        local tns = {}
+        local fn = loadfile(opts.addon .. "/Data/ClassTrainers.lua")
+        if fn and pcall(fn, "x", tns) then trainers = tns.ClassTrainers end
+        placesLive = PL.LiveData(L, opts.addon)
+    end
     for _, f in ipairs(opts.files) do
         local t, err = L.LoadData(f)
         if not t then
@@ -1203,6 +1269,10 @@ function PC.Main(argv)
                 connectors = connectors })
             -- v0.3.1 baked walks (packs-src\walks\): an entry whose step moved or whose leg changed is a warning
             -- (the step just gets no walk until tools\import\walkbake.lua runs again)
+            -- (2026-12-07) the bake saw the legs after the build's place fill and rooms: do the same first, else every
+            -- step whose spot comes from places.lua looks stale (was a false "651x" warning)
+            if routes and places then PL.Fill(routes, places, t.faction, trainers, placesLive) end
+            if routes and connectors then PC.CC().SetRooms(routes, connectors) end
             local walksStale = select(2, L.FillWalks(t, routes, travelTable))
             for _, id in ipairs(walksStale) do
                 rep.walks = rep.walks or {}
@@ -1247,6 +1317,7 @@ function PC.Main(argv)
         local TL = assert(loadfile(Here("textlint.lua")))("--lib", toolsDir)
         for _, l in ipairs(TL.WarnSummary(warns)) do print(l) end
     end
+    if not PC.Spawns() then print("NOTE NPC distance check skipped: no spawn file (--spawns <file> or AOG_SPAWNS=<file>)") end
     print(string.format("packcheck: %d packs, %d steps, %d errors, %d warnings", packs, steps, total, #warns))
     return total == 0
 end

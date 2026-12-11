@@ -213,6 +213,8 @@ RM.D1_FIELDS = { rid = "text", h = "num", v = "text", b = "text", fac = "text", 
     en = "num", od = "num", ty = "text", lid = "num", iq = "num", tr = "num", pt = "num", nn = "num", rk = "num",
     cy = "num", ni = "num", vi = "num", vt = "num", ap = "num", ev = "num", wn = "num", hon = "num", dc = "text",
     rsd = "num", rsw = "text",
+    -- real-player arrow checks (2026-12-07, N1): indoors bit of an NPC reach spot
+    inb = "num",
     -- data helper: the page header's `ad=h` = recorded by the All-in-One Guide Data Helper
     ad = "text" }
 RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = true, camp = true, coin = true, sell = true,
@@ -234,7 +236,9 @@ RM.D1_KINDS = { accept = true, turnin = true, qxp = true, offer = true, drop = t
     hcd = true, gwp = true, aggro = true, chase = true, pack = true, mspd = true, vig = true, apoi = true, hday = true,
     ofl = true, qtag = true, qobj = true, qpoi = true, qgone = true, qwait = true, ldrop = true, bkill = true, yield = true,
     open = true, learn = true, vlist = true, svc = true, tsp = true, rcp = true, ttree = true, tpick = true, cur = true,
-    rsick = true, rcap = true, ptame = true, icap = true, bg = true }
+    rsick = true, rcap = true, ptame = true, icap = true, bg = true,
+    -- real-player arrow checks (2026-12-07): N1 where NPCs are reached, N3 where the arrow got lost
+    reach = true, alost = true }
 RM.TEXT_OK = "^[%w %.,:_/%+%(%)'!%?%-]*$"   -- what the strict escaping leaves (after unescaping: no separators)
 
 function RM.Adler32(s)
@@ -389,15 +393,26 @@ local KEYS = {
     yield = { "obj", "npc", "sk", "m", "c" }, open = { "from", "sp" }, learn = { "ty", "lid" }, vlist = { "npc" },
     svc = { "ty", "npc", "obj", "m" }, tsp = { "npc" }, rcp = { "sp" }, ttree = { "tr", "pt" }, tpick = { "tr", "nn", "rk" },
     cur = { "cy", "pl" }, rsick = { "pl" }, rcap = { "npc", "fa" }, ptame = { "npc" }, icap = { "ni" }, bg = { "ins" },
+    -- real-player arrow checks (2026-12-07): per NPC x cell x indoors / per cell x reason (rev 9: the height band zb
+    -- was always 0 on 16001 - unknown - so old pages' zb is no part of the key and merges with the new pages)
+    reach = { "npc", "m", "pa", "inb" }, alost = { "m", "pa", "why" },
 }
 -- rev 8: packed lists ("entry/a2b1,entry/f3"; Gather.lua G.PackText) per kind: merged entry by entry (letters added
 -- up). An entry is kept only when that many separate pages have it (walk edges: 2, the tos A1 condition)
 RM.PACKED = { walk = { "ed", 2 }, ind = { "cs", 1 }, wat = { "cs", 1 }, ldrop = { "its", 1 }, yield = { "its", 1 },
     open = { "its", 1 } }
+-- rev 9 (recorder floor): a walk edge / cell entry's old height band ("100_102:0", "100_102:0:1", "88088:0";
+-- always 0 on 16001 = unknown) is left off, so old pages merge with the new plain entries; the new floor tags
+-- ("100_102:f0", "100_102:f0:f1", "88088:f1") are kept as they are
+function RM.Entry(entry)
+    if type(entry) ~= "string" or entry:find(":f", 1, true) then return entry end
+    return (entry:gsub("^([%d_]+):%-?%d+$", "%1"):gsub("^([%d_]+):%-?%d+:%-?%d+$", "%1"))
+end
 function RM.UnpackList(s)
     local out = {}
     for part in tostring(s or ""):gmatch("[^,]+") do
         local entry, letters = part:match("^(.-)/(.*)$")
+        entry = RM.Entry(entry)
         if entry and entry ~= "" then
             local t = out[entry] or {}
             for l, n in letters:gmatch("(%a)(%d+)") do t[l] = (t[l] or 0) + tonumber(n) end
@@ -456,8 +471,9 @@ RM.D1_MERGE = {
     expl = { mode = { "xp" } }, ammo = { med = { "am" } }, perf = { med = { "ms", "rf" } },
     earn = { sum = { "qcu", "vcu", "dcu", "mcu", "gv", "min" } }, camp = { sum = { "sec" } },
     -- rev 8
-    walk = { sum = {} }, ind = { sum = {} }, wat = { sum = {} }, door = { mode = { "zb" } }, ledge = { med = { "dz" }, mode = { "zb" } },
-    stuck = { mode = { "zb" } }, ride = { per = { "wt", "sec" }, mode = { "ia", "ib" } }, tele = { mode = { "ma" } },
+    -- (rev 9: zb was always 0 = unknown; old pages' zb is no longer merged)
+    walk = { sum = {} }, ind = { sum = {} }, wat = { sum = {} }, door = { sum = {} }, ledge = { med = { "dz" } },
+    stuck = { sum = {} }, ride = { per = { "wt", "sec" }, mode = { "ia", "ib" } }, tele = { mode = { "ma" } },
     fcost = { mode = { "cu", "hp" } }, hcd = { sum = {} }, gwp = { mode = { "x", "y" } },
     aggro = { mode = { "db" }, med = { "pl", "ml" } }, chase = { mode = { "db" } }, pack = { mode = { "ps" } },
     mspd = { mode = { "sb" } }, vig = { mode = { "npc", "obj", "vt" } }, apoi = { sum = {} }, hday = { sum = {} },
@@ -469,6 +485,8 @@ RM.D1_MERGE = {
     tpick = { mode = { "spc" }, med = { "pl" } }, cur = { per = { "gain" } }, rsick = { mode = { "sec" } },
     rcap = { lo = { "pl" } }, ptame = { mode = { "sps" }, lo = { "pl" } }, icap = { med = { "min" }, mode = { "pl" } },
     bg = { med = { "min", "hon", "pl" }, sum = { "wn" } },
+    -- real-player arrow checks (counts only: n is added up)
+    reach = { sum = {} }, alost = { sum = {} },
 }
 -- "1.2.10" < "1.10.0" part by part (a "-beta.N" tail counts below the release)
 function RM.VersionLess(a, b)
@@ -652,6 +670,12 @@ function RM.MergeD1(pagesList, opts)
             end
         end
         if g.k == "step" then f.e, f.st = Mode(list("e")), sum("st") end
+        -- mv: the map of the off-line cell c (the most common c's own map; the private real-player check places its start there)
+        if g.k == "mv" and f.c then
+            local ms = {}
+            for _, r in ipairs(g.recs) do if r.c == f.c and r.m then ms[#ms + 1] = r.m end end
+            f.m = Mode(ms)
+        end
         if g.k == "err" then
             f.ad = first._ad == "h" and "h" or nil
             -- the newest version that hit it (plain number compare per part)
@@ -696,7 +720,7 @@ local D1_ORDER = { "k", "q", "npc", "obj", "ins", "from", "it", "sp", "sk", "fa"
     -- rev 8
     "ty", "lid", "tr", "pt", "nn", "rk", "cy", "vi", "vt", "ap", "ev", "en", "od", "ma", "mb", "ia", "ib", "pa", "pb", "zb",
     "dz", "db", "ps", "sb", "wt", "hp", "tg", "el", "gz", "rp", "fq", "ot", "av", "ac", "aq", "iq", "rg", "ni", "wn", "hon",
-    "dc", "sps", "its", "cs", "ed", "tnd", "n",
+    "dc", "sps", "its", "cs", "ed", "tnd", "inb", "n",
     "batches", "src" }
 function RM.TextD1(recs, stats)
     local lines = {

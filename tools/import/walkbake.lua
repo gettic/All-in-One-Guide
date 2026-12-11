@@ -181,7 +181,20 @@ end
 -- every lift whose two landings lie on the way.
 local GAP = { lift = true, portal = true, tram = true }
 local LIFT_RATIO = 1.5
-local function RoomOf(p) return SR.RoomAt(p[1], p[2] / 100, p[3] / 100, nil) end
+-- (2026-12-07, steady arrow phase 7: Goldshire's forge, Smith Argus at 41.71,65.54 on the smithy's outline edge -
+-- the bake took him outside and baked a walk out of the door and back in; in the game the indoors flag puts you in
+-- the smithy, as Stages / SR RoomHere do: the nearest indoor room within SR.SNAP_FRESH yd) a spot under a roof on
+-- SPF's grid with no outline holding it: that room
+local function RoomOf(p)
+    local id = SR.RoomAt(p[1], p[2] / 100, p[3] / 100, nil)
+    if id or not SR.NearRoom then return id end
+    local wx, wy, c = W:ToWorld(p[1], p[2], p[3])
+    if not wx then return nil end
+    local st = W:State(c)
+    local s = st and W:Snap(st, wx, wy, nil)
+    if not (s and W:Roofed(st, s.k, s.n)) then return nil end
+    return SR.NearRoom(p[1], p[2] / 100, p[3] / 100, SR.SNAP_FRESH or 4)
+end
 local function IsGrid(id) local r = id and SR.rooms[id] return r ~= nil and r.grid == true end
 -- the room around a building: the city (`grid` room) on its map, else nil (outdoors)
 local function OuterOf(id)
@@ -367,6 +380,8 @@ function BakeOne(leg, from, to, ra, rb)
     return r
 end
 
+local BEAT = package.loaded["os-beat"]   -- (routing J) nil on the PC
+local MAX_POINTS = 120                   -- (routing J) routing_walk_all's limit
 local want = {}
 for _, id in ipairs(opts.packs) do want[id] = true end
 local total = { legs = 0, open = 0, walk = 0, nowalk = 0, skip = 0, points = 0, offEnd = 0, rooms = 0, floor = 0,
@@ -389,6 +404,8 @@ for _, fd in ipairs(folders) do
                 for _, leg in ipairs(WL.Legs(steps, false)) do
                     local from, to = steps[leg.from], steps[leg.to]
                     total.legs = total.legs + 1
+                    -- (routing J) run on the test server: each leg tells its stuck check we are still working
+                    if BEAT and BEAT.Walk then BEAT.Walk(id .. " " .. tostring(to.id)) end
                     local lt = os.clock()
                     local r = to.via == nil and BakeLeg(leg, from, to) or nil
                     if os.clock() - lt > 10 then
@@ -420,10 +437,17 @@ for _, fd in ipairs(folders) do
                                     if h then last = h end
                                 end
                             end
-                            entries[#entries + 1] = { id = to.id, from = from.id, a = Round(leg.a), b = Round(leg.b), points = pts,
-                                za = r.za, zb = r.zb }
-                            total.points = total.points + #pts
-                            if (r.gap or 0) > SW.CLIMB then total.offEnd = total.offEnd + 1 end
+                            -- (routing J) a walk longer than the arrow's test follows (routing_walk_all: 120 points, e.g.
+                            -- Orgrimmar -> Moonglade on foot) is no walk: the live walk / travel leads there
+                            if #pts > MAX_POINTS then
+                                total.nowalk = total.nowalk + 1
+                                noWalk[#noWalk + 1] = table.concat({ id, tostring(to.id), tostring(from.id), "over " .. MAX_POINTS .. " points", "" }, "\t")
+                            else
+                                entries[#entries + 1] = { id = to.id, from = from.id, a = Round(leg.a), b = Round(leg.b), points = pts,
+                                    za = r.za, zb = r.zb }
+                                total.points = total.points + #pts
+                                if (r.gap or 0) > SW.CLIMB then total.offEnd = total.offEnd + 1 end
+                            end
                         end
                     end
                 end

@@ -65,7 +65,9 @@ local function Num(v) return type(v) == "number" and v == v end
 -- unpacked into the same Register calls on the first Build or the next Register, not at login (a Lua table of the
 -- same data cost 0.6 ms to compile at every login). Same tables, same order. One record a line (tools\connectors.lua
 -- CC.Compile), empty field = not set:
---   A area | C id|map|x|y|r|kind|hint|inside|oneWay|links | R id|map|flags|poly | P id|map|r|hint|hintDown|upLead|pins|points|down
+--   A area | C id|map|x|y|r|kind|hint|inside|oneWay|links[|z] | R id|map|flags|poly[|subzone] |
+--   P id|map|r|hint|hintDown|upLead|pins|points|down   (routing K: z = a lift's landing height, subzone = a room's
+--   place name, both for SR.Hint; older data without them still reads)
 --   links "to" or (a link table) "to:[cost][!]" (! = oneWay) joined by ","; points "x,y" (ramp down "x,y,z") joined by
 --   ";"; pins joined by ",";
 --   booleans 1 / 0; room flags: i c g o = indoor, chain, grid, openRoofs true (upper case = false)
@@ -86,8 +88,8 @@ local function Points(s)
     return out
 end
 local FLAGS = { i = "indoor", c = "chain", g = "grid", o = "openRoofs" }
-local C_LINE = "^C " .. ("([^|]*)|"):rep(9) .. "(.*)$"
-local R_LINE = "^R ([^|]*)|([^|]*)|([^|]*)|(.*)$"
+local C_LINE = "^C " .. ("([^|]*)|"):rep(9) .. "([^|]*)|?(.*)$"
+local R_LINE = "^R ([^|]*)|([^|]*)|([^|]*)|([^|]*)|?(.*)$"
 local P_LINE = "^P " .. ("([^|]*)|"):rep(8) .. "(.*)$"
 local function Unpack(text)
     local list, data, bad = {}, nil, 0
@@ -97,11 +99,12 @@ local function Unpack(text)
             data = { area = line:sub(3), connectors = {}, rooms = {} }
             list[#list + 1] = data
         elseif k == "C" and data then
-            local id, map, x, y, r, kind, hint, inside, oneWay, links = line:match(C_LINE)
+            local id, map, x, y, r, kind, hint, inside, oneWay, links, z = line:match(C_LINE)
             if id then
                 -- (only the fields that are set: a table made with empty keys holds twice the room - memory)
                 local c = { id = id, map = tonumber(map), x = tonumber(x), y = tonumber(y) }
                 if r ~= "" then c.r = tonumber(r) end
+                if z ~= "" then c.z = tonumber(z) end
                 c.kind, c.hint, c.inside, c.oneWay = Str(kind), Str(hint), Str(inside), Bool(oneWay)
                 if links ~= "" then
                     local l = {}
@@ -120,9 +123,10 @@ local function Unpack(text)
                 data.connectors[#data.connectors + 1] = c
             else bad = bad + 1 end
         elseif k == "R" and data then
-            local id, map, flags, poly = line:match(R_LINE)
+            local id, map, flags, poly, subzone = line:match(R_LINE)
             if id then
                 local r = { id = id, map = tonumber(map), poly = Points2(poly) }
+                if subzone ~= "" then r.subzone = subzone end
                 for f in flags:gmatch(".") do
                     local key = FLAGS[f:lower()]
                     if key then r[key] = f == f:lower() end
@@ -233,7 +237,8 @@ function SR.Build()
                 local kind = SR.RADIUS[c.kind] and c.kind or "path"
                 SR.nodes[c.id] = { id = c.id, map = c.map, x = c.x / 100, y = c.y / 100, kind = kind,
                     r = Num(c.r) and c.r or SR.RADIUS[kind], hint = type(c.hint) == "string" and c.hint or nil,
-                    inside = type(c.inside) == "string" and c.inside or nil, src = c, area = area }
+                    inside = type(c.inside) == "string" and c.inside or nil, src = c, area = area,
+                    z = kind == "lift" and Num(c.z) and c.z or nil }
             else
                 Problem("bad connector in " .. area)
             end
@@ -256,6 +261,8 @@ function SR.Build()
                 local room = setmetatable({ id = r.id, map = r.map, indoor = r.indoor == true or nil,
                     chain = r.chain == true or nil, grid = r.grid == true or nil, openRoofs = r.openRoofs == true or nil,
                     area = math.abs(a) / 2, raw = r.poly }, RoomMeta)
+                -- (routing K) its place name, only when it has one (the table stays at 8 fields otherwise - memory)
+                if type(r.subzone) == "string" and r.subzone ~= "" then rawset(room, "subzone", r.subzone) end
                 SR.rooms[r.id] = room
                 local list = SR.roomsByMap[r.map] or {}
                 list[#list + 1] = room
@@ -275,20 +282,32 @@ function SR.Build()
                 -- (round 21: with its height, when given - LivePlan starts down at the platform point nearest you)
                 if type(p) == "table" and Num(p[1]) and Num(p[2]) then down[#down + 1] = { p[1] / 100, p[2] / 100, Num(p[3]) and p[3] or nil } end
             end
+            -- (phase 11) stairs up to an NPC's floor: pins "npc:<id>" (a building's upper floor, a raised platform)
+            local stairs
             for _, pin in ipairs(type(rp) == "table" and Items(rp.pins) or {}) do
-                if type(pin) == "string" then pins[pin] = true end
+                if type(pin) == "string" then
+                    pins[pin] = true
+                    if pin:sub(1, 4) == "npc:" then stairs = true end
+                end
             end
             if type(rp) == "table" and type(rp.id) == "string" and Num(rp.map) and #pts >= 2 then
                 SR.ramps[#SR.ramps + 1] = { id = rp.id, map = rp.map, pts = pts, pins = pins, down = down[2] and down or nil,
                     r = Num(rp.r) and rp.r or nil, hint = type(rp.hint) == "string" and rp.hint or nil,
                     hintDown = type(rp.hintDown) == "string" and rp.hintDown or nil,
-                    noUp = rp.upLead == false or nil }   -- (round 18: a lead down only)
+                    noUp = rp.upLead == false or nil,   -- (round 18: a lead down only)
+                    stairs = stairs }
             else
                 Problem("bad ramp in " .. area)
             end
         end
     end
-    for id, n in pairs(SR.nodes) do
+    -- (2026-12-07) in id order: the edge lists come out the same in every session (pairs() order follows table
+    -- addresses), so nothing that takes a first edge can differ between runs
+    local nodeIds = {}
+    for id in pairs(SR.nodes) do nodeIds[#nodeIds + 1] = id end
+    table.sort(nodeIds)
+    for _, id in ipairs(nodeIds) do
+        local n = SR.nodes[id]
         for _, l in ipairs(Items(n.src.link)) do
             local to, cost, oneWay = l, nil, n.src.oneWay == true
             if type(l) == "table" then to, cost, oneWay = l[1] or l.id, l.cost, oneWay or l.oneWay == true end
@@ -442,8 +461,9 @@ end
 -- ------------------------------------------------------------------ planning
 local function Point(n)
     return { id = n.id, map = n.map, x = n.x, y = n.y, r = n.r, kind = n.kind, hint = n.hint, room = n.inside,
-        via = true, c = n.c, wx = n.wx, wy = n.wy }
+        via = true, c = n.c, wx = n.wx, wy = n.wy, z = n.z }
 end
+SR.Point = Point
 
 local function GoalPoint(t, room)
     return { map = t.map, x = t.x, y = t.y, r = t.r, room = room, goal = true, pin = t.pin or SR.RidePin(t),
@@ -673,6 +693,12 @@ local function WalkRoute(t, map, x, y, startRoom, goalRoom, dijkstra, minK)
         if not ids then return nil end
         for _, id in ipairs(ids) do route[#route + 1] = Point(SR.nodes[id]) end
         from = route[#route]
+        -- (2026-12-07, phase 9: Auberdine's inn, dks-ti-957 - a walk baked from inside the building joined from its
+        -- door, and its foot point led back in through the wall) led out of the room by its doors: the walk is joined
+        -- only on its pieces outside that room
+        local k0 = 1
+        while line[k0] and LineRoom(line, k0) == startRoom do k0 = k0 + 1 end
+        if k0 > 1 and line[k0 + 1] then minK = math.max(minK or 1, k0 + 1) end
     end
     local j = JoinIndex(line, not handGoal and goal or nil, from, minK, stacked)
     if not j then return nil end
@@ -756,13 +782,49 @@ local function StartLinks(start, startRoom)
     return out
 end
 
--- Plain Dijkstra (linear-scan minimum; graphs are 20-300 nodes). Start = the player, joined to the player's room
--- ("" = outdoors) by StartLinks; goal linked from every node of the goal's room.
+-- Plain Dijkstra. Start = the player, joined to the player's room ("" = outdoors) by StartLinks; goal linked from
+-- every node of the goal's room.
+-- (2026-12-10: a binary heap on (dist, id) instead of a linear scan of the open set with pairs() per node - O(n^2)
+-- in pairs calls: with every outdoor node start-linked the re-plan was 13-15 ms in the shuffled-pairs test run against
+-- its 0.5 ms budget. Same pick as the scan: the lowest dist, ties by the lower id; stale heap entries are skipped.)
 local function Dijkstra(start, goal, startRoom, goalRoom)
     local dist, prev, done = {}, {}, {}
     local open = {}
+    local hd, hi, hn = {}, {}, 0
+    local function Less(d1, i1, d2, i2) return d1 < d2 or (d1 == d2 and i1 < i2) end
+    local function HPush(id, d)
+        hn = hn + 1
+        local k = hn
+        while k > 1 do
+            local p = math.floor(k / 2)
+            if not Less(d, id, hd[p], hi[p]) then break end
+            hd[k], hi[k] = hd[p], hi[p]
+            k = p
+        end
+        hd[k], hi[k] = d, id
+    end
+    local function HPop()
+        local d, id = hd[1], hi[1]
+        local ld, li = hd[hn], hi[hn]
+        hd[hn], hi[hn] = nil, nil
+        hn = hn - 1
+        local k = 1
+        if hn > 0 then
+            while true do
+                local c = k * 2
+                if c > hn then break end
+                if c + 1 <= hn and Less(hd[c + 1], hi[c + 1], hd[c], hi[c]) then c = c + 1 end
+                if not Less(hd[c], hi[c], ld, li) then break end
+                hd[k], hi[k] = hd[c], hi[c]
+                k = c
+            end
+            hd[k], hi[k] = ld, li
+        end
+        return id, d
+    end
     for id, d in pairs(StartLinks(start, startRoom)) do
         dist[id], open[id] = d, true
+        HPush(id, d)
     end
     local goalNodes = {}
     local gRoom = goalRoom and SR.rooms[goalRoom]
@@ -776,9 +838,9 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
     local bestGoal, bestLast = huge, nil
     while true do
         local cur, cd = nil, huge
-        for id in pairs(open) do
-            local d = dist[id]
-            if d < cd or (d == cd and cur and id < cur) then cur, cd = id, d end
+        while hn > 0 do
+            local id, d = HPop()
+            if open[id] and dist[id] == d then cur, cd = id, d break end
         end
         if not cur or cd >= bestGoal then break end
         open[cur], done[cur] = nil, true
@@ -799,6 +861,7 @@ local function Dijkstra(start, goal, startRoom, goalRoom)
                 end
                 if c and (dist[tid] == nil or cd + c < dist[tid]) then
                     dist[tid], prev[tid], open[tid] = cd + c, cur, true
+                    HPush(tid, cd + c)
                 end
             end
         end
@@ -860,6 +923,7 @@ local function PlanBase(t, map, x, y, indoors, fromRoom, minK)
     route[#route + 1] = goal
     return Doorways(route), "graph"
 end
+SR.PlanBase = PlanBase
 
 -- ------------------------------------------------------------------ live walk (2026-12-04)
 -- Outdoors the walk is planned from where you stand now on the walking map (Engine\LiveWalk.lua), every time you
@@ -902,6 +966,12 @@ SR.LIVE_SEE_AIM = false
 SR.LIVE_UNSEEN = 1      -- s: a point you can't walk to straight from here re-plans at most this often
 SR.LIVE_FIRST = 40      -- yards: while a long walk is still being found, a quick one this far along the line leads ...
 SR.LIVE_FIRST_NODES = 400 -- ... found in at most this many cells (one slice)
+SR.LIVE_FIRST_FRONT = true -- (phase 7) ... or rather the long search's own way so far (LW.Frontier), straightened in
+SR.LIVE_FIRST_FRONT_MS = 3 -- ... at most this many ms
+-- (2026-12-11, arrow hold best; the user: "Yes, build it") ... rather still: the walk to the cell nearest the goal the
+-- search has reached so far (job.best), cut LIVE_FIRST yd from the start, straightened (QuickLive). Trace: 10 % over
+-- 45 deg off the walk found a read later (the frontier stand-in: 33 %); its points carry `bestHold` (Stages holds them)
+SR.LIVE_FIRST_BEST = true
 SR.LIVE_FIRST_SLICES = 4 -- (round 26) slices a new target's / room's / stuck walk gets in the read that plans it
 SR.LIVE_DOOR_LINE = true -- a walk ending at a door's outer point: that point, then the inner one (LiveRoute)
 -- (round 25, the user 2026-12-06: "it jumps all over the place, changes all the time"; steadier live arrow)
@@ -1119,6 +1189,7 @@ SR.RAMP_R = 3       -- reach radius of a ramp point (yards) when the ramp gives 
 SR.RAMP_NEAR = 40   -- on the platform: this near (2-D) the ramp's top and over the land (walking map's floor tracker)
 SR.RAMP_LEAVE = 25  -- led along a ramp: no re-plan while within this many yards of the point aimed at
 SR.RAMP_FOOT = 12   -- this near (2-D) a ramp's foot, and nearer it than its top: down already (round 18)
+SR.RAMP_FOOT_LED = true   -- (routing F) ... only when led down that ramp (its last reached point one of its way down)
 local function RampPoints(rp, up)
     local out = {}
     for k, p in ipairs(up and rp.pts or rp.down) do
@@ -1128,10 +1199,65 @@ local function RampPoints(rp, up)
     return out
 end
 -- the ramp up to a goal pinned on its top (a dock)
+-- (phase 11) or the stairs up to the step's NPC on an upper floor / raised platform (ramp pinned "npc:<id>", its top
+-- within RAMP_NEAR of the goal: the walking map has the floors but the game gives no height, so a walk ending under
+-- the NPC on the floor below looked "arrived"; the stairs' points lead up them, "Upstairs")
 local function RampTo(goal)
-    if not (goal and goal.pin and Ready()) then return nil end
-    for _, rp in ipairs(SR.ramps) do if rp.pins[goal.pin] and not rp.noUp then return rp end end
+    if not (goal and Ready()) then return nil end
+    local npcPin = goal.goal and goal.npc and ("npc:" .. tostring(goal.npc)) or nil
+    if not (goal.pin or npcPin) then return nil end
+    for _, rp in ipairs(SR.ramps) do
+        if not rp.noUp then
+            if goal.pin and rp.pins[goal.pin] then return rp end
+            if npcPin and rp.stairs and rp.pins[npcPin] and rp.map == goal.map then
+                local top = rp.pts[#rp.pts]
+                local d = Yards(goal, { map = rp.map, x = top[1], y = top[2] })
+                if d and d <= SR.RAMP_NEAR then return rp end
+            end
+        end
+    end
     return nil
+end
+-- (phase 11) the first point of ramp rp to lead up from: past the ones already walked up for this target (the plan
+-- made at a point of the stairs - a room change, a reached stage - began again at their foot: the game gives no
+-- height), while you are still within RAMP_KEEP yd of the last one reached. nil = all walked.
+SR.RAMP_KEEP = 15
+local function RampStart(rp, player)
+    local st = SR.state
+    local last
+    local pv = st and st.prev
+    if pv and pv.ramp == rp.id and (pv.ri or 0) > 0 then last = pv end
+    local ps = st and st.passed and st.passed["ramp:" .. rp.id]
+    if ps and ps.top and (not last or ps.ri > last.ri) then last = ps.top end
+    if not last then
+        -- (standing at its foot - on the floor it starts from, the one place that can't be over / under another
+        -- point of it - already: on from the next one; a plan made right there, the room change at the foot inside a
+        -- house, aimed at the foot again)
+        local foot = { map = rp.map, x = rp.pts[1][1], y = rp.pts[1][2] }
+        local df = player and Yards(player, foot)
+        if df and df <= (rp.r or SR.RAMP_R) and rp.stairs then
+            -- (phase 12, judge review: the arrow swapped foot <-> next point - a plan made a few yd on from the foot
+            -- had no record of it and began at the foot again) the foot counts as walked for this target
+            if st and st.passed then
+                st.passed["ramp:" .. rp.id] = { ri = 1, top = { map = rp.map, x = foot.x, y = foot.y, ri = 1, ramp = rp.id } }
+            end
+            return 2
+        end
+        return 1
+    end
+    local d = player and Yards(player, last)
+    if not (d and d <= SR.RAMP_KEEP) then return 1 end
+    if last.ri >= #rp.pts then return nil end
+    return last.ri + 1
+end
+SR.RampStart = RampStart
+-- (phase 11) stairs inside a room of ours: only from inside that room (the room round its top; false = none)
+local function StairsRoom(rp)
+    if rp.room == nil then
+        local top = rp.down and rp.down[1] or rp.pts[#rp.pts]
+        rp.room = SR.RoomAt(rp.map, top[1], top[2], true) or false
+    end
+    return rp.room
 end
 -- the ramp down from the platform you stand on (nil: none, or the walking map can't tell you are up there)
 local function RampFrom(cp, map, x, y)
@@ -1146,9 +1272,36 @@ local function RampFrom(cp, map, x, y)
         local foot = rp.down and rp.down[#rp.down]
         local df = foot and Yards(me, { map = rp.map, x = foot[1], y = foot[2] })
         local below = df and d and df <= SR.RAMP_FOOT and df < d
+        -- (2026-12-11, routing F, keeper J4: off the Durotar zeppelin at the platform's west end, 8 yd over the
+        -- spiral's foot, this rule took you for down already and the live walk cut across the spiral) only after being
+        -- led down this ramp (the point reached last, or the one aimed at, is one of its way down) - the case the rule
+        -- is for
+        -- (towers only: stairs in a house keep the 2-D rule - start rooms 235 -> 242 FAIL with it on stairs)
+        if below and SR.RAMP_FOOT_LED and not rp.stairs then
+            local st = SR.state
+            local r, i = st and st.route, st and st.i
+            local function Down(p) return p ~= nil and p.ramp == rp.id and (p.ri or 0) < 0 end
+            local led = r ~= nil and i ~= nil and (Down(r[i - 1]) or Down(r[i]))
+            -- (remembered while you stay by the foot: a re-plan after the walk on from the foot took over)
+            SR.rampDown = SR.rampDown or {}
+            if led then SR.rampDown[rp.id] = true end
+            below = led or SR.rampDown[rp.id] == true
+        elseif SR.rampDown and not below then
+            SR.rampDown[rp.id] = nil
+        end
         -- (round 21: or in the one-surface cell of one of its pinned docks - just off a zeppelin there)
-        if d and d <= SR.RAMP_NEAR and not below
-            and (LW.Upper(cp) or (LW.AtPin and LW.AtPin(cp, rp.pins))) then return rp end
+        local inRoom, on = true
+        if rp.stairs then
+            -- (stairs: from inside the room round its top; on its NPC's floor by the pin, or - stairs that climb - over
+            -- the land; stairs down to a cellar: by the pin only)
+            if StairsRoom(rp) then inRoom = SR.RoomAt(map, x, y, true) == rp.room end
+            on = LW.AtPin and LW.AtPin(cp, rp.pins)
+            local dn = rp.down
+            if not on and dn and dn[1][3] and dn[#dn][3] and dn[1][3] > dn[#dn][3] then on = LW.Upper(cp) end
+        else
+            on = LW.Upper(cp) or (LW.AtPin and LW.AtPin(cp, rp.pins))
+        end
+        if d and d <= SR.RAMP_NEAR and not below and inRoom and on then return rp end
     end
     return nil
 end
@@ -1194,6 +1347,66 @@ local function DangerFree(cp, gx, gy, goal, goalRoom)
     return list
 end
 SR.DangerFree = DangerFree
+
+-- (2026-12-10, Azshara hang: the floor tracker flipped between two levels at a wall, the steady arrow rebuilt its
+-- chain every 2nd read and each rebuild started the same 2400-yd search again - 744 searches, none finished)
+-- The same walk asked for again reuses the search made or still running for it: same start cell and surfaces, same
+-- goal, pin and land rule, no doubt / blocked step since. Kept: the last LIVE_REUSE_N searches; a finished one for
+-- LIVE_REUSE_S s, a running one for LIVE_REUSE_RUN s.
+SR.LIVE_REUSE = true
+SR.LIVE_REUSE_N, SR.LIVE_REUSE_S, SR.LIVE_REUSE_RUN = 4, 20, 60
+-- ... and a hard budget whatever asks for walks: at most LIVE_BUDGET_NODES cells searched (LiveWalk stats) in a
+-- LIVE_BUDGET_S s window; past it no new search starts (running ones finish; the graph / straight line leads)
+SR.LIVE_BUDGET_NODES, SR.LIVE_BUDGET_S = 2000000, 60
+SR.liveCache = {}
+-- (tests: each walk a session of its own) forget the kept searches and the budget window
+function SR.ForgetLive() SR.liveCache, SR.budgetAt, SR.budgetBase, SR.rampDown = {}, nil, nil, nil end
+local function LiveKey(cp, px, py, gx, gy, starts, pin, land)
+    local LW = ns.LiveWalk
+    local D = LW and LW.raw and LW.raw[cp]
+    local cs = D and D.cs or 8
+    local sx, sy = math.floor((px - (D and D.x0 or 0)) / cs), math.floor((py - (D and D.y0 or 0)) / cs)
+    local s = {}
+    for i, id in ipairs(starts or {}) do s[i] = id end
+    table.sort(s)
+    -- (2026-12-11) ghost or alive in the key: a ghost's walk (no danger pricing) is never reused after revival
+    local Co = ns.Compat
+    local ghost = Co and Co.Ghost and Co.Ghost() and "g" or "a"
+    return ("%s:%d,%d:%s:%.0f,%.0f:%s:%s:%s:%s:%s:%s"):format(tostring(cp), sx, sy, table.concat(s, ","), gx, gy,
+        tostring(pin), tostring(land), tostring(LW and LW.doubtN), tostring(LW and LW.blockedN), tostring(SR.built), ghost)
+end
+local function LiveReuse(key)
+    if not SR.LIVE_REUSE then return nil end
+    local Co = ns.Compat
+    local now = (Co and Co.Now and Co.Now()) or 0
+    for _, e in ipairs(SR.liveCache) do
+        local j = e.job
+        if e.key == key and not j.failed and now - e.at <= (j.done and SR.LIVE_REUSE_S or SR.LIVE_REUSE_RUN)
+            and (not j.done or j.points) then
+            SR.stats.reused = (SR.stats.reused or 0) + 1
+            return j, true
+        end
+    end
+    return nil
+end
+local function LiveRemember(key, job)
+    local Co = ns.Compat
+    table.insert(SR.liveCache, 1, { key = key, job = job, at = (Co and Co.Now and Co.Now()) or 0 })
+    SR.liveCache[SR.LIVE_REUSE_N + 1] = nil
+end
+local function LiveBudget()
+    local LW, Co = ns.LiveWalk, ns.Compat
+    local now = (Co and Co.Now and Co.Now()) or 0
+    local spent = LW and LW.stats and LW.stats.expanded or 0
+    if not SR.budgetAt or now - SR.budgetAt > SR.LIVE_BUDGET_S or now < SR.budgetAt then
+        SR.budgetAt, SR.budgetBase = now, spent
+    end
+    if spent - SR.budgetBase > SR.LIVE_BUDGET_NODES then
+        SR.stats.overBudget = (SR.stats.overBudget or 0) + 1
+        return false
+    end
+    return true
+end
 
 local function LivePlan(t, map, x, y, startRoom, goalRoom)
     local LW = ns.LiveWalk
@@ -1286,7 +1499,9 @@ local function LivePlan(t, map, x, y, startRoom, goalRoom)
     local pre
     if up then
         local pts = RampPoints(up, true)
-        for k = #pts, 1, -1 do table.insert(rest, 1, pts[k]) end
+        -- (phase 11: on from the points not walked up yet; none left = up already)
+        local from = RampStart(up, { map = map, x = x, y = y })
+        for k = #pts, from or (#pts + 1), -1 do table.insert(rest, 1, pts[k]) end
         first = rest[1]
     end
     if down then
@@ -1343,15 +1558,29 @@ local function LivePlan(t, map, x, y, startRoom, goalRoom)
             if not first.room then landArg = true
             elseif SR.rooms[first.room] and SR.rooms[first.room].indoor then landArg = "roof" end
         end
-        job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id, landArg)
-        if not job then return nil end
-        job.free = DangerFree(cp, gx, gy, goal, goalRoom)
-        -- (round 19) re-planned on the way (NewPlan why "live") while within a camp's reach: the free circle round
-        -- you (LW.DANGER_START, for a walk that starts in a camp) let the new walk cut deeper into it (Brill 47.3,36.8)
-        if SR.planOnWay and job.danger then job.danger.startIn = false end
+        -- (2026-12-10, Azshara hang) the same walk asked for again (a chain rebuilt every read: the floor tracker
+        -- flipping between two levels at a wall) is the search already made or running, not a new one; and a target
+        -- that used up its search budget gets no new search for a while (the graph / straight line leads)
+        local key = LiveKey(cp, px, py, gx, gy, starts, first.pin or first.id, landArg)
+        local reused
+        job, reused = LiveReuse(key)
+        if not job then
+            if not LiveBudget() then return nil end
+            job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id, landArg)
+            if not job then return nil end
+            LiveRemember(key, job)
+        end
+        if not reused then
+            job.free = DangerFree(cp, gx, gy, goal, goalRoom)
+            -- (round 19) re-planned on the way (NewPlan why "live") while within a camp's reach: the free circle
+            -- round you (LW.DANGER_START, for a walk that starts in a camp) let the new walk cut deeper into it
+            -- (Brill 47.3,36.8)
+            if SR.planOnWay and job.danger then job.danger.startIn = false end
+        end
         -- (round 26) a new target / room / stuck walk gets LIVE_FIRST_SLICES slices at once: found in this read, its
         -- first aim is the walk's own (the quick stand-in turned up to 180 degrees on the next read: "poll 2" jumps)
-        LW.Run(job, SR.planFirst or 1)
+        -- (2026-12-11: those first slices skip LiveSearch's heavy-work clock read, LW.Run's 3rd argument)
+        LW.Run(job, SR.planFirst or 1, SR.planFirst ~= nil)
     end
     local args = { map = map, rest = rest, pre = pre }
     if not job.done then
@@ -1386,6 +1615,24 @@ function SR.RampFix(route, map, x, y)
         local dGoal = me and Yards(me, goal)
         if not mapOn and dGoal and dGoal <= (goal.r or 15) then return route end
         local out = {}
+        if up.stairs then
+            -- (phase 11, stairs in a building: the plan's way in - its door - is kept up to its point nearest the
+            -- stairs' foot; the rest led under the NPC on the floor below)
+            local foot = { map = up.map, x = up.pts[1][1], y = up.pts[1][2] }
+            local cut, bd = 0, nil
+            for k = 1, #route - 1 do
+                local d = Yards(route[k], foot)
+                if d and (not bd or d < bd) then cut, bd = k, d end
+            end
+            local from = RampStart(up, me)
+            if not from then return route end
+            if from > 1 then cut = 0 end
+            for k = 1, cut do out[#out + 1] = route[k] end
+            local pts = RampPoints(up, true)
+            for k = from, #pts do out[#out + 1] = pts[k] end
+            out[#out + 1] = goal
+            return out
+        end
         for k = 1, #route - 1 do
             local d = Yards(route[k], topP)
             if d and d <= SR.RAMP_NEAR then break end
@@ -1455,6 +1702,11 @@ function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
     SR.stats.plans = SR.stats.plans + 1
     if not (type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y)) then return nil, "notarget" end
     local job, args
+    -- (2026-12-11, corpse run) a ghost's own trail: the trail walk first (PlanBase), kept when it is a "walk"
+    if t.trail then
+        local route, how = PlanBase(t, map, x, y, indoors, fromRoom, minK)
+        if route and how == "walk" then return SR.RampFix(route, map, x, y), how end
+    end
     if t.via == nil and SR.On() then
         local startRoom = fromRoom or (Ready() and SR.RoomAt(map, x, y, indoors)) or nil
         local goalRoom = type(t.room) == "string" and SR.rooms[t.room] and t.room or SR.RoomAt(t.map, t.x, t.y, nil)
@@ -1470,6 +1722,9 @@ end
 function SR.On()
     local S = ns.Settings
     if not (S and S.Get) then return true end
+    -- (2026-12-07) the arrow mode: steady / walk lead by points, straight doesn't (a save with the smart arrow off
+    -- reads straight)
+    if S.ArrowMode then return S.ArrowMode() ~= "straight" end
     return S.Get("smartArrow") ~= false
 end
 
@@ -1499,6 +1754,43 @@ local function WalkProgress(st, t)
     return nil
 end
 
+-- (2026-12-11, arrow hold best) a search still running: the walk to the cell nearest the goal it has reached so far
+-- (job.best, back along job.prev), cut at its first cell LIVE_FIRST yd (straight) from the start and straightened, as a
+-- stand-in job { points, cells, ... } (reads fall through to the job; nothing of the job is changed). The settled part
+-- of the search: the walk found later goes the same way 72 % of the time (offline trace, 2026-12-11).
+-- nil: no progress yet, the search tables already freed, or not straightened within LIVE_FIRST_FRONT_MS.
+local function BestSoFar(job)
+    local LW = ns.LiveWalk
+    if not (LW and LW.PullStart and LW.PullStep and LW.Split and LW.Mid) then return nil end
+    if job.done or job.pull or not (job.best and job.prev and job.D and job.GY) then return nil end
+    local prev, D, GY = job.prev, job.D, job.GY
+    local back, at, guard = {}, job.best, 0
+    while at and guard < 100000 do
+        back[#back + 1] = at
+        at = prev[at]
+        guard = guard + 1
+    end
+    if #back < 2 then return nil end
+    local sx, sy = LW.Mid(D, LW.Split(GY, back[#back]))
+    local cells = {}
+    for i = #back, 1, -1 do
+        local id = back[i]
+        cells[#cells + 1] = id
+        local x, y = LW.Mid(D, LW.Split(GY, id))
+        if sqrt((x - sx) ^ 2 + (y - sy) ^ 2) >= SR.LIVE_FIRST then break end
+    end
+    if #cells < 2 then return nil end
+    local q = setmetatable({ found = false, cells = cells, frontier = true, bestSoFar = true }, { __index = job })
+    local P = LW.PullStart(q, cells)
+    local Co = ns.Compat
+    local t0 = Co and Co.Ms and Co.Ms() or nil
+    if not LW.PullStep(q, P, t0, SR.LIVE_FIRST_FRONT_MS) then return nil end
+    q.points, q.done = P.pts, true
+    if #q.points == 0 then return nil end
+    return q
+end
+SR.BestSoFar = BestSoFar
+
 -- (live walk) the long walk is still being found and nothing else leads but the straight line: a quick short walk
 -- (LIVE_FIRST yd along the line, at most LIVE_FIRST_NODES cells, done at once) leads the first steps round what stands
 -- right beside you (a hut, a fence) until the long one is ready. nil when it can't be found in one go.
@@ -1516,9 +1808,26 @@ local function QuickLive(job, player, args)
     if not cp or cp ~= job.cont or not (Num(job.bx) and Num(job.by)) then return nil end
     local d = sqrt((job.bx - px) ^ 2 + (job.by - py) ^ 2)
     if d < SR.LIVE_MIN then return nil end
+    if SR.LIVE_FIRST_BEST then
+        local okb, b = pcall(BestSoFar, job)
+        if okb and b then
+            local r = LiveRoute(b, args.map, args.rest)
+            for _, v in ipairs(r) do if v.live then v.bestHold = true end end
+            r.bestHold = true
+            return r
+        end
+    end
+    -- (2026-12-07, steady arrow phase 7: Orgrimmar's "poll 2" jumps - the quick walk along the straight line went one
+    -- way, the long walk a read later the other) the long search's own way so far (LiveSearch LW.Frontier): the walk to
+    -- the cell it goes on from
+    if SR.LIVE_FIRST_FRONT and LW.Frontier then
+        local okf, f = pcall(LW.Frontier, job, SR.LIVE_FIRST_FRONT_MS)
+        if okf and f and f.points and #f.points > 0 then return LiveRoute(f, args.map, args.rest) end
+    end
     local u = math.min(1, SR.LIVE_FIRST / d)
     local h = LW.here
-    local starts = h and h.cont == cp and h.nodes or nil
+    -- (2026-12-07, level by continuity: from your level, LiveSearch LW.Here)
+    local starts = h and h.cont == cp and (LW.LEVEL and h.level and { h.level } or h.nodes) or nil
     local q = LW.Start(cp, px, py, px + (job.bx - px) * u, py + (job.by - py) * u, starts, SR.CityBoxes(cp))
     if not q then return nil end
     -- (round 15) the danger price is off round the long walk's end, not round this short walk's own end (that let
@@ -1528,6 +1837,7 @@ local function QuickLive(job, player, args)
     if not LW.Run(q, 2) or not q.points or #q.points == 0 then return nil end
     return LiveRoute(q, args.map, args.rest)
 end
+SR.QuickLive = QuickLive
 
 SR.LIVE_KEEP = 0.9      -- a walk planned again on the way takes over only at most this share of the old one's length
                         -- (round 25: was 0.97; + LIVE_KEEP_YD, LIVE_HOLD)
@@ -1544,6 +1854,7 @@ local function RouteLeft(route, i, player)
     end
     return total
 end
+SR.RouteLeft = RouteLeft
 local function KeepOld(old, t, room, route, player)
     if not (old and old.target == t and old.how == "live" and old.room == room and old.route and old.route.lw) then
         return false
@@ -1628,6 +1939,8 @@ local function NewPlan(t, player, indoors, room, why, snapped)
     local route, how, job, args = SR.Plan(t, player.map, player.x, player.y, indoors,
         (snapped or onChain) and room or nil, WalkProgress(old, t))
     SR.planOnWay, SR.planFirst = nil, nil
+    -- (recorder N3: count only) a finished search that found no way (not one stopped at its node cap)
+    if job and job.done and job.partial and not job.cap and not job.capped and ns.Gather and ns.Gather.ArrowLost then ns.Gather.ArrowLost("w") end
     -- (round 17: also just off a lift, when the walk you had isn't kept: Thunder Bluff's top was led
     -- straight at the goal into the landing's rail while the long walk was found)
     if job and not job.done and (how == "straight" or (args and args.pre))
@@ -1851,6 +2164,11 @@ end
 function SR.Aim(t, map, x, y)
     if not (t and SR.On()) or SR.straightFor == t then return t, nil end
     if not (Num(map) and Num(x) and Num(y)) then return t, nil end
+    -- (2026-12-07) the steady arrow (the default mode): one fixed point per stage (Engine\Stages.lua)
+    local Stg = ns.Stages
+    -- (2026-12-11, corpse run) a ghost's own trail (t.trail) is led here by its walk, not by the steady stages
+    if Stg and Stg.Steady() and not t.trail then return Stg.Aim(t, map, x, y) end
+    if SR.state and SR.state.steady then SR.state = nil end
     SR.stats.polls = SR.stats.polls + 1
     local player = { map = map, x = x, y = y }
     local pc, pwx, pwy = World(player)
@@ -1934,12 +2252,16 @@ function SR.Aim(t, map, x, y)
             room = st.room
             st.pendRoom, st.pendN = nil, 0
         elseif expected then
+            -- (phase 11: a plan kept as it was - led along a ramp / the stairs - follows on in this read: at the stairs'
+            -- foot inside a house the foot was aimed at once more)
+            local was = st
             st = NewPlan(t, player, indoors, room, "room", snapped)
-            follow = false
+            follow = st == was
         elseif st.pendN >= SR.ROOM_POLLS and now - st.roomAt >= SR.ROOM_EVERY then
+            local was = st
             st = NewPlan(t, player, indoors, room, "room", snapped)
             st.roomAt = now
-            follow = false
+            follow = st == was
         end
     else
         st.pendRoom, st.pendN = nil, 0
@@ -1962,6 +2284,8 @@ function SR.Aim(t, map, x, y)
         st.liveJob = nil
         local why = st.liveWhy
         st.liveWhy = nil
+        -- (recorder N3: count only) the background search found no way (not stopped at its node cap)
+        if job.partial and not job.cap and not job.capped and ns.Gather and ns.Gather.ArrowLost then ns.Gather.ArrowLost("w") end
         -- (round 16) on a tower's ramp meanwhile: the new walk only when it holds the ramp point you are led to (down
         -- the ramp: the walk on from its foot), from that point on
         local cur = st.route and st.route[st.i]
@@ -2192,11 +2516,13 @@ function SR.Aim(t, map, x, y)
             end
         end
     end
+    -- (2026-12-10, Azshara hang) only the search this plan waits for stays queued (LiveWalk KeepOnly)
+    if LWk and LWk.KeepOnly then LWk.KeepOnly(st.liveJob) end
     local p = st.route[st.i]
     if not p or p.goal then return t, nil end
     -- (round 25) aimed a little ahead along the walk; the point (progress, hint, pulse) stays p
     local a = Ahead(st, player, indoors) or p
-    return a, { via = true, point = p, hint = SR.Hint(p), kind = p.kind, left = #st.route - st.i,
+    return a, { via = true, point = p, hint = SR.Hint(p, st.route[st.i + 1]), kind = p.kind, left = #st.route - st.i,
         goalYards = Left(st, player), route = st.route, index = st.i }
 end
 
@@ -2208,12 +2534,42 @@ end
 
 function SR.Reset()
     SR.state, SR.unseenAt = nil, nil
+    SR.ForgetLive()
 end
 
 -- ------------------------------------------------------------------ texts
-function SR.Hint(p)
+-- nxt = the route point after p (routing K, arrow extras A4): a lift ride says up / down (the two landings' heights)
+-- and the other end's map name; a cave mouth whose next point is in a named room says "Into <place>". No name / no
+-- height: the point's own text as before.
+-- A place name used inside a sentence starts with a small article ("Into the Den", "down to the Barrens"); only a
+-- whole leading word "The" / "A" / "An" changes, so "Theramore Isle" stays as it is. The one helper for every place
+-- slot in a sentence (lift / cave hints here, Arrow "Go to {zone}" / "Stay aboard - to {place}", TravelPick's
+-- fly / boat / zeppelin / tram / gossip / hearth lines); anything that is not a string comes back unchanged.
+local ARTICLE = { The = "the", A = "a", An = "an" }
+function SR.InSentence(place)
+    if type(place) ~= "string" then return place end
+    local w, rest = place:match("^(%a+)( .+)$")
+    if w and ARTICLE[w] then return ARTICLE[w] .. rest end
+    return place
+end
+
+function SR.Hint(p, nxt)
     local L = ns.L
     if type(p) ~= "table" then return nil end
+    if type(nxt) == "table" and ns.U and ns.U.Fill then
+        if p.kind == "lift" and nxt.kind == "lift" and Num(p.z) and Num(nxt.z) and p.z ~= nxt.z then
+            local up = nxt.z > p.z
+            local place = nxt.map ~= p.map and ns.Compat and ns.Compat.MapName and ns.Compat.MapName(nxt.map) or nil
+            if type(place) == "string" and place ~= "" and L.VIA_LIFT_UP then
+                return ns.U.Fill(up and L.VIA_LIFT_UP or L.VIA_LIFT_DOWN, { place = SR.InSentence(place) })
+            end
+            if L.VIA_LIFT_UP_HERE then return up and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE end
+        elseif p.kind == "cave" and nxt.room and nxt.room ~= p.room and L.VIA_CAVE_INTO then
+            local r = SR.rooms and SR.rooms[nxt.room]
+            local place = r and rawget(r, "subzone")
+            if type(place) == "string" and place ~= "" then return ns.U.Fill(L.VIA_CAVE_INTO, { place = SR.InSentence(place) }) end
+        end
+    end
     local en = ns.Locale and ns.Locale.en or {}
     if p.hint and en[p.hint] ~= nil then return L[p.hint] end
     local key = "VIA_KIND_" .. (p.kind or "path"):upper()
@@ -2232,7 +2588,7 @@ function SR.RouteText()
     for k = st.i, #st.route do
         local p = st.route[k]
         if p.goal then goal = ns.L.VIA_GOAL break end
-        local h = SR.Hint(p)
+        local h = SR.Hint(p, st.route[k + 1])
         if h ~= parts[#parts] then parts[#parts + 1] = h end
     end
     if #parts > SR.ROUTE_PARTS then
@@ -2245,5 +2601,5 @@ function SR.RouteText()
 end
 
 if ns.Bus and ns.Bus.On then
-    ns.Bus.On("SettingsChanged", SR, function(_, key) if key == "smartArrow" then SR.Reset() end end, "ui", 70)
+    ns.Bus.On("SettingsChanged", SR, function(_, key) if key == "smartArrow" or key == "arrowMode" then SR.Reset() end end, "ui", 70)
 end

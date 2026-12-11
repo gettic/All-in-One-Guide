@@ -19,12 +19,14 @@ function HS.Set(d, v)
     HS.Show(d)
 end
 
--- One control shows the saved value.
+-- One control shows the saved value (on its Settings page and, when it's there, on the search page).
 function HS.Show(d)
-    local c = HS.controls[d.key]
-    if not c then return end
     -- (a change waiting for the end of combat shows its new value, not the old one)
-    c.ctl:Set(ns.Settings.Shown(d.key))
+    local c = HS.controls[d.key]
+    if c then c.ctl:Set(ns.Settings.Shown(d.key)) end
+    local HSe = ns.HubSearch
+    local s = HSe and HSe.controls and HSe.controls[d.key]
+    if s and s.ctl then s.ctl:Set(ns.Settings.Shown(d.key)) end
 end
 
 local function HelpLine(parent, width, text)
@@ -35,8 +37,9 @@ local function HelpLine(parent, width, text)
     return fs
 end
 
--- One setting's row; returns its height.
-local function Row(parent, width, y, d)
+-- One setting's row; returns its height (and the row's parts). `store` = where the control is kept (default
+-- HS.controls; the search page keeps its own, HubSearch.controls).
+local function Row(parent, width, y, d, store)
     local tip = ns.SettingsUI.Tooltip(d)
     local c = { kind = d.kind, d = d }
     local labelText = L()[d.label] or d.key
@@ -69,11 +72,13 @@ local function Row(parent, width, y, d)
     c.help = HelpLine(parent, width - helpX, L()[d.tip] or "")
     c.help:SetPoint("TOPLEFT", parent, "TOPLEFT", helpX, -(y + rowH + gap))
     local helpH = math.max(Th.LineHeight("goal"), c.help:GetStringHeight() or 0)
-    HS.controls[d.key] = c
-    HS.Show(d)
-    return rowH + gap + helpH + 10
+    store = store or HS.controls
+    store[d.key] = c
+    c.ctl:Set(ns.Settings.Shown(d.key))
+    return rowH + gap + helpH + 10, c
 end
 HS.HELP_GAP = 4
+HS.Row = Row   -- (basics batch: the settings search page shows the real controls)
 
 local function ResetRow(parent, y, label, fn)
     local t = K.Text(parent, "step", "text")

@@ -54,6 +54,7 @@ ns.Theme.Register("Dark", {
     ["color.arrowAhead"] = { "#43D18C", 1 },
     ["color.arrowSide"] = { "#E8C547", 1 },
     ["color.arrowBehind"] = { "#F0625A", 1 },
+    ["color.arrowExact"] = { "#9CFFD0", 1 },  -- (2026-12-11) within 4 degrees of straight ahead: a lighter, brighter green
     ["color.arrived"] = { "#43D18C", 1 },
     ["color.arrivedText"] = { "#7FE3AE", 1 },
     ["color.notice"] = "=text",
@@ -88,6 +89,9 @@ ns.Theme.Register("Dark", {
     ["color.arrowVia"] = { "#5CC8F0", 1 },    -- the arrow
     ["color.arrowHunt"] = { "#F0A65C", 1 },   -- the arrow while it leads round a hunt loop
     ["color.viaText"] = { "#8FD8F5", 1 },     -- "Through the abbey door" under the distance
+    -- (2026-12-11 look polish, the user: "Make '+1' a bit brighter") the "+2" after it: a grey a step lighter than
+    -- text.dim, still clearly darker and greyer than the blue hint
+    ["color.viaPlus"] = { "#A9A9B0", 1 },
     -- path line (UI\PathLine.lua): dots along the arrow's way on the world map and the minimap
     ["color.pathNow"] = "=arrowVia",          -- the leg the arrow points along now
     ["color.pathLater"] = { "#5CC8F0", 0.55 },  -- the legs after it
@@ -100,6 +104,15 @@ ns.Theme.Register("Dark", {
     -- the target button's "tagged by another" lines under the step (UI\TargetButton.lua TB.TapLines)
     ["color.tagWarn"] = "=wait",              -- line 1: amber
     ["color.tagHint"] = "=counter",           -- line 2: grey
+    -- basics batch P1: the elite / group / dangerous warning line and its " · Elite" tags (CB: orange via notice.danger)
+    ["color.tagDanger"] = "=notice.danger",
+    -- basics batch P7 / P18: quest and mob level by difficulty (classic rules: red >= +5, orange +3/+4, yellow -2..+2,
+    -- green down to the grey line, grey under it)
+    ["color.diff.red"] = { "#FF4A3D", 1 },
+    ["color.diff.orange"] = { "#FF8C33", 1 },
+    ["color.diff.yellow"] = { "#F2D64B", 1 },
+    ["color.diff.green"] = { "#4CC35E", 1 },
+    ["color.diff.grey"] = { "#9A9A9A", 1 },
     ["color.minimap"] = "=white",             -- the minimap button while the guide is shown
     ["color.minimapDim"] = { "#999999", 1 },  -- ... and while it is hidden
     ["color.thumb"] = "=accent",              -- Hub scroll thumb
@@ -232,6 +245,10 @@ ns.Theme.Register("Dark", {
     ["size.bar"] = 6,
     ["size.barSmall"] = 5,
     ["size.arrow"] = 64,
+    -- (2026-12-11 arrow extras) the arrived look: centre dot, ring breath, one ripple
+    ["size.arrivedDot"] = 10,          -- the still dot in the ring's middle
+    ["size.arrivedBreathPct"] = 106,   -- the ring breathes between 100 % and this (look polish: 110 -> 106)
+    ["size.arrivedRipplePct"] = 170,   -- the ripple grows from 100 % to this while it fades
     ["size.stepLines"] = 3,       -- next steps under the step block (the "lines" setting's default; the grip changes it)
     ["size.smallLines"] = 5,      -- in small mode
     ["size.border"] = 1,
@@ -286,7 +303,9 @@ ns.Theme.Register("Dark", {
     ["alpha.hover"] = 0.35,       -- the minimap button's highlight
     ["alpha.pulseLow"] = 0.4,     -- the step button's reminder glow pulses between this and 1
     ["alpha.arrowPulseLow"] = 0.35,  -- smart arrow: the arrow dips to this and back when a door / gate is passed
-    ["alpha.npcDim"] = 0.45,      -- NPC talk helper: a quest row that isn't on your route (still clickable)
+    ["alpha.arrivedBreathLow"] = 0.8,     -- the breathing ring's faintest point (look polish: 0.6 looked greyed out)
+    ["alpha.arrivedRippleStart"] = 0.8,   -- the ripple starts this solid and fades to 0
+    ["alpha.npcDim"] = 0.45,     -- NPC talk helper: a quest row that isn't on your route (still clickable)
     ["file.itemUnknown"] = "Interface\\Icons\\INV_Misc_QuestionMark",  -- step button: item icon not known yet
 
     -- slot keys (resolved by Theme\Media.lua)
@@ -330,6 +349,10 @@ ns.Theme.Register("Dark", {
     ["slot.state.error"] = "glyph.state.error",
     ["slot.arrow"] = "tex.arrow",
     ["slot.arrived"] = "tex.arrived",
+    ["slot.arrivedDot"] = "glyph.pin.mini",   -- (2026-12-11) our own round dot, tinted color.arrived
+    -- (look polish) plain rings for the ripple and the breath (no second tick); a theme without them uses slot.arrived
+    ["slot.arrivedRipple"] = "glyph.pin.ring",
+    ["slot.arrivedBreath"] = "glyph.pin.ring",
     ["slot.logo"] = "tex.logo",
     ["slot.logo.title"] = "tex.logo.title",   -- 16 px title-bar logo (logo_64 shrunk 4:1 looked jagged)
     -- v0.2 art
@@ -404,5 +427,12 @@ ns.Theme.Register("Dark", {
     -- motion (seconds; 0 with reduced motion)
     ["motion.flash"] = 0.7,
     ["motion.pulse"] = 1.0,       -- one loop of the step button's glow pulse (low -> 1 -> low)
+    ["motion.arrivedBreath"] = 1.2,   -- the arrived ring: one breath in (and the same out), looping while you're there
+    ["motion.arrivedRipple"] = 0.8,   -- ... its one ripple on arrival
     ["motion.arrowPulse"] = 0.3,  -- smart arrow: one arrow pulse (1 -> low -> 1) when a door / gate is passed
+
+    -- flags (true / false): what the theme's art already has
+    -- (2026-12-11 arrow extras look polish) the arrived art (arrived.tga) has its own tick in the middle: no centre
+    -- dot on top of it, and only a plain ring (slot.arrivedBreath) breathes so the tick stays still
+    ["flag.arrivedHasTick"] = true,
 })

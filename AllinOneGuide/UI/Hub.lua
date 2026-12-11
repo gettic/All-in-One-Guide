@@ -34,7 +34,8 @@ function Hub.Rows()
         if p.group then
             kids[p.group] = kids[p.group] or {}
             table.insert(kids[p.group], p)
-        else
+        elseif not p.hidden then
+            -- (basics batch: `hidden` pages have no nav row; reached from a button or a slash word)
             top[#top + 1] = p
         end
     end

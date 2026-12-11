@@ -15,12 +15,15 @@ Cd.KEYS = { level = "number", class = "set", race = "set", faction = "set", sex 
     -- v0.2: item=<id>[:<count>] = that many in the bags (a read-only count; optional steps only, packcheck)
     item = "item",
     -- v0.2: skill=firstaid>=50 / skill=firstaid<50 (a read-only skill rank; unknown = false)
-    skill = "skill" }
+    skill = "skill",
+    -- basics batch P14 (2026-12-10): ammo<200 = fewer than 200 arrows / bullets (the ammo slot's count over bags and
+    -- quiver); false when the character uses no ammo or it can't be read (restock rows only show when it matters)
+    ammo = "number" }
 -- skill names the condition knows, and their skill line ids (SkillLineAttributes.skillID)
 Cd.SKILLS = { firstaid = 129 }
 Cd.GOALS = { done = "id", inlog = "id", ready = "id", item = "item" }
 -- keys whose answer can change while playing (everything else is cached per character)
-Cd.DYNAMIC = { level = true, flag = true, done = true, inlog = true, ready = true, item = true, skill = true }
+Cd.DYNAMIC = { level = true, flag = true, done = true, inlog = true, ready = true, item = true, skill = true, ammo = true }
 
 local function Tokens(s)
     local t, i, n = {}, 1, #s
@@ -176,6 +179,13 @@ local function Eval(a, ctx)
         local n, c = a.num, a.cmp
         if c == "=" then return lv == n elseif c == ">=" then return lv >= n elseif c == "<=" then return lv <= n
         elseif c == ">" then return lv > n else return lv < n end
+    elseif key == "ammo" then
+        local f = ctx.ammo
+        local have = f and f()
+        if type(have) ~= "number" then return false end
+        local n, c = a.num, a.cmp
+        if c == "=" then return have == n elseif c == ">=" then return have >= n elseif c == "<=" then return have <= n
+        elseif c == ">" then return have > n else return have < n end
     elseif key == "sex" then
         for _, v in ipairs(a.values) do if SEX[v:lower()] == ctx.sex then return true end end
         return false

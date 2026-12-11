@@ -7,7 +7,8 @@
 -- Both files are read as data only (tools/import/luadata.lua, no code runs).
 -- Run (from the repository folder):
 --   luajit tools/gatherdiff.lua --gather <merged.lua> --facts <facts.lua> [--far 3] [--out <diff.txt>]
---     [--reactions <file>]   (kind react base facts; private: only a path inside the git-ignored notes folder is accepted)
+--     [--reactions <file>]   (kind react base facts; private: only a path inside the git-ignored notes folder is accepted;
+--     --out too: the list holds collected data such as floors and falls)
 -- As a library: local GD = assert(loadfile("tools/gatherdiff.lua"))("--lib", "<tools folder>")
 local args = { ... }
 local here = (args[1] == "--lib" and args[2]) or (arg and arg[0] and arg[0]:match("^(.*)[/\\][^/\\]+$")) or "tools"
@@ -63,7 +64,79 @@ function GD.Diff(gather, facts, opts)
             GD.Rev6(r, facts, Say, opts)
         end
     end
+    for _, l in ipairs(GD.Floors(gather)) do out[#out + 1] = l end
     table.sort(out)
+    return out
+end
+
+-- ------------------------------------------------------------------ floors and falls (recorder rev 9)
+-- For the arrow keeper (recorder floor): per map cell, the floors real players were seen on (walk edge ends
+-- "a_b:f0:f1", ind cells "c:f1" with their indoors / outdoors counts) where 2+ floors were seen, and every merged fall
+-- (kind ledge: from cell, to cell, about dz yd). The keeper compares these with the walking map's layers there (is the
+-- top layer walked; is there a fall where the map has no way down). PRIVATE: lines from collected data (the tool's
+-- --out only takes a private path).
+local function CellXY(c) return math.floor(c / 1000) / 2 + 0.25, (c % 1000) / 2 + 0.25 end
+local function Unpack(s)
+    local out = {}
+    for part in tostring(s or ""):gmatch("[^,]+") do
+        local entry, letters = part:match("^(.-)/(.*)$")
+        if entry then
+            local t = {}
+            for l, n in letters:gmatch("(%a)(%d+)") do t[l] = (t[l] or 0) + tonumber(n) end
+            out[entry] = t
+        end
+    end
+    return out
+end
+function GD.Floors(gather)
+    local cells, order, out = {}, {}, {}
+    local function Cell(m, c)
+        local key = m .. ":" .. c
+        local e = cells[key]
+        if not e then e = { m = m, c = c, fl = {} } cells[key] = e order[#order + 1] = key end
+        return e
+    end
+    local function Add(m, c, f, n, i, o)
+        local e = Cell(m, c).fl
+        local x = e[f] or { n = 0, i = 0, o = 0 }
+        e[f] = x
+        x.n, x.i, x.o = x.n + (n or 0), x.i + (i or 0), x.o + (o or 0)
+    end
+    for _, r in ipairs(gather) do
+        if r.k == "walk" and r.m and r.ed then
+            for entry, l in pairs(Unpack(r.ed)) do
+                local a, b, fa, fb = entry:match("^(%d+)_(%d+):f(%d+):?f?(%d*)$")
+                if a then
+                    local n = (l.f or 0) + (l.r or 0) + (l.s or 0) + (l.u or 0)
+                    Add(r.m, tonumber(a), tonumber(fa), n)
+                    Add(r.m, tonumber(b), tonumber(fb) or tonumber(fa), n)
+                end
+            end
+        elseif r.k == "ind" and r.m and r.cs then
+            for entry, l in pairs(Unpack(r.cs)) do
+                local c, f = entry:match("^(%d+):f(%d+)$")
+                if c then Add(r.m, tonumber(c), tonumber(f), 0, l.i, l.o) end
+            end
+        elseif r.k == "ledge" and r.m and r.pa and r.pb then
+            local x, y = CellXY(r.pa)
+            out[#out + 1] = ("fall at map %d cell %d (%.2f,%.2f) -> cell %d: about %s yd down, %d times"):format(r.m, r.pa,
+                x, y, r.pb, tostring(r.dz or "?"), r.n or 0)
+        end
+    end
+    for _, key in ipairs(order) do
+        local e, fs = cells[key], {}
+        for f in pairs(e.fl) do fs[#fs + 1] = f end
+        if #fs >= 2 then
+            table.sort(fs)
+            local parts = {}
+            for _, f in ipairs(fs) do
+                local x = e.fl[f]
+                parts[#parts + 1] = ("floor %d x%d (indoors %d / outdoors %d)"):format(f, x.n, x.i, x.o)
+            end
+            local x, y = CellXY(e.c)
+            out[#out + 1] = ("floors at map %d cell %d (%.2f,%.2f): %s"):format(e.m, e.c, x, y, table.concat(parts, ", "))
+        end
+    end
     return out
 end
 
@@ -114,6 +187,20 @@ function GD.Rev6(r, facts, Say, opts)
         Say("addon error in %s x%d: %s at %s (%s)", who, n, tostring(r.msg), tostring(r.at), tostring(r.stk or ""))
     elseif k == "react" then
         GD.React(r, facts, Say, opts)
+    elseif k == "reach" and r.npc and r.pa then
+        -- (2026-12-07, N1) where players really reach an NPC: a spot far from every known spawn is worth a look
+        -- (cell = x index * 1000 + y index, index = map % * 2); the floor is for the arrow checks (arrow-keeper)
+        local x, y = math.floor(r.pa / 1000) / 2 + 0.25, (r.pa % 1000) / 2 + 0.25
+        local npc = (facts.npcs or {})[r.npc]
+        local far = (opts and opts.far) or GD.FAR
+        if npc and not Near(npc.spawns, r.m, x, y, far) then
+            Say("NPC %d: reached at %d %.2f,%.2f (%s), far from every known spawn (%d times)", r.npc,
+                r.m or 0, x, y, r.inb == 1 and "indoors" or (r.inb == 0 and "outdoors" or "indoors unknown"), n)
+        end
+    elseif k == "alost" and n >= min then
+        -- (2026-12-07, N3) where the arrow got lost (w no way / r planned again and again / t players walked away)
+        local why = ({ w = "no way found", r = "planned again and again", t = "players walked away from it" })[r.why]
+        Say("arrow lost at map %d cell %s: %s, %d times", r.m or 0, tostring(r.pa), why or tostring(r.why), n)
     elseif k == "leg" and (r.sec or 0) > 0 then
         Say("stretch %s from %s: %d XP per hour over %d steps (levels %s-%s)", tostring(r.pk), tostring(r.s),
             r.xph or math.floor((r.xp or 0) / r.sec * 3600), r.ns or 0, tostring(r.lo), tostring(r.hi))
@@ -152,11 +239,17 @@ end
 
 -- The PRIVATE reactions file the danger build may read (the user, 2026-12-04: "Keep it all private, so only we can use
 -- it."): only base facts (no reputation-driven or PvP-flag ones), creature id -> { A = bucket, H = bucket, aggro side }.
--- It is written only inside the git-ignored notes folder; any other path is refused so it can never land in packs-src
--- or the addon.
+-- It may only go into a private, git-ignored folder: a path inside a public folder (the addons, tools, packs-src,
+-- art-src) or a bare file name in the project root is refused, so it can never land in packs-src or the addon.
+GD.PUBLIC_DIRS = { "tools", "packs-src", "art-src" }
 function GD.ReactionsOk(path)
-    local p = tostring(path or ""):gsub("\\", "/"):lower()
-    return p:find("^plans/") ~= nil or p:find("/plans/") ~= nil
+    local p = tostring(path or ""):gsub("\\", "/"):gsub("^%./", ""):lower()
+    if p == "" or not p:find("/") then return false end
+    for seg in p:gmatch("[^/]+") do
+        if seg:find("^allinoneguide") then return false end
+        for _, d in ipairs(GD.PUBLIC_DIRS) do if seg == d then return false end end
+    end
+    return true
 end
 function GD.ReactionsText(gather)
     local t, ids = {}, {}
@@ -198,8 +291,13 @@ function GD.Main(a)
         if k == "--gather" or k == "--facts" or k == "--out" or k == "--far" or k == "--reactions" then o[k:sub(3)] = a[i + 1] i = i + 1 end
         i = i + 1
     end
+    -- (rev 9) the difference list holds collected data too (floors, falls): only into a private folder
+    if o.out and not GD.ReactionsOk(o.out) then
+        print("gatherdiff: --out must be a file in a private, git-ignored folder (not the addons, tools, packs-src or art-src)")
+        return false
+    end
     if o.reactions and not GD.ReactionsOk(o.reactions) then
-        print("gatherdiff: --reactions must be a file under plans\\ (private, git-ignored), e.g. plans\\data\\reactions.lua")
+        print("gatherdiff: --reactions must be a file in a private, git-ignored folder (not the addons, tools, packs-src or art-src)")
         return false
     end
     if not (o.gather and o.facts) then

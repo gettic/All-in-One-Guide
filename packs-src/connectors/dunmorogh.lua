@@ -34,8 +34,17 @@ return {
           link = { "dm-g721-530-out" }, src = "spf", confirmed = false },
         { id = "dm-g721-530-out", map = 1426, x = 72.23, y = 52.72, r = 3, kind = "door",
           link = { "dm-g721-530-in" }, src = "spf", confirmed = false },
+        -- (2026-12-07, phase 9) normal-start-dunmorogh cv-trn-av4 (Anvilmar's class trainers): a building (50
+        -- covered cells); same G18 rule (round 13 tool, arrow work phase 9); its north hall
+        -- (priest / mage trainers, roofed z393-400 at 28.4-29.06, 66.08-66.9) added by hand from the same grid
+        { id = "dm-g287-695-in", map = 1426, x = 28.75, y = 69.46, r = 3, kind = "door", inside = "dm-g287-695",
+          link = { "dm-g287-695-out" }, src = "spf", confirmed = false },
+        { id = "dm-g287-695-out", map = 1426, x = 28.91, y = 69.70, r = 3, kind = "door",
+          link = { "dm-g287-695-in" }, src = "spf", confirmed = false },
     },
     rooms = {
+        { id = "dm-g287-695", map = 1426, indoor = true, src = "spf", confirmed = false,
+          poly = { { 28.99, 69.58 }, { 28.99, 68.85 }, { 29.15, 68.85 }, { 29.15, 68.12 }, { 29.32, 68.12 }, { 29.32, 67.15 }, { 29.15, 67.15 }, { 29.15, 66.20 }, { 28.99, 66.20 }, { 28.99, 65.98 }, { 28.51, 65.98 }, { 28.51, 66.20 }, { 28.35, 66.20 }, { 28.35, 67.15 }, { 28.18, 67.15 }, { 28.18, 67.88 }, { 28.35, 67.88 }, { 28.35, 68.36 }, { 28.51, 68.36 }, { 28.51, 68.85 }, { 28.67, 68.85 }, { 28.67, 69.58 } } },
         { id = "dm-g469-518", map = 1426, indoor = true, src = "spf", confirmed = false,
           poly = { { 47.58, 53.09 }, { 47.58, 52.85 }, { 47.74, 52.85 }, { 47.74, 52.60 }, { 47.90, 52.60 }, { 47.90, 52.12 }, { 47.74, 52.12 }, { 47.74, 51.63 }, { 47.42, 51.63 }, { 47.42, 51.88 }, { 47.26, 51.88 }, { 47.26, 51.63 }, { 46.77, 51.63 }, { 46.77, 52.36 }, { 46.93, 52.36 }, { 46.93, 52.85 }, { 47.42, 52.85 }, { 47.42, 53.09 } } },
         { id = "dm-g456-522", map = 1426, indoor = true, src = "spf", confirmed = false,

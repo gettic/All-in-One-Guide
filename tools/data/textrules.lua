@@ -67,7 +67,18 @@ return {
     firstWords = { "Accept", "Turn in", "Kill", "Loot", "Collect", "Pick up", "Go", "Follow", "Leave", "Reach",
         "Use", "Fly", "Learn", "Train", "Set", "Talk to", "Get", "Cross",
         -- B2 ride steps (the window's VERB_BOAT / VERB_ZEPPELIN / VERB_TRAM)
-        "Take the boat", "Take the ferry", "Take the zeppelin", "Take the Deeprun Tram", "Take the tram" },
+        "Take the boat", "Take the ferry", "Take the zeppelin", "Take the Deeprun Tram", "Take the tram",
+        -- (2026-12-06 step-text review) tip / note steps; the window tags note steps TIP
+        "Hand in", "Keep", "Save", "Don't", "Wait", "Watch out", "Make", "Sell", "Buy", "Rest" },
+    -- (basics batch, step-text rule R1) lead-ins allowed before the step verb: background goals start "As you go, "
+    leadIns = { "As you go, " },
+    -- (2026-12-06 step-text review, rule R3) player slang in pack step texts (warning, also in strict packs): new
+    -- players don't know it. Lower-case words match whole words in any case; `packJargonExact` match case-sensitively
+    -- (compass short forms); `packJargonPatterns` are Lua patterns on the text ("10s" money).
+    packJargon = { "mob", "mobs", "pull", "pulls", "buff", "buffs", "aggro", "tank", "tag", "tagged", "ranks", "respawns",
+        "respawn", "trash", "kite", "proc", "cd", "lvl", "lvls" },
+    packJargonExact = { "NE", "NW", "SE", "SW" },   -- (single N / S / E / W left out: name initials such as "Sir S. J.")
+    packJargonPatterns = { { "%f[%w]%d+[sgc]%f[%W]", "money short form (write \"10 silver\")" } },
     -- kill / collect steps say how many and where, unless they name one target ("Kill the big scorpid")
     countVerbs = { "Kill", "Loot", "Collect", "Pick up" },
     placeWords = { "in", "at", "near", "around", "from", "by", "inside", "outside", "on", "as you go", "along" },

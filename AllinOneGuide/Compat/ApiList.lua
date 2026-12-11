@@ -87,6 +87,10 @@ ns.ApiList = {
     { id = "ItemIcon", path = "C_Item.GetItemIconByID", feature = "stepbutton", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemName", path = "C_Item.GetItemNameByID", kind = "function", secret = "args", src = "doc ItemDocumentation" },
     { id = "ItemCooldown", path = "C_Item.GetItemCooldown", kind = "function", secret = "args", src = "doc ItemDocumentation" },
+    -- (2026-12-11 arrival plan part 4) a non-quest useitem step is done on your own cast of its item's spell: the item's
+    -- spell id here, compared with UNIT_SPELLCAST_SUCCEEDED's (registered for "player" only, Engine\Arrival.lua; its
+    -- spellID may be secret = never compared)
+    { id = "ItemSpell", path = "C_Item.GetItemSpell", kind = "function", secret = "args", src = "doc ItemDocumentation (spellName, spellID; nilable)" },
     -- v0.3.1 P3 smart travel pick: spell cooldowns (SecretWhenCooldownsRestricted) and the run speed (SecretWhenUnitStatsRestricted)
     { id = "SpellCooldown", path = "C_Spell.GetSpellCooldown", kind = "function", secret = "returns", src = "doc SpellDocumentation (SpellCooldownInfo, MayReturnNothing)" },
     { id = "UnitSpeed", path = "GetUnitSpeed", kind = "function", secret = "returns", src = "doc UnitDocumentation" },
@@ -99,6 +103,12 @@ ns.ApiList = {
     { id = "TaxiAllNodes", path = "C_TaxiMap.GetAllTaxiNodes", kind = "function", src = "doc TaxiMapDocumentation" },
     { id = "BindingKey", path = "GetBindingKey", kind = "function", src = "xml Blizzard_ActionBar\\Shared\\ActionButton.lua" },
     { id = "PlaySound", path = "PlaySound", kind = "function", src = "doc SoundDocumentation" },
+    -- basics batch Q14 (2026-12-10): the chat tab setting shows the tab's name ("3: Loot")
+    { id = "ChatWindowInfo", path = "GetChatWindowInfo", kind = "function",
+        src = "xml Blizzard_ChatFrameBase\\Mainline\\FloatingChatFrame.lua:461 (1st return = name)" },
+    -- basics batch P14: the ammo= condition (does the ranged weapon need ammo; the count is InvCount slot 0)
+    { id = "UnitUsesAmmo", path = "UnitUsesAmmo", kind = "function",
+        src = "xml Blizzard_UIPanels_Game\\Camelot\\PaperDollFrame.lua:1517" },
 
     -- v0.2 M3: the corpse arrow
     { id = "UnitIsGhost", path = "UnitIsGhost", kind = "function", src = "doc UnitDocumentation" },
@@ -202,7 +212,7 @@ ns.ApiList = {
     -- rev 8 recorder data gaps (Data\GatherWorld.lua, Data\GatherFacts.lua; the data gaps tos check): read only, report
     -- only (a missing one just records less). Checked 2026-12-05 in the Forever 16001 Blizzard_APIDocumentationGenerated
     -- / FrameXML copy.
-    { id = "UnitPosition", path = "UnitPosition", kind = "function", secret = "args", src = "doc UnitDocumentation:2714 (3rd = z; nil / restricted in instances: self-test probe)" },
+    { id = "UnitPosition", path = "UnitPosition", kind = "function", secret = "args", src = "doc UnitDocumentation:2714 (x, y only; 3rd = z is always 0, never read; nil / restricted in instances)" },
     { id = "Falling", path = "IsFalling", kind = "function", secret = "args", src = "doc UnitDocumentation:405" },
     { id = "Submerged", path = "IsSubmerged", kind = "function", secret = "args", src = "doc UnitDocumentation:450" },
     { id = "CheckInteract", path = "CheckInteractDistance", kind = "function", secret = "args", src = "doc PlayerScriptDocumentation:114 (hostile NPCs only, tos A13; blocked = ADDON_ACTION_BLOCKED -> level only)" },

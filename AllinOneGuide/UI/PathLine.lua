@@ -775,7 +775,7 @@ ns.Bus.On("Login", PL, function()
         end
     end, "pathline", 95)
     ns.Bus.On("SettingsChanged", PL, function(_, key)
-        if key == "pathMap" or key == "pathMinimap" or key == "smartArrow" or key == "arrow" then Later() end
+        if key == "pathMap" or key == "pathMinimap" or key == "smartArrow" or key == "arrowMode" or key == "arrow" then Later() end
     end, "pathline", 95)
     Later()
 end, "pathline", 86)

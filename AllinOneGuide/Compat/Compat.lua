@@ -1149,6 +1149,15 @@ function Co.SpellIcon(spellID)
     return v
 end
 
+-- (2026-12-11 arrival) the spell an item casts when used (C_Item.GetItemSpell: name, id), or nil. Plain numbers only.
+function Co.ItemSpell(itemID)
+    local f = F.ItemSpell
+    if not f or type(itemID) ~= "number" then return nil end
+    local ok, _, id = pcall(f, itemID)
+    if not ok or Secret(id) or type(id) ~= "number" or id <= 0 then return nil end
+    return id
+end
+
 -- v0.3.1 P3: the player's run speed and current speed in yards / second (GetUnitSpeed "player");
 -- nil when unknown (SecretWhenUnitStatsRestricted, odd or no API). Never estimated around a secret.
 function Co.RunSpeed()
@@ -1161,16 +1170,8 @@ function Co.RunSpeed()
 end
 
 -- ------------------------------------------------------------------ rev 8 recorder reads (the data gaps)
--- The player's height (UnitPosition's 3rd return, yards); nil when missing, restricted (instances), secret or odd.
--- The self-test probe reads it too (GatherWorld's self-check line).
--- (UnitPosition is read here only, and only for "player": privacy.lua keeps it out of every other file)
-function Co.UnitZ()
-    local f = F.UnitPosition
-    if not f then return nil, "missing" end
-    local ok, _, _, z = pcall(f, "player")
-    if not ok or Secret(z) or type(z) ~= "number" then return nil, "unknown" end
-    return z
-end
+-- (UnitPosition is read here only, and only for "player": privacy.lua keeps it out of every other file. Its 3rd
+-- return, the height, is never read: always 0 on 16001, warcraft.wiki.gg API_UnitPosition; rev 9 of the recorder.)
 -- The player's own world x, y (yards; for a distance only, never saved); nil when missing, restricted or secret.
 function Co.UnitXY()
     local f = F.UnitPosition
@@ -1286,6 +1287,36 @@ function Co.BindingKey(command)
     local v = f(command)
     if Secret(v) or type(v) ~= "string" then return nil end
     return v
+end
+
+-- basics batch Q14: the name of chat tab n (ChatFrame1..10, "Loot"), or nil when unknown / unnamed.
+function Co.ChatTabName(n)
+    local f = F.ChatWindowInfo
+    if not f or type(n) ~= "number" then return nil end
+    local ok, name = pcall(f, n)
+    if not ok or Secret(name) or type(name) ~= "string" or name == "" then return nil end
+    return name
+end
+
+-- basics batch P14: arrows / bullets the character has (the ammo slot's count = that ammo over bags and quiver,
+-- INVSLOT_AMMO 0); 0 when the ranged weapon needs ammo and none is in the slot; nil when it needs none or can't be read.
+function Co.AmmoCount()
+    local uses = F.UnitUsesAmmo
+    local needs
+    if uses then
+        local ok, v = pcall(uses, "player")
+        if ok and not Secret(v) and v ~= nil then needs = v and true or false end
+    end
+    if needs == false then return nil end
+    local idf, cf = F.InvItemID, F.InvCount
+    if not cf then return nil end
+    if idf then
+        local ok, id = pcall(idf, "player", 0)
+        if ok and not Secret(id) and id == nil then return needs and 0 or nil end
+    end
+    local ok, n = pcall(cf, "player", 0)
+    if not ok or Secret(n) or type(n) ~= "number" then return nil end
+    return n
 end
 
 -- Plays a built-in sound kit (only ever when the player turned reminder sounds on).

@@ -51,7 +51,7 @@ local LW = {
     NEAR_CELLS = 3,      -- cells: a goal a full search couldn't reach but got this near to: walked to that cell next time
     near = {},           -- "cont:goal cell" -> the nearest node an earlier full search reached
     REACH = 6,           -- cells: a move farther than this between two reads (a hearth, a flight) forgets the surface
-    stats = { jobs = 0, slices = 0, expanded = 0, worstMs = 0, decoded = 0, found = 0, partial = 0 },
+    stats = { jobs = 0, slices = 0, expanded = 0, worstMs = 0, decoded = 0, found = 0, partial = 0, heavy = 0, dropped = 0 },
 }
 ns.LiveWalk = LW
 
@@ -172,6 +172,8 @@ end }
 
 function LW.On()
     local S = ns.Settings
+    -- (2026-12-07) off only with the straight arrow (Settings S.ArrowMode; an old save's smart arrow off = straight)
+    if S and S.ArrowMode then return S.ArrowMode() ~= "straight" end
     if S and S.Get and S.Get("smartArrow") == false then return false end
     return true
 end
@@ -196,6 +198,17 @@ function LW.Forget() LW.here = nil end
 LW.pending = {}
 function LW.Drop(job)
     if job then LW.pending[job] = nil end
+end
+-- (2026-12-10, Azshara hang) only the searches the arrow still holds stay queued (a, b: those jobs; nil = none). A
+-- chain built again while its search ran (stuck / floor / reached, the old chain kept) left the new search queued
+-- with no owner; the frame driver runs the oldest first, so hundreds piled up (Ashenvale 54.9,53.0: 484 waiting)
+-- and the one the arrow waited for never got a slice - the arrow never got its walk, the searching never stopped.
+LW.KEEP_ONLY = true
+function LW.KeepOnly(a, b)
+    if not LW.KEEP_ONLY then return end
+    for job in pairs(LW.pending) do
+        if job ~= a and job ~= b then LW.pending[job] = nil end
+    end
 end
 
 -- The search code ships in the walking-map addon (AllinOneGuide_WalkMap\LiveSearch.lua, loaded first there): it

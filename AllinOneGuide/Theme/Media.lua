@@ -158,7 +158,9 @@ end }
 -- look size as the old Arial Narrow), line: on the line height, numbers: the font for outlined number texts.
 Md.FONTS = {
     opensans = { file = "fonts\\OpenSans.ttf", scale = 0.9, line = 1 },
-    dyslexic = { file = "fonts\\AOGReadable.ttf", scale = 0.75, line = 1.15, numbers = "opensans" },
+    -- (2026-12-11, the user: "Make Readable font bigger") 0.75 -> 0.85: its x-height (0.56 em) then matches Open
+    -- Sans x0.9 (0.54 em) within 2 %; it is about 30 % wider, so lines wrap sooner
+    dyslexic = { file = "fonts\\AOGReadable.ttf", scale = 0.85, line = 1.15, numbers = "opensans" },
     classic = { game = "Fonts\\FRIZQT__.TTF", scale = 0.93, line = 1 },
 }
 Md.FONT_ORDER = { "opensans", "dyslexic", "classic" }

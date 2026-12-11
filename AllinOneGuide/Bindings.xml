@@ -38,4 +38,16 @@
 	<Binding name="ALLINONEGUIDE_MENU" category="ADDONS">
 		AllinOneGuide.Binding("menu")
 	</Binding>
+	<Binding name="ALLINONEGUIDE_UNDO" category="ADDONS">
+		AllinOneGuide.Binding("undo")
+	</Binding>
+	<Binding name="ALLINONEGUIDE_SMALL" category="ADDONS">
+		AllinOneGuide.Binding("small")
+	</Binding>
+	<Binding name="ALLINONEGUIDE_ARROWNEXT" category="ADDONS">
+		AllinOneGuide.Binding("arrownext")
+	</Binding>
+	<Binding name="ALLINONEGUIDE_GUIDES" category="ADDONS">
+		AllinOneGuide.Binding("guides")
+	</Binding>
 </Bindings>

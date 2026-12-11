@@ -206,6 +206,10 @@ function GS.Start()
         GS.ReadXP()
         ns.Bus.Fire("XPChanged")
     end, "player")
+    -- basics batch P29: rested XP changes (both events in the 16001 UnitDocumentation / FrameXML) -> RestedChanged
+    local function Rested() ns.Bus.Fire("RestedChanged") end
+    E.On("UPDATE_EXHAUSTION", GS, Rested, "player")
+    E.On("PLAYER_UPDATE_RESTING", GS, Rested, "player")
     -- The client sends PLAYER_DEAD (dead, not a ghost), PLAYER_ALIVE at the release (still dead, now a ghost)
     -- and PLAYER_UNGHOST; DeadChanged fires when dead OR ghost changes, so the release is seen too.
     local function Dead()

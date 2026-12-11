@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.7.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.9.
 
 ## What you get
 
@@ -17,12 +17,12 @@ Normal leveling routes from level 1 to 60, for both factions.
 - Alliance 20-30 reaches about level 30 for night elves too (a Darkshore and Wetlands prospector chain, Redridge quests). New Duskwood quests for everyone.
 - First pass: in places your level may run a bit behind the route. Version 0.3.0 goes over every route.
 - Routes avoid grinding. A short, optional "keep killing until it drops" step appears only when the item starts a quest chain.
-- When a route ends, an end card shows the level you reached and a **Play next** button. It opens the route that goes on from there, at the right step. The Guides page has the same card. Click it yourself; nothing opens by itself.
+- When a route ends, an end card shows the level you reached and a **Play next** button. It opens the route that goes on from there, at the right step. The Guides page has the same card. When you finish a route while playing, the next one opens by itself after 2 seconds (after the fight, if you are in one), and Undo goes back. A routes addon that is turned off still needs your click. Switch: Steps > "Open the next guide by itself" (on by default).
 - Timed quests show the quest's time left, and escorts and events show "wait up to N min". It is only a countdown; it never does anything for you.
 - The guide follows the game itself (quest log, finished quests, level, bags, position). It only remembers which step you are on, and your skips.
 - The guide window shows only the step to do now, with its optional box under it. The arrow points to the spot.
 - Quest facts come from the Warcraft Wiki, Questie, CMaNGOS and ForeverDB (see [Credits](#credits)). They are not yet all confirmed on WoW Forever. If a step looks wrong, please [report it](#report-a-mistake).
-- Texts are in English and Danish.
+- Texts are in English only for now (see [Language](#language)).
 
 ## What it can do
 
@@ -30,17 +30,17 @@ Normal leveling routes from level 1 to 60, for both factions.
 |---|---|
 | Steps | Optional steps never block. Some steps can be done in any order. Steps that need a higher level say "in 2 levels" and return when you get there. A quest the guide passed because you were a little under its level comes back once you reach the level, as an optional extra while you are near its quest giver (or when the route goes back there); its follow-up steps come back when you take it. Quests that don't exist on WoW Forever are skipped by themselves. If you play out of order while the guide shows a walk, a flight path, a trainer or a note (or a step you picked), it moves on by itself once you do a step further on, such as taking the next quest or learning a flight path. |
 | "Only if you have it" steps | Some optional steps show only while an item is in your bags (for example "use the book if a kobold drops it"). If you loot it later, the step comes back. Optional turn-in and objective steps show only once their quest is in your quest log. In Elwynn, one short optional step (about 3 minutes, skip it any time) kills more kobold vermin until the Nibbled-On Book drops, because it starts a quest chain worth about 1,700 XP. |
-| Skips | Skip a step, or say you're not doing a quest (its follow-ups drop out too). The Undo button or `/aog undo` takes back your last skips. |
+| Skips | Skip a step, or say you're not doing a quest (its follow-ups drop out too). The Undo line stays 30 seconds and names what it takes back ("Skipped: Kill Hogger"); `/aog undo` works later too. The "Skipped steps" page (`/aog skipped`) lists your skips with **Bring back** for each. |
 | Item button | Above the window, to the right of the target buttons (on the left when it is the only one). It holds the quest item the step needs, or your hearthstone. When [smart travel](#smart-travel) finds your hearthstone or a class teleport faster, it offers that (the step's own quest item always comes first). It also shows an item that starts a quest (like the Nibbled-On Book) as soon as it is in your bags, with a yellow "!". It is offered on the steps before the step that uses it and shortly after, not only on that step. Click it to open the quest (you still press Accept); a plain mouse click works, also with the game's "cast on key down" option on. While you farm for such an item, it shows "Farming for: {item}". Its "use it now" ring is gold; red only means the item is missing. You click it; the addon never uses anything by itself. In combat it stays as it is and catches up right after. Setting: Guide window > "Item button" (on by default). `/aog selftest` says why the button is hidden. |
 | Step notes | A short dim note right under the current step's text says why the guide does it. It fills the room beside the 3D view, then goes on under the view for at most two more lines; a longer note ends in "..." and the whole text is in the step's tooltip. When the window can't grow (in combat, at the top of the screen), the note waits. Setting: Steps > "Step notes" (on by default). |
 | Item pictures | The guide window shows an item's own game icon on the current step only, never in step tooltips. The icon is a small tile at the left of the note line under the step (like the kill sword on goal lines), and at the left of the step text only when that line has no step icon (next to the 3D view). Goal lines show the item icon instead of the small square. The item's name in the step text and the note is a coloured name: hover it to see the game's item tooltip (clicking does nothing). Items a step only names in its text (like the Nibbled-On Book) get their picture too, and so do items new in WoW Forever. Setting: Steps > "Item pictures" (on by default). Item names come from the game, or from CMaNGOS (GPL) data before the game has loaded the item. |
 | "Use it now" reminders | The step button glows (and gently pulses) when the target is in range, when you are at the spot, or right after you loot the item. In the menu: off, glow, glow and text, or glow, text and sound (sound is off unless you pick it). |
 | Hints | Hearthstone (ready now or in N minutes; a warning if it is set to another inn than the route expects) and flight paths (new one here, one you lack, which place to pick on the flight map). Known flight paths are remembered per character. A flight path counts as known only when the game clearly says so or you open a flight master. When the game hides a cooldown (in combat and similar), the hearthstone or a quest item is never called ready. |
-| Arrow | One arrow for everything: your corpse after you release, then a spot another addon asks for, then a spot you picked, then the step. It turns green when you face it, yellow to the side and red behind, and shows distance as walk time or distance (meters by default; yards in Settings > Arrow > "Distance"). Setting "Arrow shows" picks distance or walk time. Every step with a place in the world gets an arrow. See [Arrow and steps](#arrow-and-steps). |
+| Arrow | One arrow for everything: your corpse after you release, then a spot another addon asks for, then a spot you picked, then the step. It turns green when you face it (a lighter green dead ahead), yellow to the side and red behind. It shows the distance along its way and the time to get there. Every step with a place in the world gets an arrow. See [Arrow and steps](#arrow-and-steps). |
 | Smart arrow | The arrow leads round fences, walls, cliffs and water, through doors, cave mouths and gates, and up and down floors, stairs and lifts. See [Smart arrow](#smart-arrow). |
 | Smart travel | For far steps the arrow says when a flight, boat, zeppelin, the tram, your hearthstone or a class teleport is clearly faster than walking. See [Smart travel](#smart-travel). |
 | Path line | The way the arrow leads you (round obstacles, through doors and cave mouths, or straight) shows as dots on the world map and the minimap. See [Path line](#path-line). |
-| Corpse arrow | Right after you release, the arrow points to your corpse, also when the graveyard is in the next zone. There is no corpse arrow when the corpse is on another continent. |
+| Corpse arrow | After you release, the arrow leads you back to your corpse the way you came. See [Corpse run](#corpse-run). |
 | Quest items | Tells you when a looted item starts a quest, and gives advice for each quest item in your bags. See [Quest items](#quest-items). |
 | First Aid | With First Aid learned, an optional box says what bandages to make and when to train. See [First Aid](#first-aid). |
 | Map pins | Pins for the current step only (an any-order group's other open stops too, at most 12) on the world map and the minimap, in the same colours as the step icons. Minimap pins follow you smoothly as you move. Click one to point the arrow there. Each kind can be turned off in the menu. |
@@ -68,11 +68,16 @@ Normal leveling routes from level 1 to 60, for both factions.
 From the top:
 
 - The title: the zone, then the current step's coordinates (for example "Elwynn Forest  50.0, 36.6"). A step in another zone shows that zone's name instead. The distance shows at the right of the title when the window is wide enough.
-- The current step: the 3D view on its left, the verb in colour, "for <quest>", the grey note, and its goals underneath. The goal to do now is marked red.
+- The current step: the 3D view on its left, the verb in colour, "for <quest>", the grey note, and its goals underneath. The goal to do now is marked red. Note steps are tagged TIP.
+- Quest levels show as "[11]" in a colour for how hard the quest is, and turn-ins show the XP ("+1,350 XP"; less once you have outlevelled the quest). Switch: Steps > "Quest level, XP and enemy level" (on by default).
+- Elite, group and dangerous steps get a red warning line, for example "Elite: bring a friend or skip it". A group quest shows "N players suggested" only when the quest data gives a size; otherwise it just says "Group quest". In the small window such a step ends with " · Elite" (or Group / Danger).
+- The tick box at the right end of the step's first line. Tick it when you have done something the game can't see (a trainer, a note, a flight) and the guide moves on; on a quest step a tick skips it. Undo takes it back; after a `/reload`, go Back to the step instead. Right-click the box for the step's menu. Switch: Guide window > "Tick box on the step" (on by default).
 - The [optional box](#optional-box), when the step has optional work.
 - Kill steps show a sword icon, and go-to steps a map pin. A finished step shows only a green tick tile at its left.
-- Info chips: guide, level / XP and time left.
-- Back, a progress bar ("step 14 / 53 · 26 %") and next. Only the current step shows; use these arrows to move between steps.
+- Info chips: guide, level / XP (with your rested XP) and time left.
+- Back, a progress bar ("step 14 / 53 · 26 %") and next. Only the current step shows; use these arrows to move between steps. The progress bar's menu lists "Coming up" (the next 5 steps) and "Done".
+- "Peek at the next steps" (Guide window settings: Off by default, Next step, or Next 3 steps) shows the next steps under the current one. Click one to make it the current step (Undo goes back). Not in the small window; during a fight it waits until the fight is over.
+- With no guide open, the window has a **Choose a guide** button.
 
 How it behaves:
 
@@ -82,8 +87,10 @@ How it behaves:
 - A finished route stays finished after `/reload`.
 - Finished goals fold into one "3 done" line (click to open). A goal that just finished flashes green first.
 - Drag the right edge or the bottom-right corner to make it wider or narrower. Not while locked or in combat (the corner not in small mode). Width is saved per character.
-- Default background opacity is 90 % (Settings > Guide window: "Background").
+- Default background opacity is 90 % (Settings > Guide window: "Background opacity").
 - The window looks the same in and out of combat. It stays put at login, also when its scale isn't 100 %.
+- Settings > General: "Hide during fights" (the window comes back after; the item and target buttons stay for that fight) and "Hide in dungeons" (it opens again when you leave). Both are off by default.
+- An optional game sound when a goal or the step is done: Steps > "Sound on goal or step done" (off by default).
 
 ### Target buttons
 
@@ -122,7 +129,7 @@ How it behaves:
 - Quests you do "as you go" and optional steps each get their own box under the current step.
 - A box has the heading "OPTIONAL - do it at the same time", the quest's name and XP, a short line on which creatures drop what and what to do ("Kill them as you meet them"), and the live counts (for example 3/8).
 - **Skip it** is the same as "Not doing this quest". Undo brings it back.
-- At most 2 boxes show, then "+n more optional". Hover the step to see the "as you go" goals by name. Small mode shows one short line per box.
+- At most 2 boxes show, then "+n more optional". Hover the step to see the "as you go" goals by name, under "Optional, for <quest>:". Small mode shows one short line per box.
 - Finished parts move to the bottom and stay until the whole goal is done.
 - A box goes away when you reach the step that does the same work, and hides while its quest isn't in your log.
 - Only quest progress is counted, never kills from the combat log.
@@ -147,15 +154,17 @@ How it behaves:
 
 ### The guide menu
 
-Open it with `/aog`, right-click the minimap button, left-click the menu button in the guide window's title bar, or "Open guide menu" in the options menu. It always opens on the Guides page, where you pick guides. "Choose a guide" in the right-click menu and the guide chip ("Click to choose a guide") open it too. The page always opens with every guide showing (an old search or filter is cleared). With no routes installed, it says where to get them. Pages:
+Open it with `/aog`, the first row of the minimap button's right-click menu, left-click the menu button in the guide window's title bar, or "Open guide menu" in the options menu. It always opens on the Guides page, where you pick guides. "Choose a guide" in the right-click menu and the guide chip ("Click to choose a guide") open it too. The page always opens with every guide showing (an old search or filter is cleared). With no routes installed, it says where to get them. Pages:
 
 | Page | What it has |
 |---|---|
-| Guides | Every installed guide as a card with its levels, steps and how far you got. **Switch** changes guide. Search, and Alliance / Horde filters. A guide whose pack is missing or turned off says so, with a **Turn on** button when it is turned off. |
-| Settings | General, Guide window, Arrow, Map pins, Steps and Advanced, with sliders and drop-downs. |
+| Guides | Every installed guide as a card with its levels, steps and how far you got. **Switch** changes guide. Search, and Alliance / Horde filters. A guide whose pack is missing or turned off says so, with a **Turn on** button when it is turned off. The open guide's card has a "..." menu (Start over, Skipped steps) and a **Show the guide** button while the window is hidden. |
+| Settings | Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced, with sliders and drop-downs. |
 | Quest items | Advice for each quest item in your bags. |
 | Report a mistake | See [Report a mistake](#report-a-mistake). |
 | About | Version, licence, links and credits. |
+
+**Start over** asks first and clears your skips, ticks and place in that guide (quests the game says are done stay done). Undo, or "Bring back my old progress" on the guide's card, takes it back, also after a `/reload`. `/aog restart` does the same for the open guide.
 
 Options > AddOns > All-in-One Guide has one button that opens the guide menu. The small options menu is short; the rest is in Settings.
 
@@ -165,13 +174,46 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 - Every step that has a place in the world gets an arrow: quest pick-ups, hand-ins, trainers, flight paths, inns and objectives (places from QuestieDB spawn data, the one nearest the route). Left without one: quests started by an item, learn steps with no NPC, objectives inside dungeons, and a few quests with no known place.
 - A go-to step ticks and the guide moves on when you are close enough: 15 yd on foot, 25 yd mounted, 40 yd when you are faster still. A step that sets a wider spot keeps it. Inside buildings and caves, on steps led through a door, and on "leave the area" steps the step's own spot counts.
+- When you can't get any closer (a wall or a cliff is in the way), the step counts as reached too: within 30 yd (40 mounted, 8 yd when the goal is indoors), after about 10 seconds of running without getting nearer, out of combat.
+- A go-to step you already left behind on the way to the next place ticks by itself.
+- A "use an item" step that isn't part of a quest ticks when you use the item.
 - "You're there" under the arrow stays until you are 3 yd past the spot, so it doesn't flicker at the edge.
+
+**Distance and time.** The arrow's number is the way left along the route it leads (round buildings, through doors), not a straight line. The guide's title bar shows the same. While you walk toward the goal it adds the time to get there, for example "214 yd · 0:31". The time comes from your real speed, so it also fits when mounted or as a ghost. Standing still or walking away shows the distance only.
+
+- Settings > Arrow > "Arrow shows": Distance and time (default), Distance, or Walk time.
+- Settings > Arrow > "Distance": yards (default, the game's own unit) or meters.
+
+**Arrival.** When you get there, the arrow becomes an arrival mark with a thin ring that gently breathes round it, one ripple goes out, and "Arrived in 0:42" shows for 5 seconds, then "You're there". With General > "Stop flashing and pulsing" the ring stays still.
+
+**More on the arrow.**
+
+- Hover the arrow to see what it points at ("Pointing at:") and the way ("Way:").
+- A goal on another continent says so under the arrow, for example "Your goal is in Kalimdor".
+- Park the arrow at a screen edge and the text under it stays on screen.
+- Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
+
+### Corpse run
+
+- After you release, the arrow points to your corpse, also when the graveyard is in the next zone. There is no corpse arrow when the corpse is on another continent.
+- Settings > Arrow > "Lead me back the way I came" (on by default): the arrow leads you back along the way you walked before you died. The way is kept over a `/reload` or relog. A flight, hearth or portal starts the way fresh.
+- Died in a dungeon: the arrow leads to its entrance ("Back into the dungeon").
+- As a ghost the arrow always shows, also with the guide window closed (unless you turned the arrow off). A gravestone sits left of the distance.
+- A `/way` or "Point the arrow here" you set as a ghost goes first, until you clear it. Spots other addons ask for never go before your corpse.
+- When the game says you are close enough, the arrow says "Close enough to revive".
+- The addon never releases, revives or clicks anything for you.
 
 ### Smart arrow
 
-The smart arrow is on by default. Switch it in the arrow's right-click menu or on the Arrow settings page.
+Settings > Arrow > "Arrow" (also "Arrow: ..." in the arrow's right-click menu) picks how the arrow leads:
 
-- While it leads to a door, cave mouth, gate or a point on the way, the arrow has the same red-to-green colour as everywhere else (red when facing away, green when on course). Under it is a line like "Through the abbey door", and "Goal: 196 m".
+| Choice | What it does |
+|---|---|
+| Steady (default) | One place at a time: a door, a flight master, the way round a hill, then the goal. The line under it ends with where that is ("on your left", "ahead"). |
+| Walking | Follows the whole walk. |
+| Straight | Points straight at the goal. |
+
+- While it leads to a door, cave mouth, gate or a point on the way, the arrow has the same red-to-green colour as everywhere else (red when facing away, green when on course). Under it is a line like "Through the abbey door". "+2" at the end of that line means two more doors, lifts or caves follow.
 - The arrow always says where it leads under the distance, for example "To spawn spot 1 of 12" or the step's own text.
 - The arrow turns smoothly: small changes ease in, a big turn shows at once. Your own turning is never slowed.
 - The arrow gives one short pulse when you pass a door (not with "Stop flashing and pulsing", and not when it points straight).
@@ -190,6 +232,7 @@ The smart arrow is on by default. Switch it in the arrow's right-click menu or o
 
 - inside the cities (all the capital cities: Stormwind, Ironforge, Orgrimmar, Thunder Bluff and the Undercity), through halls, streets and round canals, and to and from buildings and caves (Cathedral of Light by its real doors, Grommash Hold by its east ramp, zeppelin towers up to the platform);
 - by lift (Undercity in both directions, from Tirisfal down to it too, Thunder Bluff, Freewind Post, the Great Lift): it points at the lift, says "Take the lift" and waits until you have ridden it, then goes on. It also walks you on from a ship or zeppelin landing;
+- to trainers and quest givers on an upper floor (Northshire Abbey, the Goldshire inn, the Brill town hall, Razor Hill, the Crossroads and more): it leads up their stairs with "Upstairs" instead of stopping under them;
 - where a walk passes over or under itself, it says "Upstairs" or "Downstairs".
 
 **Back to the path.** When you are off the walk, the arrow leads you back onto it a little ahead of you, where you can walk straight there, not straight through what the walk goes round. Only when you are far off (about 80 yd) does it plan a new way. In combat it keeps the way it has.
@@ -280,7 +323,7 @@ The addon records game data by default and sends nothing itself (see [Your data]
 
 ### Data Helper (optional)
 
-**All-in-One Guide Data Helper** is a separate small addon for players who don't use the guide but want to help. It records the same game facts as the guide (never names), and only while the guide isn't installed. With both installed, the guide records and the helper stays idle. The Addon Manager shares the data after the game is closed. You can switch that off in its settings. The data stays private, like the guide's. A step-by-step guide in Danish (get the Addon Manager, install the helper and share) is in [docs/data-helper-da.md](docs/data-helper-da.md).
+**All-in-One Guide Data Helper** is a separate small addon for players who don't use the guide but want to help. It records the same game facts as the guide (never names; no floors, since it has no walking map), and only while the guide isn't installed. With both installed, the guide records and the helper stays idle. The Addon Manager shares the data after the game is closed. You can switch that off in its settings. The data stays private, like the guide's.
 
 | Command | What it does |
 |---|---|
@@ -296,16 +339,16 @@ The first time you log in, the addon opens the guide only if it starts where you
 If v0.1 gave a character the guide for another start area (for example a gnome on the Elwynn guide) and it hasn't been started, it is closed once at login with a chat line, and the right guide opens (or the list of guides shows). Guides you opened yourself, or made progress in, are never closed.
 
 - `/aog` opens the [guide menu](#the-guide-menu). `/aog show` shows or hides the guide window. Esc never closes the guide window.
-- Drag the title bar to move the window. The padlock locks it. The minus button switches to a small window (the current step and one short line per optional box).
-- The menu button in the title bar: left-click opens the guide menu, right-click opens the options menu (also on a right-click of the title bar): open guide menu, choose a guide, settings, report a mistake, small mode, lock, quiet mode and a few more.
+- Drag the title bar to move the window. The padlock locks the window and the arrow (Alt+drag still moves them). The minus button switches to a small window (the current step and one short line per optional box).
+- The menu button in the title bar: left-click opens the guide menu, right-click opens the options menu (also on a right-click of the title bar): open guide menu, choose a guide, settings, report a mistake, small mode, lock, quiet mode, "Show the arrow" and a few more.
 - Hover the step for its quest, zone, coordinates and why it waits. Click it to point the arrow there. Shift-click puts the quest link into an open chat box (it is never sent). Ctrl-click opens the map there.
-- Right-click the step for skip, not doing this quest, point the arrow here, or copy a `/way` line.
-- Right-click the arrow for skip, hide until the next step, clear a picked spot, smart arrow, smart travel, lock, size, opacity, click-through and arrival sound (off). The mouse wheel changes its size. Alt+drag moves it while it is locked.
+- Right-click the step for skip, not doing this quest, point the arrow here, copy a `/way` line, copy the quest's Wowhead link, report a mistake on this step, or undo the last change.
+- Right-click the arrow for skip, hide until the next step, clear a picked spot, the arrow mode, smart travel, lock, size, opacity, click-through and arrival sound (off). The mouse wheel changes its size.
 - Right-click a hint for "Later" (1 hour, this session, tomorrow), or to hide it on this character or hide hints like it.
 
 ### Minimap button
 
-A button on the minimap. Drag it around the minimap. It follows square and other minimap shapes from minimap addons. Left-click shows or hides the guide, right-click opens the guide menu. `/aog minimap` shows or hides the button. With a minimap button-bar addon (one that collects the buttons of other addons), the guide's button goes into that bar. Without one, the button stays on the minimap with its own name, so bars that collect named minimap buttons can take it. If another addon already provides a data-broker display, the guide shows up there too.
+A button on the minimap. Drag it around the minimap. It follows square and other minimap shapes from minimap addons. Left-click shows or hides the guide. Right-click opens quick switches (arrow, lock, quiet mode, small window, keep the arrow when hidden, hide this button); the first row opens the guide menu. Its tooltip shows the current step. `/aog minimap` shows or hides the button. With a minimap button-bar addon (one that collects the buttons of other addons), the guide's button goes into that bar. Without one, the button stays on the minimap with its own name, so bars that collect named minimap buttons can take it. If another addon already provides a data-broker display, the guide shows up there too.
 
 ### Look of the windows
 
@@ -313,7 +356,7 @@ The guide menu, dialogs, copy box and menus are almost solid, so they are easy t
 
 ### Settings
 
-`/aog config` opens the Settings pages in the guide menu: General, Guide window, Arrow, Map pins, Steps and Advanced. Each setting has a tooltip with its default. Sliders take the mouse wheel only after you click them once (until then the wheel scrolls the page). "Reset this page" resets only that page. Among them: language, use the guide on this character, hide it in battlegrounds and raids, First Aid steps, which chat window gets messages, window size, text size (-4 to +4, default +2; the window keeps its top-left corner while you drag it), text font (see [Text font](#text-font)), high contrast, colour-blind colours, the smart arrow and smart travel.
+`/aog config` opens the Settings pages in the guide menu: Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced. They open on "Find a setting": type a word (arrow, sound, combat) and the matching settings show right there. Each setting has a tooltip with its default. Sliders take the mouse wheel only after you click them once (until then the wheel scrolls the page). "Reset this page" resets only that page. Among them: language, use the guide on this character, hide it in battlegrounds and raids, First Aid steps, which chat window gets messages (shown by its tab name, for example "3: Loot"), window size, text size (-4 to +4, default +2; the window keeps its top-left corner while you drag it), text font (see [Text font](#text-font)), high contrast, colour-blind colours, the arrow mode and smart travel.
 
 ### Text font
 
@@ -322,22 +365,22 @@ Settings > Guide window > "Text font" sets the guide's font:
 | Choice | What it is |
 |---|---|
 | Open Sans (default) | A clean, modern font. |
-| Easy-read (dyslexia) | A font made to be easier to read with dyslexia. It is wider, so long steps are cut sooner. |
+| Easy-read (dyslexia) | A font made to be easier to read with dyslexia. It is set about as big as Open Sans and is wider, so long lines wrap sooner. |
 | Classic | WoW's own Friz Quadrata. |
 
 Game languages with other alphabets (Russian, Korean, Chinese) keep the game's own font.
 
 ### Language
 
-Choose English, Dansk or "Same as the game" under General > Language, or with `/aog lang`. The game doesn't let addons reload the UI, so type `/reload` yourself to switch.
+The addon is English only for now. The choice under General > Language (or `/aog lang`) is still there, but Dansk shows the English texts too. The game doesn't let addons reload the UI, so type `/reload` yourself after a switch.
 
 ### Key bindings
 
-Under "All-in-One Guide" in the game's key binding page: show or hide, next, previous, skip, use the step's item, target the step's NPC or mob (one key per target button, 1-8), arrow on or off, and menu. The addon sets no keys itself.
+Under "All-in-One Guide" in the game's key binding page: show or hide, next, previous, skip, use the step's item, target the step's NPC or mob (one key per target button, 1-8), arrow on or off, point the arrow at the next step, undo the last step change, small or full window, the options menu and the guide menu. The addon sets no keys itself.
 
 ### Other addons
 
-If you also run Questie, TomTom, Guidelime or Mapster, one quiet hint says so, once. If Questie draws its own pins, the hint has a button to hide ours. If the Gear Set addon is installed, the options menu has "Link with Gear Set" (on by default). Other addons can read the current step through the read-only `AllinOneGuide.API` (version 1) and can point the arrow with it.
+When a quest-map addon that draws its own quest pins (Questie, pfQuest or ClassicCodex) is found, also when it loads later, the guide turns its own map and minimap pins off by itself, once. Turn them back on in Settings > Map pins and they stay on. If the Gear Set addon is installed, the options menu has "Link with Gear Set" (on by default). Other addons can read the current step through the read-only `AllinOneGuide.API` (version 1) and can point the arrow with it.
 
 `/way 45.2 61.8` (or `/way <map id> x y name`, `/way clear`) points the arrow. If another addon already has `/way`, ours stays off and `/aog way` works instead.
 
@@ -350,7 +393,10 @@ If you also run Questie, TomTom, Guidelime or Mapster, one quiet hint says so, o
 | `/aog guides` | Open the guide list in the guide menu |
 | `/aog help` | Show the main commands (`/aog help all` shows every one) |
 | `/aog guide` | List the guides. `/aog guide elwynn`, `/aog guide durotar` or a full guide id such as `/aog guide normal-horde-20-30` opens one |
+| `/aog next` | Go to the next step |
 | `/aog skip` | Skip the current step (it is remembered) |
+| `/aog skipped` | Open the Skipped steps page, to bring skipped steps back |
+| `/aog restart` | Start the open guide over (asks first; Undo takes it back) |
 | `/aog start` | Start the route at a spot that fits your level |
 | `/aog undo` | Take back your last skips, or the start at your level |
 | `/aog back` | Go back one step |
@@ -363,7 +409,7 @@ If you also run Questie, TomTom, Guidelime or Mapster, one quiet hint says so, o
 | `/aog where` | Print your map id, zone and position, the selected quest's id and your target's NPC or object id |
 | `/aog restore` | Put back the saved-data backup (asks first; then type `/reload`) |
 | `/aog resetpos` | Put the window and the arrow back in their start places |
-| `/aog lang en`, `da` or `auto` | Choose English, Danish or follow the game (then type `/reload`) |
+| `/aog lang en`, `da` or `auto` | Choose the language (then type `/reload`); only English has texts for now |
 | `/aog status` | One line with version, client, self-test result and switched-off features |
 | `/aog selftest` | The addon checks itself (`/aog selftest full` checks more) |
 | `/aog debug on`, `off` | Switch the debug log on or off (`/aog debug` shows it) |
@@ -407,7 +453,8 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 
 **Game data is recorded by default.** There is no notice in the game. The addon keeps game facts on your PC: quest XP, NPC spots, item drops, gold looted, professions, reputation gains, dungeon run and flight times, mob levels, how you use the guide (skips, stuck steps, settings), quests the guide misses, deaths, fight times, gear item levels at level-ups, flight paths learned, addon errors and speed. It also notes:
 
-- **Walking:** which coarse squares of the map you cross on foot, riding or swimming, indoors and water spots, doors, falls, height levels, rides on boats, zeppelins and trams, teleports, flight costs and mount speed. Walking is kept as squares of half a map percent, without times and without the order you walked.
+- **Walking:** which coarse squares of the map you cross on foot, riding or swimming, indoors and water spots, doors, falls (how long you fall), rides on boats, zeppelins and trams, teleports, flight costs and mount speed. Walking is kept as squares of half a map percent, without times and without the order you walked. Where the guide can tell, it notes which floor you walked on (the ground or the open top of a tower); it never stores a height.
+- **Arrow:** where you really reach an NPC (its square, and indoors or not), whether the arrow was shown while you walked, and spots where the arrow got lost (counts only, no times or step order).
 - **Creatures:** how close they come before they attack, packs, how far they chase, rares seen on the minimap, and how they react to you (hostile, unfriendly, neutral or friendly, and whether one attacked you first; read from your target, the creature under your mouse and new nameplates; never other players, pets or your reputation standing).
 - **Quests:** what a quest giver offers, quest tags and goals, and quests the guide misses.
 - **Loot:** drops from mobs, fishing and opened boxes.

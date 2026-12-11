@@ -226,12 +226,17 @@ local function MakeCard(parent)
     c.blurb = K.Text(c, "goal", "text.dim")
     c.blurb:SetPoint("TOPLEFT", c.line, "BOTTOMLEFT", 0, -2)
     c.button = K.Button(c, "", function(self)
-        if self.startAt then HG.StartHere()
+        if self.show then ns.UI.Show()
+        elseif self.startAt then HG.StartHere()
         elseif self.chain then HG.PlayNext()
         elseif self.id then HG.Switch(self.id)
         elseif self.folder then HG.TurnOn(self.folder) end
     end, { feature = "hub" })
     c.button:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+    -- basics batch P11 / P12 / Q1: the active card's "..." menu (skipped steps, start over, old progress, show)
+    c.more = K.Button(c, "...", function(self) HG.CardMenu(self) end, { feature = "hub" })
+    c.more:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+    c.more:Hide()
     c.state = K.Text(c, "goal", "accent", "RIGHT")
     c.state:SetPoint("RIGHT", c, "RIGHT", -12, 0)
     c.title:SetPoint("RIGHT", c, "RIGHT", -110, 0)
@@ -240,9 +245,53 @@ local function MakeCard(parent)
     return c
 end
 
+-- P11: how many steps of the open guide are skipped (the Skipped page's rows).
+function HG.SkippedCount()
+    local g = E.Focused()
+    if not (g and E.SkippedList) then return 0 end
+    return #E.SkippedList(g:Top())
+end
+
+-- The active card's "..." menu: Skipped (n) (the Skipped page), Start over (asks first), Bring back my old progress
+-- (only while a restart backup is saved), Show the guide (only while the window is hidden).
+function HG.CardItems()
+    local items = {}
+    local n = HG.SkippedCount()
+    items[#items + 1] = { text = ns.U.Fill(L().CARD_SKIPPED, { n = n }), disabled = n == 0, fn = function()
+        if ns.HubSkipped then ns.HubSkipped.Open() end
+    end }
+    if E.AskRestart then items[#items + 1] = { text = L().CARD_RESTART, fn = function() E.AskRestart() end } end
+    if E.RestartBackup and E.RestartBackup() then
+        items[#items + 1] = { text = L().RESTART_BACKUP, fn = function() E.RestoreBackup() end }
+    end
+    if ns.UI and not ns.UI.IsShown() then
+        items[#items + 1] = { text = L().CARD_SHOW, fn = function() ns.UI.Show() end }
+    end
+    return items
+end
+function HG.CardMenu(btn)
+    if ns.Menu.IsOpen() then ns.Menu.Close() else ns.Menu.Open(btn, HG.CardItems(), { right = true }) end
+end
+
+-- Where the button and the state text sit: left of the "..." button when it shows, else at the card's right.
+local function PlaceRight(card)
+    local more = card.more:IsShown()
+    card.button:ClearAllPoints()
+    card.state:ClearAllPoints()
+    if more then
+        card.button:SetPoint("RIGHT", card.more, "LEFT", -6, 0)
+        card.state:SetPoint("RIGHT", card.more, "LEFT", -8, 0)
+    else
+        card.button:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+        card.state:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    end
+end
+HG.PlaceRight = PlaceRight
+
 local function Fill(card, c)
     card.data = c
-    card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil
+    card.button.folder, card.button.chain, card.button.startAt, card.button.show = nil, nil, nil, nil
+    card.more:Hide()
     local side = Side(c)
     Th.Glyph(card.emblem, c.planned and "emblem.soon" or ("emblem." .. (side == "both" and "neutral" or side)))
     card.title:SetText(c.title or c.id)
@@ -289,6 +338,17 @@ local function Fill(card, c)
             card.state:SetText(L().GUIDES_ACTIVE)
             K.Color(card.state, "accent")
             card.state:Show()
+            -- basics batch: the "..." menu; Q1 "Show the guide" while the window is hidden; P11 "Skipped (n)"
+            card.more:Show()
+            if ns.UI and ns.UI.frame and not ns.UI.IsShown() then
+                card.state:Hide()
+                card.button.show = true
+                card.button:SetLabel(L().CARD_SHOW)
+                card.button:SetPrimary(true)
+                card.button:Show()
+            end
+            local n = HG.SkippedCount()
+            if n > 0 then card.line:SetText(card.line:GetText() .. " · " .. ns.U.Fill(L().CARD_SKIPPED, { n = n })) end
         else
             card.state:Hide()
             card.button.id = c.id
@@ -300,7 +360,7 @@ local function Fill(card, c)
     -- v0.2.5 C1: the "Play next" card (the focused guide is finished): one button, a click opens it at the join step
     if c.playNext and (c.pack == nil or c.pack == "loaded" or c.pack == "ready") then
         card.state:Hide()
-        card.button.id, card.button.folder, card.button.chain = nil, nil, true
+        card.button.id, card.button.folder, card.button.chain, card.button.show = nil, nil, true, nil
         card.button:SetLabel(L().PLAY_NEXT)
         card.button:SetPrimary(true)
         card.button:Show()
@@ -313,10 +373,17 @@ local function Fill(card, c)
         card.tag:SetText(c.guide or "")
         card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.tag:GetStringWidth() or 0)), 0)
         card.button.id, card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil, true
+        card.button.show = nil
+        card.more:Hide()
         card.button:SetLabel(L().STARTAT_BUTTON)
         card.button:SetPrimary(true)
         card.button:Show()
         card:SetAlpha(1)
+    end
+    PlaceRight(card)
+    if card.more:IsShown() then
+        -- (the title keeps clear of the "..." button too)
+        card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.more:GetWidth() or 24) + 6 + (card.tag:GetStringWidth() or 0)), 0)
     end
     card.blurb:SetText(c.playNext and L().PLAY_NEXT_BLURB or c.blurb or "")
     for _, t in ipairs(card.edges) do
@@ -333,7 +400,9 @@ local function FillPlain(card, c)
     card.blurb:SetText("")
     card.state:Hide()
     card:SetAlpha(1)
-    card.button.id, card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil, nil
+    card.more:Hide()
+    PlaceRight(card)
+    card.button.id, card.button.folder, card.button.chain, card.button.startAt, card.button.show = nil, nil, nil, nil, nil
     if c.startAt then card.button.startAt = true
     elseif c.playNext then card.button.chain = true
     elseif c.pack == "disabled" then card.button.folder = c.folder
@@ -499,6 +568,8 @@ ns.Bus.On("PacksChanged", HG, RelayoutIfOpen, "hub", 90)
 ns.Bus.On("QuestsChanged", HG, RelayoutIfOpen, "hub", 90)
 ns.Bus.On("QuestTurnedIn", HG, RelayoutIfOpen, "hub", 90)
 ns.Bus.On("LevelChanged", HG, RelayoutIfOpen, "hub", 90)
+-- (basics batch Q1: the active card's "Show the guide" follows the window being shown / hidden)
+ns.Bus.On("WindowToggled", HG, RelayoutIfOpen, "hub", 90)
 
 -- Self-test: every installed route pack has a card on the list, at most one is Active, planned ones aren't
 -- installed, and a shown page has its cards laid out.

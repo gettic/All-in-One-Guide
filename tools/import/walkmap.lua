@@ -21,8 +21,13 @@ WM.BLOCKED, WM.GROUND, WM.ROAD, WM.WATER, WM.ROOF = 0, 1, 2, 3, 4
 -- the 8 ways, d = 1..8
 WM.D8 = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, 1 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { 1, -1 } }
 WM.ISLAND = 150        -- a walkable pocket smaller than this many cells, joined to nothing, is blocked
+WM.LAND = 300          -- (2026-12-10) and every surface kept reaches this many by its steps (W:Mainland; 0 = off)
 WM.FORMAT = 3          -- data format (Engine\LiveWalk.lua reads only this one: FORMAT.md section 11)
 WM.GROUND_FIRST = 2000 -- layer order score of the surface on the land itself (below "part of the big land" 4000)
+-- (2026-12-07, phase 7) the cell's "ground" nibble (where a player most likely stands, a cold start's guess) when the
+-- land isn't the lowest open-air surface: "buried" = only where no surface is on the land (it's buried under a city);
+-- "all" = always the lowest dry open-air surface (a cell on a cliff's edge: the floor below, not the rim)
+WM.GROUND_LOW = os.getenv("AOG_WM_GROUND_LOW") or "buried"
 -- (88 letters: printable ASCII from '#' (35) on, without '[', '\' and ']', so the strings sit in [[ ]] untouched)
 do
     local a = {}
@@ -59,6 +64,13 @@ WM.DROP_NEAR = 6       -- ... and only when the layers' own steps don't reach th
 WM.DROP_MAX = 12       -- ... and less than this many yd down (a deeper fall is no walk: the wander test's WALKER_DROP)
 WM.DROP_WET = 7        -- ... into water only less than this many yd down (off a canal's walkway into the canal, Stormwind;
                        -- not off a pier into the sea under it: the pier is the way, Auberdine)
+-- (2026-12-11, routing E: Kharanos inn dm-fa.learn from 40 yd east) a layer with no step one way where SPF's own step
+-- that way lands on a surface WM.LAND left out (a pocket with no way out) keeps a cut mark in the cell's extra list
+-- (WM.CUT_BASE + la * 8 + (d - 1), after the drops; LiveSearch's Drops never reads 128+). The corner check (LiveSearch
+-- SideSame) then still sees that brushing the corner takes you onto another surface, as it did while the pocket was
+-- a layer, not a wall you slide along. false = no marks (the map as before)
+WM.CUT_MARK = true
+WM.CUT_BASE = 128
 -- can node b (same cell) be walked to from node a within NEAR_STEPS steps, staying round the cell?
 local nearBuf = {}
 local function Near(W, st, k, a, b, gx, gy)
@@ -259,9 +271,50 @@ function WM.Extract(W, map, box, log)
     -- (never the land under a city: SPF keeps it joined to the land round it, no player gets there; W:Buried)
     -- (tos B9) nor a known exploit place (packs-src/known-exploits.lua `places`): the live arrow never leads there
     local places = WM.Places(W, map)
+    -- (2026-12-10, settings sweep R1: Silverpine / Tirisfal cliffs) only a surface whose own steps reach WM.LAND
+    -- surfaces (W:Mainland, the wander judge's walker rule): a pocket of 150-299 surfaces with no way out (a ridge over a
+    -- cliff SPF only steps onto) passed WM.ISLAND, so walks ran along it while a walker drops off it into the cliff
+    local land = {}
+    for _, k in ipairs(clusters) do land[k] = ffi.new("uint8_t[?]", maxN[k] + 1) end
+    local lbuf = {}
+    local function Land(k, n)
+        local a = land[k]
+        if a and n <= maxN[k] and a[n] ~= 0 then return a[n] == 1 end
+        local seen, q, qi, cnt, v = { [key(k, n)] = true }, { k, n }, 1, 1, false
+        while q[qi] and cnt < WM.LAND do
+            local vk, vn = q[qi], q[qi + 1]
+            qi = qi + 2
+            W.PG.grid(st, vk)
+            for i = 1, W:Steps(st, vk, vn, lbuf) do
+                local s = lbuf[i]
+                local b = land[s[1]]
+                -- (reaching a surface known to be part of the land is enough: its reach is in yours)
+                if b and s[2] <= maxN[s[1]] and b[s[2]] == 1 then v = true break end
+                local kk = key(s[1], s[2])
+                if not seen[kk] then seen[kk] = true cnt = cnt + 1 q[#q + 1] = s[1] q[#q + 1] = s[2] end
+            end
+            if v then break end
+        end
+        if cnt >= WM.LAND then v = true end
+        if v then
+            if a and n <= maxN[k] then a[n] = 1 end
+        else
+            -- (every surface of a pocket reaches less than it: all of them are no land)
+            for kk in pairs(seen) do
+                local b = land[floor(kk / 100000)]
+                local nn = kk % 100000
+                if b and nn <= maxN[floor(kk / 100000)] then b[nn] = 2 end
+            end
+        end
+        -- (the flood decoded other clusters: the caller's own one again, as every SPF read here expects)
+        W.PG.grid(st, k)
+        return v
+    end
+    WM.landCut = 0
     local function Kept(k, n)
         local c = comp[k] and comp[k][n] or 0
         if not (c > 0 and keep[c] == true and not W:Buried(st, k, n)) then return false end
+        if WM.LAND > 0 and not Land(k, n) then WM.landCut = WM.landCut + 1 return false end
         if places[1] then
             local x, y = W:NodeWorld(st, k, n)
             for _, p in ipairs(places) do
@@ -338,8 +391,30 @@ function WM.Extract(W, map, box, log)
                     node[idx] = key(k, groups[1][1]) + 1
                     kind[idx] = KindOf(k, groups[1][1])
                     -- the layer on the land itself (the game's ground under you): where a player most likely stands
+                    local hasG = false
                     for l, gr in ipairs(groups) do
-                        if gr.g then ground[idx] = l - 1 break end
+                        if gr.g then ground[idx] = l - 1 hasG = true break end
+                    end
+                    -- (2026-12-07, steady arrow phase 7) no surface on the land (the land is buried under a city's
+                    -- built floor and left out - Orgrimmar's canyon, W:Buried): the ground is the LOWEST dry open-air
+                    -- surface (the street a player stands on), never the cliff top or a walkway over it (layer 0 by
+                    -- score). Only open air: a whole city under a roof (Ironforge) keeps layer 0 (LW.Here `under`
+                    -- drops the ground layer there)
+                    if (not hasG or WM.GROUND_LOW == "all") and #groups > 1 then
+                        local low, lz
+                        for l, gr in ipairs(groups) do
+                            local kd = KindOf(k, gr[1])
+                            local z = st.z[k][gr[1] + 1]
+                            if kd ~= WM.WATER and kd ~= WM.ROOF and (not lz or z < lz) then low, lz = l - 1, z end
+                        end
+                        if low and low ~= ground[idx] then
+                            ground[idx] = low
+                            WM.groundFix = (WM.groundFix or 0) + 1
+                            if WM.groundFixOut then
+                                local wx, wy = W:NodeWorld(st, k, groups[1][1])
+                                WM.groundFixOut:write(("%d %.1f %.1f %.1f %.1f\n"):format(map, wx, wy, st.z[k][groups[1][1] + 1], lz))
+                            end
+                        end
                     end
                     for l, gr in ipairs(groups) do
                         for _, n in ipairs(gr) do layerOf[key(k, n)] = l - 1 end
@@ -363,13 +438,16 @@ function WM.Extract(W, map, box, log)
             end
         end
     end
-    if log then log(("map %d layers: %d cells with more than one, %d surfaces merged, %.0f s"):format(map, multi, merged, os.clock() - t0)) end
+    if log then log(("map %d layers: %d cells with more than one, %d surfaces merged, %d ground = lowest open-air (buried land), %d surfaces left out (no way out to the land, WM.LAND), %.0f s"):format(map, multi, merged, WM.groundFix or 0, WM.landCut or 0, os.clock() - t0)) end
+    WM.groundFix = 0
     -- pass 3: the steps out of every layer, 8 ways (one-way ones too: a drop off a ledge, down a slope too steep to
     -- climb back): 3 bits a way (WM.D8[d]): 0 = no step, t + 1 = onto layer t (the one nearest in height, as you walk)
     local out1 = {}
     local links = 0
     -- (round 19) ex[idx] = extra one-way drop steps of the cell: la * 32 + (d - 1) * 4 + target layer (WM.Record)
     local ex, drops2 = {}, 0
+    -- (2026-12-11, routing E) cutM[idx] = cut marks of the cell: WM.CUT_BASE + la * 8 + (d - 1) (see WM.CUT_MARK)
+    local cutM = {}
     for gx = gx0, gx1 do
         for gy = gy0, gy1 do
             local idx = gx * GY + gy
@@ -387,6 +465,7 @@ function WM.Extract(W, map, box, log)
                             -- the surface you walk onto: of the steps that way, the one nearest in height; a layer of
                             -- several surfaces (merged) steps only where every one of them lands on the same layer
                             local best, drops
+                            local anyCut = false
                             for i, ka in ipairs(keys) do
                                 local k, n = floor(ka / 100000), ka % 100000
                                 local c1 = DirSteps(W, st, k, n, gx, gy, dx, dy, out1)
@@ -416,6 +495,15 @@ function WM.Extract(W, map, box, log)
                                         W.PG.grid(st, tk)
                                         local ox, oy = W:Global(st, tk, tn)
                                         if ox == tx and oy == ty then cand[#cand + 1] = out1[q] end
+                                    elseif WM.CUT_MARK then
+                                        -- (2026-12-11, routing E) a step onto a surface WM.LAND left out (land 2)
+                                        local tk, tn = floor(out1[q] / 100000), out1[q] % 100000
+                                        local lt = land[tk]
+                                        if lt and tn <= maxN[tk] and lt[tn] == 2 then
+                                            W.PG.grid(st, tk)
+                                            local ox, oy = W:Global(st, tk, tn)
+                                            if ox == tx and oy == ty then anyCut = true end
+                                        end
                                     end
                                 end
                                 local mine
@@ -431,6 +519,11 @@ function WM.Extract(W, map, box, log)
                             if best then
                                 bits = bits + (best + 1) * 8 ^ (d - 1)
                                 links = links + 1
+                            elseif anyCut then
+                                -- (routing E) no step that way, but SPF's own one lands on a cut pocket: a mark
+                                local list = cutM[idx] or {}
+                                cutM[idx] = list
+                                list[#list + 1] = WM.CUT_BASE + la * 8 + (d - 1)
                             end
                             for tl in pairs(drops or {}) do
                                 if tl ~= best then
@@ -492,6 +585,17 @@ function WM.Extract(W, map, box, log)
         if #keepD > 0 then table.sort(keepD) ex[idx] = keepD kept = kept + #keepD else ex[idx] = nil end
     end
     if log then log(("map %d drop steps kept: %d of %d (no way onto that surface within %d steps)"):format(map, kept, drops2, WM.DROP_NEAR)) end
+    -- (routing E) the cut marks join the cell's extra list after its drops (the drop filter above never sees them)
+    local marks = 0
+    for idx, list in pairs(cutM) do
+        local l = ex[idx] or {}
+        ex[idx] = l
+        for _, v in ipairs(list) do
+            if #l < WM.ESC then l[#l + 1] = v marks = marks + 1 end
+        end
+        table.sort(l)
+    end
+    if log then log(("map %d cut marks: %d (a way whose SPF step lands on a pocket WM.LAND left out)"):format(map, marks)) end
     return { map = map, st = st, GX = GX, GY = GY, C = C, ny = ny, x0 = st.x0, y0 = st.y0, cs = st.cs, ex = ex,
         node = node, kind = kind, mask = mask, extra = extra, lk = lk, ln = ln, ground = ground, box = { gx0, gy0, gx1, gy1 },
         members = members, layerOf = layerOf, dropped = dropped, multi = multi, merged = merged, places = places }
@@ -1010,6 +1114,9 @@ local function Main(args)
         if fh then fh:close() else sql = nil end
     end
     local W = assert(SW.Open({ spf = spf, cache = cache, sql = sql }))
+    -- (phase 7) env AOG_WM_GROUNDFIX=<file>: every cell whose ground became its lowest open-air surface
+    -- ("map x y z(layer 0) z(ground)" a line), to check each city / multi-floor place
+    if os.getenv("AOG_WM_GROUNDFIX") then WM.groundFixOut = io.open(os.getenv("AOG_WM_GROUNDFIX"), "wb") end
     local version
     do
         local fh = io.open(spf .. "/ShortestPathForever.toc", "rb")
@@ -1070,6 +1177,7 @@ local function Main(args)
                 floor((G.layerBytes or 0) / 1024), G.multi or 0, G.dropped or 0, path))
         end
     end
+    if WM.groundFixOut then WM.groundFixOut:close() end
     return 0
 end
 

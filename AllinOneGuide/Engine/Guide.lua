@@ -310,7 +310,8 @@ function Guide:Snapshot()
     return { pos = self.pos, pinned = self.pinned, pinDone = self.pinDone, skips = U.Copy(self.save.skips),
         notDoing = self.save.notDoing and U.Copy(self.save.notDoing) or nil,
         done = self.save.done and U.Copy(self.save.done) or nil,
-        startAt = self.save.startAt and U.Copy(self.save.startAt) or nil }   -- v0.3 B1
+        startAt = self.save.startAt and U.Copy(self.save.startAt) or nil,   -- v0.3 B1
+        away = self.save.away and U.Copy(self.save.away) or nil }   -- (2026-12-11 arrival: been away from a goal)
 end
 
 function Guide:Restore(snap)
@@ -318,6 +319,11 @@ function Guide:Restore(snap)
     self.pos, self.pinned, self.pinDone = snap.pos, snap.pinned, snap.pinDone
     self.save.skips, self.save.notDoing, self.save.done = snap.skips, snap.notDoing, snap.done
     self.save.startAt = snap.startAt
+    -- (an Undo keeps the away flags it had: you really were away; only ones it lacks are added back)
+    if snap.away then
+        self.save.away = self.save.away or {}
+        for id in pairs(snap.away) do self.save.away[id] = true end
+    end
     self:Rewind(from)   -- an Undo back to an earlier step: the goals of that step (beta.11 fix)
     -- (2026-12-06, the optional box's Skip): an Undo on the same step or forward (a "Not doing" taken back) gets the
     -- background goals and optional steps that ride along back too (they left the list when they stopped counting)
@@ -619,6 +625,39 @@ function Guide:DoneAhead()
     end
     if hit then self.ahead = nil end
     return hit
+end
+
+-- ------------------------------------------------------------------ passed it (2026-12-11, arrival plan part 3)
+-- The current step is a plain "go to" (no room / via / leaveArea, no quest) and you are already well on your way to
+-- the next place: the next step that applies is a goto / ride (its spot is where you walk to; a flight's / hearth's
+-- spot is the landing, never used) on the same continent and you are PASSED_GAIN yd nearer to it than this spot is.
+-- Then this goto counts as reached (latched like an arrival). Never on a taxi, aboard or dead; never while picked.
+Guide.PASSED_GAIN = 20
+function Guide:PassedIt()
+    if self.pinned or self:Finished() then return false end
+    local s = self:Step(self.pos)
+    -- (an any-order group picks its nearest step itself: never passed over here)
+    if not (s and s.type == "goto" and not s.anyOrder and not s.room and not s.via and not s.flags.leaveArea
+        and not s.quest and s.map and s.x and s.y) then return false end
+    if self.reached[s.id] or GS.dead or GS.taxi or ns.Compat.OnTaxi() then return false end
+    if ns.Ride and ns.Ride.OnBoard and ns.Ride.OnBoard(s) then return false end
+    local A = ns.Arrow
+    if A and A.target == s and A.aboard ~= nil then return false end
+    local n
+    for j = self.pos + 1, math.min(self:Count(), self.pos + Guide.AHEAD_RAW) do
+        local t = self:Step(j)
+        if t and not t.flags.optional and not t.whileUntil and self:Applicable(t) and not self:Skipped(t) then
+            n = t
+            break
+        end
+    end
+    if not (n and (n.type == "goto" or n.type == "ride") and not n.anyOrder and n.map and n.x and n.y) then return false end
+    local Geo = ns.Geo
+    local here = Geo.PlayerDistance(n.map, n.x, n.y)
+    local this = Geo.Distance(s.map, s.x, s.y, n.map, n.x, n.y)
+    if not (here and this) or here + Guide.PASSED_GAIN > this then return false end
+    self.reached[s.id] = true
+    return true
 end
 
 -- ------------------------------------------------------------------ moving
@@ -1020,6 +1059,8 @@ function Guide:Refresh()
     -- 2026-12-06: the player did a step ahead while the guide waited on the way there: on to it (a pick lets go too)
     local ahead = self:DoneAhead()
     if ahead then self.pos, self.pinned = ahead, false end
+    -- (2026-12-11 arrival plan part 3) a goto left behind on the way to the next place: reached (Advance moves on)
+    self:PassedIt()
     if not self.pinned then
         self:CheckQuest()
         self:Advance()

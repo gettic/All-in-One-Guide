@@ -7,7 +7,7 @@
 -- come from the client and stay in the client's language.
 local _, ns = ...
 local U = ns.U
-local Lo = { tables = {}, current = nil, en = nil, code = "enUS", missing = {} }
+local Lo = { tables = {}, filled = {}, current = nil, en = nil, code = "enUS", missing = {} }
 ns.Locale = Lo
 
 local function Missing(k)
@@ -33,8 +33,13 @@ ns.L = setmetatable({}, {
 
 function Lo.Add(code, t)
     Lo.tables[code] = t
+    Lo.filled[code] = type(t) == "table" and next(t) ~= nil
     if code == "enUS" then Lo.en = t end
 end
+
+-- Whether a language has any texts of its own (daDK is an empty shell until v1.0: English shows).
+-- Kept after Choose drops the unused tables.
+function Lo.HasTexts(code) return Lo.filled[code] == true end
 
 -- setting: "en", "da" or "auto" (follow the client if we have its language, else English).
 function Lo.Choose(setting, clientLocale)
@@ -84,8 +89,10 @@ function Lo.Switch(setting)
 end
 
 -- First run on an English UI: one chat line "Dansk? Skriv /aog lang da." (in Danish on purpose; once per account).
+-- Only when Danish texts are shipped (none until v1.0): not marked as shown, so it comes once they are back.
 function Lo.Hint()
     if ns.safeMode or ns.DB.readOnly.account or ns.Test.quietFirstRun then return end
+    if not Lo.HasTexts("daDK") then return end
     if ns.Settings.Get("hintLang") or ns.Settings.Get("lang") ~= "auto" or Lo.code ~= "enUS" then return end
     ns.Settings.Set("hintLang", true)
     -- one chat line (not the notice line: that slot is for the guide; player review, beta.2)
@@ -111,7 +118,8 @@ Lo.FORMATS = {
     enUS = { dec = ".", group = ",", date = "{y}-{m}-{d}" },
     daDK = { dec = ",", group = ".", date = "{d}.{m}.{y}" },
 }
-local function Fmt() return Lo.FORMATS[Lo.code or "enUS"] or Lo.FORMATS.enUS end
+-- formats follow the texts: a language with no own texts yet (daDK until v1.0) shows English numbers too
+local function Fmt() return (Lo.HasTexts(Lo.code) and Lo.FORMATS[Lo.code]) or Lo.FORMATS.enUS end
 
 function Lo.Number(n, decimals)
     n = tonumber(n) or 0

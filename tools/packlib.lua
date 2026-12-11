@@ -393,7 +393,10 @@ function Lib.Compile(ns, pack, routes, srcName)
             secs[#secs + 1] = s.first .. "|" .. ns.Format.Escape(s.title or "") .. "|" .. ns.Format.Escape(s.da or "")
         end
         local head = { id = r.id, title = r.title, da = r.da, sections = secs }
-        L[#L + 1] = "    { id = " .. Lit(head.id) .. ", title = " .. Lit(head.title or "") .. ", da = " .. Lit(head.da or "")
+        -- `da` only when the source has one: Danish waits until v1.0, and an empty "" would show a blank
+        -- route title in Danish (the game code reads `da or title`)
+        local daPart = (head.da and head.da ~= "") and (", da = " .. Lit(head.da)) or ""
+        L[#L + 1] = "    { id = " .. Lit(head.id) .. ", title = " .. Lit(head.title or "") .. daPart
             .. ", sections = " .. Lit(secs) .. ", rows = {"
         for _, s in ipairs(r.steps) do
             L[#L + 1] = "        " .. Lit(ns.Format.EncodeRow(s)) .. ","

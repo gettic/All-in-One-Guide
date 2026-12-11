@@ -26,6 +26,7 @@ Ov.HC = {
     ["color.title"] = { "#FFFFFF", 1 },
     ["color.text.dim"] = { "#C9D1DB", 1 },
     ["color.note"] = { "#C9D1DB", 1 },   -- the step note line, readable on the darker panel
+    ["color.viaPlus"] = { "#D3D9E1", 1 },   -- (2026-12-11) the arrow's "+2", a step brighter like text.dim
     ["color.done"] = { "#B4BDC8", 1 },
     ["color.stepNumber"] = { "#B4BDC8", 1 },
     ["color.counter"] = { "#D3DAE3", 1 },
@@ -34,6 +35,13 @@ Ov.HC = {
     ["color.button"] = { "#E4E8EE", 1 },
     ["color.barTrack"] = { "#2E3846", 1 },
     ["color.buttonHoverBg"] = { "#FFFFFF", 0.18 },
+    -- basics batch: the danger line and difficulty colours, brighter on the solid panel
+    ["color.tagDanger"] = { "#FF7A72", 1 },
+    ["color.diff.red"] = { "#FF6A5E", 1 },
+    ["color.diff.orange"] = { "#FFA65C", 1 },
+    ["color.diff.yellow"] = { "#FFE66B", 1 },
+    ["color.diff.green"] = { "#6EE07F", 1 },
+    ["color.diff.grey"] = { "#B8B8B8", 1 },
 }
 
 Ov.CB = {
@@ -42,6 +50,7 @@ Ov.CB = {
     ["color.arrowBehind"] = { "#FF9F1C", 1 },
     ["color.arrived"] = { "#3D8BFF", 1 },
     ["color.arrivedText"] = { "#8AB8FF", 1 },
+    ["color.arrowExact"] = { "#A8D0FF", 1 },   -- (2026-12-11) dead ahead: a lighter blue
     ["color.goalDone"] = { "#5AA2FF", 1 },
     ["color.goalDoneBox"] = { "#1C3F73", 1 },
     ["color.goalDoneEdge"] = { "#3D8BFF", 1 },
@@ -49,6 +58,14 @@ Ov.CB = {
     ["color.notice.danger"] = { "#FF9F1C", 1 },
     ["color.icon.kill"] = { "#FF9F1C", 1 },
     ["color.stepFrameMissing"] = { "#FF9F1C", 1 },
+    -- basics batch: the danger line follows notice.danger (orange); difficulty runs dark orange -> amber -> pale
+    -- yellow -> blue -> grey (no red / green pair)
+    ["color.tagDanger"] = { "#FF9F1C", 1 },
+    ["color.diff.red"] = { "#E66100", 1 },
+    ["color.diff.orange"] = { "#FFB000", 1 },
+    ["color.diff.yellow"] = { "#F2E6A0", 1 },
+    ["color.diff.green"] = { "#5AA2FF", 1 },
+    ["color.diff.grey"] = { "#9A9A9A", 1 },
 }
 
 local LOOK_KEYS = { highContrast = true, colorBlind = true, fontSize = true, font = true }

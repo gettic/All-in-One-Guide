@@ -53,10 +53,12 @@ function P.Register(header, routes)
         return false, P.refused[header.id]
     end
     if P.packs[header.id] then return false, "pack registered twice" end
+    if header.da == "" then header.da = nil end   -- empty = the English title (no blank title in Danish)
     local pack = { header = header, routes = {}, routeOrder = {} }
     for _, r in ipairs(routes) do
         if type(r) == "table" and type(r.id) == "string" and type(r.rows) == "table" then
-            pack.routes[r.id] = { packId = header.id, id = r.id, title = r.title, da = r.da,
+            -- an empty da ("") would show a blank title in Danish: none = the English title
+            pack.routes[r.id] = { packId = header.id, id = r.id, title = r.title, da = r.da ~= "" and r.da or nil,
                 rawSections = r.sections or {}, rows = r.rows }
             pack.routeOrder[#pack.routeOrder + 1] = r.id
         end

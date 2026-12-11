@@ -18,14 +18,29 @@ local PI, TWO_PI = math.pi, 2 * math.pi
 -- on a flight (taxi). Never hidden for being dead: then the corpse is the target.
 function A.HiddenWhy()
     if A.hiddenFor and A.target == A.hiddenFor then return "hidden" end
-    if not (ns.Settings.Get("arrow") and not ns.safeMode and ns.UI.IsShown()) then return "off" end
+    -- (basics batch P9: the window's own rule - shown, or hidden by the player with "keep the arrow" on)
+    local allowed = ns.UI.ArrowAllowed and ns.UI.ArrowAllowed() or (not ns.UI.ArrowAllowed and ns.UI.IsShown())
+    -- (2026-12-11, the user: "Always show as a ghost") as a ghost the corpse arrow shows even with the window closed
+    -- and keepArrow off; on revival the corpse target goes and the normal rule is back
+    if not allowed and A.source == "corpse" and Co.Ghost() then allowed = true end
+    if not (ns.Settings.Get("arrow") and not ns.safeMode and allowed) then return "off" end
     if ns.Hooks and ns.Hooks.mapOpen then return "map" end
     if A.source ~= "corpse" and Co.OnTaxi() then return "taxi" end
-    -- B2: on board a boat / zeppelin / tram of the step's ride (nothing to steer; display only, tos condition 1)
-    if (A.source == "step" or A.source == nil) and ns.Ride and ns.Ride.OnBoard(A.target) then return "ride" end
+    -- B2: on board the tram of the step's ride (nothing to steer; display only, tos condition 1). On a boat or a
+    -- zeppelin (2026-12-07) the arrow stays with its text only: "Stay aboard - to Auberdine", "Get off now".
+    if (A.source == "step" or A.source == nil) and ns.Ride and ns.Ride.OnBoard(A.target)
+        and ns.Ride.Kind(A.target) == "tram" then return "ride" end
     return nil
 end
 local function Wanted() return A.HiddenWhy() == nil end
+
+-- Q3 (basics batch): "Show the arrow again" after "hide until the next step" (window menus, key binding)
+function A.ShowAgain()
+    if not A.hiddenFor then return false end
+    A.hiddenFor = nil
+    A.Update()
+    return true
+end
 
 -- Steps for the menu: scale and opacity rows step through these values.
 A.SCALES, A.ALPHAS = { 0.8, 1, 1.25, 1.5 }, { 1, 0.8, 0.6, 0.4 }
@@ -72,9 +87,18 @@ function A.MenuItems()
             if line and ns.Popups.Copy then ns.Popups.Copy(L.COPY_WAY, line) end
         end }
     end
-    -- smart arrow: on / off, and "point straight" for this one target while it leads through a door first
-    items[#items + 1] = { text = L.MENU_ARROW_SMART, checked = S.Get("smartArrow"),
-        fn = function() S.Set("smartArrow", not S.Get("smartArrow")) end }
+    -- the arrow mode (steady / walking / straight: one row that steps through them), and "point straight" for this one
+    -- target while it leads through a door first
+    local md = S.byKey and S.byKey.arrowMode
+    if md and S.ArrowMode then
+        local cur = S.ArrowMode()
+        items[#items + 1] = { text = ns.U.Fill(L.MENU_ARROW_KIND, { mode = L[md.choiceLabels[cur]] or cur }),
+            fn = function()
+                local mode = md.choices[1]
+                for i, v in ipairs(md.choices) do if v == cur then mode = md.choices[i % #md.choices + 1] end end
+                S.Set("arrowMode", mode)
+            end }
+    end
     if A.via and not A.via.hunt and A.target and ns.SmartRoute then
         local t = A.target
         items[#items + 1] = { text = L.MENU_ARROW_STRAIGHT, fn = function()
@@ -117,21 +141,137 @@ function A.MenuItems()
         fn = function() S.Set("arrowAlpha", NextIn(A.ALPHAS, S.Get("arrowAlpha"))) end }
     items[#items + 1] = { text = L.MENU_ARROW_CLICK, checked = S.Get("arrowClickThrough"),
         fn = function() S.Set("arrowClickThrough", not S.Get("arrowClickThrough")) end }
-    items[#items + 1] = { text = L.MENU_ARROW_TIME, checked = S.Get("arrowUnit") == "time",
-        fn = function() S.Set("arrowUnit", S.Get("arrowUnit") == "time" and "yards" or "time") end }
+    -- (P28: "both" counts as on; switching it off goes back to the distance)
+    items[#items + 1] = { text = L.MENU_ARROW_TIME, checked = S.Get("arrowUnit") ~= "yards",
+        fn = function() S.Set("arrowUnit", S.Get("arrowUnit") == "yards" and "time" or "yards") end }
     items[#items + 1] = { text = L.MENU_ARROW_SOUND, checked = S.Get("arrivalSound"),
         fn = function() S.Set("arrivalSound", not S.Get("arrivalSound")) end }
     return items
 end
 
--- Distance text: the distance (meters / yards, ns.Locale.Distance), or the walk time at run speed (7 yards a second)
--- as "m:ss".
+-- Distance text: the distance (meters / yards, ns.Locale.Distance), the arrival time, or both.
+-- (2026-12-11 arrow extras) `eta` = seconds left at the speed you close in now (A.EtaSeconds), nil while you aren't
+-- closing in: "both" (the default) then shows the distance only ("214 yd · 0:31" / "214 yd"); "time" shows the
+-- measured time, else the walk time at your last measured speed (A.WalkSpeed; 7 yd/s before any) as "0:31 walk".
 A.RUN_SPEED = 7
-function A.DistanceText(yards)
-    if ns.Settings.Get("arrowUnit") == "time" then
-        return ns.U.Fill(ns.L.WALK_TIME, { t = ns.Locale.Duration(yards / A.RUN_SPEED) })
+function A.DistanceText(yards, eta)
+    local unit = ns.Settings.Get("arrowUnit")
+    local L, Lo = ns.L, ns.Locale
+    if unit == "time" then
+        if eta then return Lo.Duration(eta) end
+        return ns.U.Fill(L.WALK_TIME, { t = Lo.Duration(yards / A.WalkSpeed()) })
+    elseif unit == "both" and eta then
+        return ns.U.Fill(L.ARROW_BOTH, { dist = Lo.Distance(yards), time = Lo.Duration(eta) })
     end
-    return ns.Locale.Distance(yards)
+    return Lo.Distance(yards)
+end
+
+-- ------------------------------------------------------------------ arrival time (2026-12-11 arrow extras)
+-- The yards left along the way (the big number and the title bar): the route's goal yards while it leads through
+-- points first, else the straight yards to the target. nil before a position read.
+function A.PathYards()
+    if type(A.yards) ~= "number" then return nil end
+    local v = A.via
+    if v and type(v.goalYards) == "number" then return v.goalYards end
+    return A.yards
+end
+
+-- Closing speed from the path yards read every poll: smoothed over ETA_SMOOTH s; a jump of more than ETA_JUMP yd
+-- beyond what ETA_FAST yd/s explains (a re-plan) or a gap over ETA_GAP s (hidden, loading) starts it over, and so
+-- does a new target. The time shows only once you closed in faster than ETA_MIN_SPEED yd/s for ETA_WARM s; its
+-- value changes at most every ETA_EVERY s and is rounded to ETA_ROUND s from ETA_ROUND_FROM s up.
+A.ETA_SMOOTH, A.ETA_MIN_SPEED, A.ETA_JUMP, A.ETA_FAST, A.ETA_GAP, A.ETA_WARM = 1, 1, 30, 15, 2, 1
+A.ETA_EVERY, A.ETA_ROUND, A.ETA_ROUND_FROM = 1, 5, 60
+function A.EtaSample(t, yards, now)
+    if not t or type(yards) ~= "number" or type(now) ~= "number" then A.eta = nil return end
+    local e = A.eta
+    if not (e and e.t == t) then
+        A.eta = { t = t, y = yards, at = now, resets = 0 }
+        return
+    end
+    local dt = now - e.at
+    if dt <= 0 then e.y = yards return end
+    local dy = e.y - yards
+    if dt > A.ETA_GAP or math.abs(dy) > A.ETA_JUMP + A.ETA_FAST * dt then
+        e.speed, e.closeSince, e.shown, e.shownAt = nil, nil, nil, nil
+        e.resets = e.resets + 1
+    else
+        local inst = dy / dt
+        e.speed = e.speed and (e.speed + (inst - e.speed) * math.min(1, dt / A.ETA_SMOOTH)) or inst
+        if e.speed > A.ETA_MIN_SPEED then
+            e.closeSince = e.closeSince or now
+            e.lastSpeed = e.speed
+        else
+            e.closeSince = nil
+        end
+    end
+    e.y, e.at = yards, now
+end
+
+-- Seconds to the goal at the speed you close in now, or nil (not closing in, too soon after a start-over).
+function A.EtaSeconds(now)
+    local e = A.eta
+    if not e then return nil end
+    if not (e.speed and e.speed > A.ETA_MIN_SPEED and e.closeSince and now - e.closeSince >= A.ETA_WARM) then
+        e.shown, e.shownAt = nil, nil
+        return nil
+    end
+    if e.shown and now - e.shownAt < A.ETA_EVERY then return e.shown end
+    local s = e.y / e.speed
+    if s >= A.ETA_ROUND_FROM then s = math.floor(s / A.ETA_ROUND + 0.5) * A.ETA_ROUND else s = math.floor(s + 0.5) end
+    e.shown, e.shownAt = s, now
+    return s
+end
+
+-- The speed for the "time" choice's estimate while you stand: the last closing speed measured for this target.
+function A.WalkSpeed()
+    local e = A.eta
+    if e and e.t == A.target and type(e.lastSpeed) == "number" and e.lastSpeed > A.ETA_MIN_SPEED then return e.lastSpeed end
+    return A.RUN_SPEED
+end
+
+-- "+N": the named stops (doors, caves, lifts, trams, portals, gates) after the one the arrow leads to now, each door /
+-- lift pair counted once (its "-in" / "-out", "-top" / "-bottom" ends are one stop). 0 without a route.
+A.NAMED = { door = true, cave = true, lift = true, tram = true, portal = true, gate = true }
+local function StopKey(p)
+    if type(p.id) == "string" then
+        return (p.id:gsub("%-in$", ""):gsub("%-out$", ""):gsub("%-top$", ""):gsub("%-bottom$", ""))
+    end
+    return p.hint or p.kind
+end
+function A.MoreStops(via)
+    local route, i = via and via.route, via and via.index
+    if via == nil or via.hunt or type(route) ~= "table" or type(i) ~= "number" then return 0 end
+    local cur = route[i]
+    local last = type(cur) == "table" and A.NAMED[cur.kind] and StopKey(cur) or nil
+    local n = 0
+    for k = i + 1, #route do
+        local p = route[k]
+        if type(p) ~= "table" or p.goal then break end
+        if A.NAMED[p.kind] then
+            local key = StopKey(p)
+            if key ~= last then n = n + 1 end
+            last = key
+        end
+    end
+    return n
+end
+
+-- The continent map a map lies in (climbs C_Map parents; cached), nil when it can't be told.
+A.contCache = {}
+function A.ContinentOf(map)
+    if type(map) ~= "number" then return nil end
+    local c = A.contCache[map]
+    if c ~= nil then return c or nil end
+    local m, climbed = map, 0
+    for _ = 1, 8 do
+        local p = Co.MapParent(m)
+        if not p then break end
+        m, climbed = p, climbed + 1
+    end
+    c = climbed > 0 and m or false
+    A.contCache[map] = c
+    return c or nil
 end
 
 -- Look settings: size, opacity (texture / text colour alpha: the UI never uses SetAlpha), click-through.
@@ -146,6 +286,12 @@ function A.ApplyLook()
     A.dirty = true   -- the next frame redraws texts and colours with the new look
     local r, g, b = Th.Color("arrived")
     A.arrived:SetVertexColor(r, g, b, A.alpha)
+    if A.dot then
+        A.dot:SetSize(Th.Size("arrivedDot"), Th.Size("arrivedDot"))
+        A.dot:SetVertexColor(r, g, b, A.alpha)
+        A.ripple:SetVertexColor(r, g, b, A.alpha)
+        A.breath:SetVertexColor(r, g, b, A.alpha)
+    end
 end
 
 -- Hover: what it points at.
@@ -162,10 +308,19 @@ function A.Tip(self)
         local text = m and m.rows and m.rows[1] and m.rows[1].text
         if m and text then title = ns.U.Fill(ns.L.ARROW_STEP, { n = m.index or 1, text = text }) end
     end
+    -- (2026-12-11 arrow extras) what it points at right now: the door / lift / stop, else the step / waypoint
+    local what = A.via and A.ViaHint(A.via) or ""
+    if what == "" then what = A.NextLine() or "" end
+    -- (look polish) key / value look: the label stays dim (the tooltip's line colour), the value is white
+    if what ~= "" then lines[#lines + 1] = ns.U.Fill(ns.L.ARROW_POINTS_AT, { what = Th.Wrap("white", what) }) end
     -- smart arrow: the way it leads ("Through the abbey door > Goal")
     local way = A.via and not A.via.hunt and ns.SmartRoute and ns.SmartRoute.RouteText()
-    if way then lines[#lines + 1] = ns.U.Fill(ns.L.VIA_ROUTE, { route = way }) end
-    K.Tooltip(self, title or lines[1], title and lines or nil)
+    if way then lines[#lines + 1] = ns.U.Fill(ns.L.VIA_ROUTE, { route = Th.Wrap("white", way) }) end
+    -- (Q5, basics batch) what the mouse does on the arrow
+    if not title then title = table.remove(lines, 1) end
+    lines[#lines + 1] = ns.L.TIP_ARROW_CLICKS
+    lines[#lines + 1] = ns.L.TIP_ARROW_DRAG
+    K.Tooltip(self, title, lines)
 end
 
 -- ------------------------------------------------------------------ position (saved only when moved)
@@ -201,6 +356,11 @@ end
 -- The hint's text box is this wide (up to 2 lines). A flight hint shows the flight points' short names
 -- ("Thelsamar, Loch Modan" -> "Thelsamar"): everything from a comma up to the next " to " or "(" is left out.
 A.VIA_WIDTH = 240
+-- a place name put inside a sentence ("Go to the Barrens"): SmartRoute.InSentence, the one helper
+function A.InSentence(s)
+    local SR = ns.SmartRoute
+    return (SR and SR.InSentence) and SR.InSentence(s) or s
+end
 function A.ViaHint(via)
     local h = via and via.hint or ""
     if via and via.travel and via.travel.kind == "fly" then
@@ -208,6 +368,57 @@ function A.ViaHint(via)
         h = h:gsub(",[^%(]*$", "")
     end
     return h
+end
+
+-- (look polish, the user 2026-12-11 "Yes, all of them") The way line with "+N" (VIA_PLUS): the "+N" part in
+-- color.viaPlus (a light grey, apart from the blue hint), and never alone on the second line: when hint + "  +N" is wider than A.VIA_WIDTH (bigger text,
+-- the Readable font, a long place name) the hint is broken by hand so its last words share the last line with
+-- "+N". A first part that can't fit one line itself keeps the plain wrap. `line` is plain text.
+local function Width(s)
+    local m = A.measure
+    if not (m and m.GetStringWidth) then return nil end
+    m:SetText(s)
+    local w = m:GetStringWidth()
+    return type(w) == "number" and w > 0 and w or nil
+end
+function A.WayLine(line, n)
+    local full = ns.U.Fill(ns.L.VIA_PLUS, { text = "\1", n = n })
+    local a, b = full:match("^(.-)\1(.*)$")
+    if not a then return ns.U.Fill(ns.L.VIA_PLUS, { text = line, n = n }) end
+    local function Dim(s) return s:find("%S") and Th.Wrap("viaPlus", s) or s end
+    local plain = a .. line .. b
+    local w = Width(plain)
+    if w and w > A.VIA_WIDTH then
+        local words = {}
+        for word in line:gmatch("%S+") do words[#words + 1] = word end
+        -- the first line as full as the box allows (like the game's own wrap), as long as at least one word and
+        -- "+N" still fit on the second
+        for k = #words - 1, 1, -1 do
+            local fw = Width(a .. table.concat(words, " ", 1, k))
+            local lw = Width(table.concat(words, " ", k + 1) .. b)
+            if fw and lw and fw <= A.VIA_WIDTH and lw <= A.VIA_WIDTH then
+                return Dim(a) .. table.concat(words, " ", 1, k) .. "\n" .. table.concat(words, " ", k + 1) .. Dim(b)
+            end
+        end
+    end
+    return Dim(a) .. line .. Dim(b)
+end
+
+-- (look polish) How far (frame units) a text box `width` wide, centred under the arrow, must move sideways to stay
+-- on the screen: the arrow frame is clamped to the screen, its text isn't. 0 when it fits or can't be measured.
+function A.EdgeShift(width)
+    local f, p = A.frame, Co.UIParent()
+    if not (f and p and f.GetLeft and type(width) == "number" and width > 0) then return 0 end
+    local l, r = f:GetLeft(), f:GetRight()
+    if not (l and r) then return 0 end
+    local k = f:GetEffectiveScale() / p:GetEffectiveScale()
+    local sw = (p:GetWidth() or 0) / k
+    if sw <= 0 then return 0 end
+    local cx, half = (l + r) / 2, width / 2
+    if half * 2 >= sw then return sw / 2 - cx end
+    if cx - half < 0 then return half - cx end
+    if cx + half > sw then return sw - half - cx end
+    return 0
 end
 
 -- What the arrow leads to when no via point says it (v0.3.1 fix: the arrow never shows a bare distance): a kill
@@ -222,7 +433,8 @@ end
 function A.NextLine()
     local L, t = ns.L, A.target
     if not t then return nil end
-    if A.source == "corpse" then return L.ARROW_NEXT_CORPSE end
+    -- (2026-12-11 corpse run) a dungeon death leads back to its entrance: "Back into the dungeon"
+    if A.source == "corpse" then return t.dungeon and L.CORPSE_DUNGEON or L.ARROW_NEXT_CORPSE end
     if A.source == nil or A.source == "step" then
         local H, SP = ns.Hunt, ns.Spots
         if H and SP and H.On() and H.centreFor ~= t and H.Kind(t) == "spots" then
@@ -237,6 +449,7 @@ function A.NextLine()
 end
 
 -- ------------------------------------------------------------------ building
+A.CORPSE_MARK = 18   -- the gravestone left of the distance, px (about the distance line's height)
 local function Build()
     local size = Th.Size("arrow")
     local f = CreateFrame("Frame", nil, Co.UIParent())
@@ -251,7 +464,8 @@ local function Build()
     f:SetScript("OnDragStart", function(self)
         if not ns.Settings.Get("locked") or Co.Modifier("alt") then self:StartMoving() end
     end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePos() end)
+    -- (look polish) dropped somewhere new: redraw, so the text below re-checks the screen edges
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePos() A.dirty = true end)
     -- v0.2 M3: right-click menu, hover, mouse wheel = size
     f:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then ns.Errors.Click("ui", function() ns.Menu.Open(self, A.MenuItems()) end) end
@@ -273,27 +487,53 @@ local function Build()
     Th.Glyph(A.arrived, "arrived")
     A.arrived:SetVertexColor(Th.Color("arrived"))
     A.arrived:Hide()
+    -- (2026-12-11 arrow extras) the arrived look: a centre dot inside the ring (our own round dot) and one ripple
+    -- (the ring's art growing out and fading) on arrival; the ring breathes (A.Ring)
+    A.dot = f:CreateTexture(nil, "ARTWORK", nil, 2)
+    A.dot:SetSize(Th.Size("arrivedDot"), Th.Size("arrivedDot"))
+    A.dot:SetPoint("CENTER")
+    Th.Glyph(A.dot, "arrivedDot")
+    A.dot:Hide()
+    -- (look polish, the user 2026-12-11 "Yes, all of them") the ripple is a plain ring (slot.arrivedRipple), so no
+    -- second tick grows out of the badge; a theme without that slot ripples its own ring art
+    A.ripple = f:CreateTexture(nil, "ARTWORK", nil, 0)
+    A.ripple:SetSize(size, size)
+    A.ripple:SetPoint("CENTER")
+    Th.Glyph(A.ripple, Th.Has("slot.arrivedRipple") and "arrivedRipple" or "arrived")
+    A.ripple:Hide()
+    -- ... and when the ring art has its own tick (flag.arrivedHasTick) only this plain ring breathes over it, the
+    -- tick stays still (A.Ring)
+    A.breath = f:CreateTexture(nil, "ARTWORK", nil, 2)
+    A.breath:SetSize(size, size)
+    A.breath:SetPoint("CENTER")
+    Th.Glyph(A.breath, Th.Has("slot.arrivedBreath") and "arrivedBreath" or "arrived")
+    A.breath:Hide()
     A.dist = K.Text(f, "arrow", "white", "CENTER")
     A.dist:SetPoint("TOP", f, "BOTTOM", 0, -2)
-    -- corpse marker under the distance (v0.2 art)
+    -- corpse marker (v0.2 art); (look polish) left of the distance, so it no longer splits the distance and the way
+    -- line apart
     A.corpse = f:CreateTexture(nil, "ARTWORK")
-    A.corpse:SetSize(20, 20)
-    A.corpse:SetPoint("TOP", A.dist, "BOTTOM", 0, -2)
+    A.corpse:SetSize(A.CORPSE_MARK, A.CORPSE_MARK)
+    A.corpse:SetPoint("RIGHT", A.dist, "LEFT", -4, 0)
     Th.Glyph(A.corpse, "arrow.corpse")
     A.corpse:SetVertexColor(Th.Color("corpse"))
     A.corpse:Hide()
     -- "Go to <zone>" when the spot is in another zone of the same continent
     A.zone = K.Text(f, "goal", "zone", "CENTER")
     A.zone:SetPoint("TOP", A.dist, "BOTTOM", 0, -2)
-    -- smart arrow: the way to take ("Through the abbey door") and the goal's distance along the route
+    -- smart arrow: the way to take ("Through the abbey door"); (2026-12-11) the goal's distance along the route is
+    -- the big number itself now (no "Goal:" line)
     A.viaText = K.Text(f, "goal", "viaText", "CENTER")
     A.viaText:SetPoint("TOP", A.dist, "BOTTOM", 0, -2)
     -- fixed width + wrap: a long hint never runs off screen (the frame's scale already follows the arrow size setting)
     A.viaText:SetWidth(A.VIA_WIDTH)
     A.viaText:SetWordWrap(true)
     A.viaText:SetMaxLines(2)
-    A.goalLine = K.Text(f, "goal", "text.dim", "CENTER")
-    A.goalLine:SetPoint("TOP", A.viaText, "BOTTOM", 0, -1)
+    -- (look polish) the same font with no width, never shown: measures the way line so "+2" is never left alone on
+    -- its second line (A.WayLine)
+    A.measure = K.Text(f, "goal", "viaText", "CENTER")
+    A.measure:SetPoint("TOP", f, "BOTTOM", 0, -2)
+    A.measure:Hide()
     ApplyPos()
     A.ApplyLook()
     f:Hide()
@@ -363,6 +603,8 @@ local function SetShown(show)
     elseif f:IsShown() then
         f:SetScript("OnUpdate", nil)
         f:Hide()
+        -- (tos A5: no animation runs while hidden; the next Draw starts the ring again)
+        A.StopRing()
     end
 end
 
@@ -393,6 +635,89 @@ function A.Pulse()
     A.pulseAnim:Stop()
     A.pulseAnim:Play()
     return true
+end
+
+-- (2026-12-11 arrow extras) The arrived look, all values theme keys (Theme\Dark.lua):
+-- the ring breathes (scale 100 % <-> size.arrivedBreathPct, alpha 1 <-> alpha.arrivedBreathLow, one way in
+-- motion.arrivedBreath s, bouncing), the centre dot (size.arrivedDot) stays still, and one ripple (the ring's art from
+-- 100 % to size.arrivedRipplePct while alpha.arrivedRippleStart -> 0 over motion.arrivedRipple s) on a fresh arrival.
+-- Reduced motion (motion 0): a still ring and dot, no ripple. A.breathing / A.ripples tell the tests what runs.
+local function Scaler(ag, order)
+    local a = ag:CreateAnimation("Scale")
+    a:SetOrder(order or 1)
+    if a.SetOrigin then a:SetOrigin("CENTER", 0, 0) end
+    return a
+end
+-- (look polish, the user 2026-12-11 "Looks good, hide dot on tick") a theme whose ring art has its own tick
+-- (flag.arrivedHasTick) shows no dot, and a plain ring (A.breath) breathes over the still badge instead of the badge
+-- itself, so the tick never swims or doubles. Other themes keep the dot and breathe their ring art.
+function A.HasTick() return Th.Raw("flag.arrivedHasTick") == true end
+function A.StopRing()
+    if A.breathAnim then A.breathAnim:Stop() end
+    if A.rippleAnim then A.rippleAnim:Stop() end
+    if A.ripple then A.ripple:Hide() end
+    if A.breath then A.breath:Hide() end
+    A.breathing = false
+end
+function A.Ring(on, fresh)
+    if not A.arrived then return end
+    local tick = A.HasTick()
+    A.arrived:SetShown(on and true or false)
+    A.dot:SetShown((on and not tick) and true or false)
+    if not on then A.StopRing() return end
+    local d = Th.Motion("arrivedBreath")
+    local tex = tick and A.breath or A.arrived
+    -- the breathing texture changed (theme switch): start over on the new one
+    if A.breathAnim and A.breathTex ~= tex then
+        A.breathAnim:Stop()
+        A.breathAnim, A.breathing = nil, false
+    end
+    A.breath:SetShown((tick and d > 0) and true or false)
+    if d > 0 and tex.CreateAnimationGroup then
+        if not A.breathAnim then
+            A.breathTex = tex
+            local ag = tex:CreateAnimationGroup()
+            ag:SetLooping("BOUNCE")
+            A.breathAnim, A.breathScale, A.breathAlpha = ag, Scaler(ag, 1), ag:CreateAnimation("Alpha")
+            A.breathAlpha:SetOrder(1)
+        end
+        if not A.breathing then
+            local s = Th.Size("arrivedBreathPct") / 100
+            A.breathScale:SetScaleFrom(1, 1)
+            A.breathScale:SetScaleTo(s, s)
+            A.breathScale:SetDuration(d)
+            A.breathAlpha:SetFromAlpha(1)
+            A.breathAlpha:SetToAlpha(Th.Alpha("arrivedBreathLow", 0.8))
+            A.breathAlpha:SetDuration(d)
+            A.breathAnim:Play()
+            A.breathing = true
+        end
+    elseif A.breathing then
+        A.breathAnim:Stop()
+        A.breathing = false
+    end
+    -- the plain ring only shows while it breathes (still = the badge alone)
+    if not A.breathing then A.breath:Hide() end
+    local rd = Th.Motion("arrivedRipple")
+    if fresh and rd > 0 and A.ripple.CreateAnimationGroup then
+        if not A.rippleAnim then
+            local ag = A.ripple:CreateAnimationGroup()
+            A.rippleAnim, A.rippleScale, A.rippleAlpha = ag, Scaler(ag, 1), ag:CreateAnimation("Alpha")
+            A.rippleAlpha:SetOrder(1)
+            ag:SetScript("OnFinished", function() A.ripple:Hide() end)
+        end
+        local s = Th.Size("arrivedRipplePct") / 100
+        A.rippleScale:SetScaleFrom(1, 1)
+        A.rippleScale:SetScaleTo(s, s)
+        A.rippleScale:SetDuration(rd)
+        A.rippleAlpha:SetFromAlpha(Th.Alpha("arrivedRippleStart", 0.8))
+        A.rippleAlpha:SetToAlpha(0)
+        A.rippleAlpha:SetDuration(rd)
+        A.ripple:Show()
+        A.rippleAnim:Stop()
+        A.rippleAnim:Play()
+        A.ripples = (A.ripples or 0) + 1
+    end
 end
 
 -- Reads the position and works out bearing + yards. false when it can't.
@@ -442,13 +767,107 @@ local function ReadPosition()
         and ns.SmartRoute.straightFor ~= t then
         local moved = st.route == old.route and via and (via.index or 0) > (old.index or 0)
         local through = st.route ~= old.route and st.why == "room"
-        local last = st.route == old.route and not via
+        -- (2026-12-11, the steady arrow's eased turn to the goal: its end is no "moved on")
+        local last = st.route == old.route and not via and not old.turnGoal
         if moved or through or last then ns.Errors.Call("ui", A.Pulse) end
     end
     A.viaTarget = via and t or nil
     A.bearing, A.yards, A.playerMap, A.aim, A.via = bearing, yards, pm, aim, via
+    A.aboard = A.Aboard(t, pm, px, py, pick)
+    -- (2026-12-11 arrival) the stuck-at-the-goal tracker reads with the arrow too (Engine\Arrival.lua)
+    if ns.Arrival then ns.Errors.Call("ui", ns.Arrival.Sample, t) end
+    -- (2026-12-11 arrow extras) the arrival time's closing speed, and when this target was first read ("Arrived in")
+    local now = Co.Now and Co.Now() or 0
+    A.EtaSample(t, A.PathYards(), now)
+    if A.firstFor ~= t then A.firstFor, A.firstAt = t, now end
     A.dirty = true   -- yards / map can only change here (the 0.25 s poll)
     return true
+end
+
+-- (2026-12-07) on a boat / zeppelin: the step's ride (Engine\Ride.lua phase "board") or the travel pick's leg (moving
+-- at ride speed in the dock-to-landing corridor). Returns the line to show ("Stay aboard - to Auberdine", or "Get off
+-- now" once stopped by the landing), nil when not on board. Display only (Ride.lua tos condition 1).
+A.GETOFF_YARDS, A.STOPPED = 120, 2
+function A.Aboard(t, pm, px, py, pick)
+    local R, Geo = ns.Ride, ns.Geo
+    if not (R and t) then return nil end
+    local now = Co.Now and Co.Now() or 0
+    local c, wx, wy = Geo.World(pm, px, py)
+    -- own speed sample (yd/s over the last read or two)
+    local s, speed = A.speedAt, nil
+    if c and s and s.c == c and now > s.t then speed = math.sqrt((wx - s.x) ^ 2 + (wy - s.y) ^ 2) / (now - s.t) end
+    if c and (not s or now - s.t >= 0.75 or s.c ~= c) then A.speedAt = { c = c, x = wx, y = wy, t = now } end
+    if speed then A.speed = speed end
+    local step, onBoard
+    if (A.source == "step" or A.source == nil) and R.OnBoard(t) and R.Kind(t) ~= "tram" then
+        step, onBoard = t, true
+    elseif pick and (pick.kind == "boat" or pick.kind == "zeppelin") and pick.leg then
+        step = { type = "ride", leg = pick.leg }
+        local dock, to = R.Dock(step), R.To(step)
+        onBoard = c and (A.speed or 0) >= R.SPEED and A.speed <= R.SPEED_MAX and (R.InCorridor(c, wx, wy, dock, to)
+            or R.OverThere(c, dock, to)) or false
+        if onBoard then A.boardLeg, A.boardAt = pick.leg, now
+        -- (stopped again: still "on board" for a while after riding - the landing's "Get off now")
+        elseif A.boardLeg == pick.leg and now - (A.boardAt or 0) <= 120 then onBoard = "after" end
+    end
+    if not onBoard then return nil end
+    local to = R.To(step)
+    local d = to and Geo.Distance(pm, px, py, to.map, to.x, to.y)
+    if d and d <= A.GETOFF_YARDS and (A.speed or 0) < A.STOPPED then return ns.L.STAGE_GET_OFF end
+    if onBoard == "after" then return nil end
+    local place = to and Co.MapName(to.map)
+    return ns.U.Fill(ns.L.STAGE_STAY_ABOARD, { place = place and A.InSentence(place) or ns.L.VIA_TRAVEL_THERE })
+end
+
+-- (2026-12-07, the steady arrow's text) a turn word for the angle off your facing: ahead / left / right / behind,
+-- with TURN_HOLD degrees of hysteresis (the word only changes once well inside the next band).
+-- (2026-12-07, phase 3: the player-feel judge saw "ahead" / "on your right" / "ahead" within 0.5 s while you turn
+-- onto a new point) For the same line (base) the word also changes only once the new word held TURN_WAIT s (reads in
+-- a row), and never back to the word it said before until TURN_BACK s after it left it. A new line starts fresh.
+A.TURN_AHEAD, A.TURN_BEHIND, A.TURN_HOLD = math.rad(30), math.rad(150), math.rad(20)
+A.TURN_WAIT, A.TURN_BACK = 0.45, 2.25
+function A.TurnWord(rot, base)
+    local a = Norm(rot)
+    local abs = math.abs(a)
+    local function Band(slack)
+        if abs <= A.TURN_AHEAD + slack then return "ahead" end
+        if abs >= A.TURN_BEHIND - slack then return "behind" end
+        return a > 0 and "left" or "right"
+    end
+    local now = Co.Now and Co.Now() or 0
+    if base ~= A.turnBase or not A.turn then
+        A.turnBase, A.turn, A.turnPrev, A.turnAt, A.turnWant, A.turnSince = base, Band(0), nil, now, nil, nil
+        return A.turn
+    end
+    local cur = A.turn
+    -- the current word holds while the angle is within its band widened by TURN_HOLD
+    local keep
+    if cur == "ahead" then keep = abs <= A.TURN_AHEAD + A.TURN_HOLD
+    elseif cur == "behind" then keep = abs >= A.TURN_BEHIND - A.TURN_HOLD
+    elseif cur == "left" then keep = a > 0 and abs > A.TURN_AHEAD - A.TURN_HOLD and abs < A.TURN_BEHIND + A.TURN_HOLD
+    else keep = a < 0 and abs > A.TURN_AHEAD - A.TURN_HOLD and abs < A.TURN_BEHIND + A.TURN_HOLD end
+    if keep then A.turnWant, A.turnSince = nil, nil return cur end
+    local want = Band(0)
+    if want ~= A.turnWant then A.turnWant, A.turnSince = want, now end
+    if now - A.turnSince < A.TURN_WAIT then return cur end
+    if want == A.turnPrev and now - (A.turnAt or 0) < A.TURN_BACK then return cur end
+    A.turnPrev, A.turn, A.turnAt, A.turnWant, A.turnSince = cur, want, now, nil, nil
+    return A.turn
+end
+
+-- (2026-12-07) the colour changes only once the new colour has held COLOR_HOLD s (a change beyond COLOR_MARGIN);
+-- smaller changes follow at once.
+A.COLOR_HOLD, A.COLOR_MARGIN = 0.2, math.rad(10)
+function A.HeldColorAngle(rot, elapsed)
+    local a = math.abs(Norm(rot))
+    if not A.colA or not elapsed then A.colA, A.colWait = a, 0 return a end
+    if math.abs(a - A.colA) <= A.COLOR_MARGIN then
+        A.colA, A.colWait = a, 0
+    else
+        A.colWait = (A.colWait or 0) + elapsed
+        if A.colWait >= A.COLOR_HOLD then A.colA, A.colWait = a, 0 end
+    end
+    return A.colA
 end
 
 -- Draws with the last bearing and the facing now. false when the facing can't be read.
@@ -459,6 +878,8 @@ end
 A.EASE, A.RATE, A.SNAP = 0.18, math.rad(400), math.rad(60)
 -- (round 25) "Arrived" holds until you are LEAVE yd past the radius (no flicker at its edge)
 A.LEAVE = 3
+-- (2026-12-11 arrow extras) "Arrived in 0:42" shows this long, then "You're there"
+A.ARRIVED_IN_SHOW = 5
 local function Ease(elapsed)
     local b = A.bearing
     if not A.shown or not elapsed or elapsed <= 0 then A.shown = b return b end
@@ -472,85 +893,153 @@ local function Ease(elapsed)
 end
 A.Ease = Ease
 
+-- The arrival radius of the target: a step's ST.ArriveRadius (15 yd on foot, 25 mounted, 40 faster; its own small r
+-- in our rooms, on via steps and indoors), any other target its r.
+function A.ArriveRadius(t)
+    local r = t.r or ns.Format.DEFAULT_RADIUS
+    local STy = ns.StepTypes
+    if (A.source == "step" or A.source == nil) and STy and STy.ArriveRadius and t.type then
+        local ok, ar = pcall(STy.ArriveRadius, t)
+        if ok and type(ar) == "number" then r = ar end
+    end
+    return r
+end
+
+-- The arrow's colour for an angle off the facing (the colour hold) and the corpse's own.
+-- (2026-12-11 arrow extras) within A.EXACT of straight ahead it takes its own colour (color.arrowExact); A.exact says so
+-- (look polish) with a hold: on within A.EXACT (4 deg), off only past A.EXACT_OFF (6 deg), so it doesn't flicker at the edge
+A.EXACT = math.rad(4)
+A.EXACT_OFF = math.rad(6)
+local function Paint(rot, elapsed, alpha)
+    local a = A.HeldColorAngle(rot, elapsed)
+    local cr, cg, cb
+    A.exact = a <= (A.exact and A.EXACT_OFF or A.EXACT)
+    if A.exact then cr, cg, cb = Th.Color("arrowExact") else cr, cg, cb = A.ColorFor(a) end
+    if A.source == "corpse" then cr, cg, cb = Th.Color("corpse") A.exact = false end
+    A.tex:SetVertexColor(cr, cg, cb, alpha)
+end
+
 local function Draw(elapsed)
     local facing = Co.Facing()
+    -- (phase 6, ride_step "no-facing": on a boat / zeppelin only the text shows, which needs no facing)
+    if type(facing) ~= "number" and A.aboard ~= nil and A.bearing then facing = 0 end
     if type(facing) ~= "number" or not A.bearing then return false end
-    local r = A.target.r or ns.Format.DEFAULT_RADIUS
+    local r = A.ArriveRadius(A.target)
     local via = A.via
     local here = not via and r > 0 and A.yards <= r   -- a via point is never "there": the goal is
     if not here and not via and r > 0 and A.wasHere and A.hereFor == A.target and A.yards <= r + A.LEAVE then here = true end
+    -- (2026-12-11 arrival) stuck next to the goal as close as the way gets: the same ring and "Arrived"
+    -- (Engine\Arrival.lua; it goes again once you walk away from a target that doesn't tick)
+    if not here and A.source ~= "corpse" and ns.Arrival and ns.Arrival.Here(A.target) then here = true end
+    -- (2026-12-11 corpse run) the game says you can revive here (CORPSE_IN_RANGE): the arrived ring + "Close enough to revive"
+    local reach = A.source == "corpse" and ns.CorpseRun ~= nil and ns.CorpseRun.inRange == true
+    if reach then here = true end
     A.hereFor = here and A.target or nil
+    -- (steady arrow) held still at a flight master / dock / lift: the arrived ring and the action line, no turning
+    local Stg = ns.Stages
+    local held = not here and via ~= nil and Stg ~= nil and Stg.Steady() and Stg.Held(via, A.yards)
+    -- on a boat / zeppelin: the text only
+    local aboard = A.aboard
+    local still = here or held or aboard ~= nil
     local alpha = A.alpha or 1
     local shown = Ease(elapsed)
     if not A.dirty then
-        if not here then
+        if not still then
             local rot = Norm(shown - facing)
             Rotate(rot)
             -- (one colour rule everywhere, the user 2026-12-03: a door / walk / hunt point too goes red -> green by
             -- direction; only the corpse arrow keeps its own colour)
-            local cr, cg, cb = A.ColorFor(rot)
-            if A.source == "corpse" then cr, cg, cb = Th.Color("corpse") end
-            A.tex:SetVertexColor(cr, cg, cb, alpha)
+            Paint(rot, elapsed, alpha)
         end
         A.rotation = shown - facing
         return true
     end
     A.dirty = false
-    A.tex:SetShown(not here)
-    A.arrived:SetShown(here)
+    A.tex:SetShown(not still)
+    -- (2026-12-11 arrow extras) the breathing ring + centre dot; one ripple on a fresh arrival (not when held at a
+    -- flight master / lift, not for the revive range)
+    local fresh = here and not A.wasHere and not reach
+    A.Ring((here or held) and true or false, fresh)
     local corpse = A.source == "corpse"
     A.corpse:SetShown(corpse)
-    if here then
-        A.dist:SetText(ns.L.ARRIVED)
+    local rot = Norm(shown - facing)
+    local now = Co.Now and Co.Now() or 0
+    if not (here or held) then A.awayFor = A.target end
+    -- "Arrived in 0:42" for ARRIVED_IN_SHOW s when you walked here (not when the target was set where you stand)
+    if fresh and A.awayFor == A.target and A.firstFor == A.target and A.firstAt then
+        A.arrivedFor, A.arrivedIn, A.arrivedUntil = A.target, now - A.firstAt, now + A.ARRIVED_IN_SHOW
+    end
+    if here or held then
+        local text = ns.L.ARRIVED
+        if reach then text = ns.L.CORPSE_IN_RANGE
+        elseif here and A.arrivedFor == A.target and A.arrivedUntil and now < A.arrivedUntil then
+            text = ns.U.Fill(ns.L.ARRIVED_IN, { t = ns.Locale.Duration(A.arrivedIn) })
+        end
+        A.dist:SetText(text)
         local tr, tg, tb = Th.Color("arrivedText")
         A.dist:SetTextColor(tr, tg, tb, alpha)
         -- the arrival sound (off by default; once per target)
-        if not A.wasHere and ns.Settings.Get("arrivalSound") then Co.PlaySound(Co.SoundKit("MAP_PING")) end
+        if here and not A.wasHere and ns.Settings.Get("arrivalSound") then Co.PlaySound(Co.SoundKit("MAP_PING")) end
+    elseif aboard then
+        A.dist:SetText(aboard)
+        local tr, tg, tb = Th.Color("arrowText")
+        A.dist:SetTextColor(tr, tg, tb, alpha)
     else
-        local rot = Norm(shown - facing)
         Rotate(rot)
-        local cr, cg, cb = A.ColorFor(rot)
-        if corpse then cr, cg, cb = Th.Color("corpse") end
-        A.tex:SetVertexColor(cr, cg, cb, alpha)
-        A.dist:SetText(A.DistanceText(A.yards))
+        Paint(rot, elapsed, alpha)
+        -- (2026-12-11 arrow extras) the yards left along the way, with the arrival time while you close in
+        A.dist:SetText(A.DistanceText(A.PathYards() or A.yards, A.EtaSeconds(now)))
         local dr, dg, db = Th.Color("arrowText")
         A.dist:SetTextColor(dr, dg, db, alpha)
     end
     A.wasHere = here
-    -- smart arrow: "Through the abbey door" and "Goal: 214 yd" (along the route) while it leads to a point first
+    -- smart arrow: "Through the abbey door" while it leads to a point first (the big number is the way along the route)
     -- v0.3.1 fix (the user: "always have some text of what's to come next"): with no via point the same line says
     -- what the arrow leads to (the spawn spots, the step, the waypoint), never a bare distance
-    local below = corpse and A.corpse or A.dist
+    -- (steady arrow) the line ends with a turn word: "Through the abbey door - on your left"
+    -- (2026-12-11 arrow extras) and "+2" when more named stops (doors, lifts, caves ...) follow this one
+    -- (look polish) the gravestone sits left of the distance now: the way line follows the distance straight on
+    local below = A.dist
     local line = via and A.ViaHint(via) or ""
     if line == "" then line = A.NextLine() or "" end
+    if aboard then line = "" end
+    if line ~= "" and not (here or held) and Stg and Stg.Steady() then
+        line = ns.U.Fill(ns.L.STAGE_TURN_LINE, { text = line, turn = ns.L["STAGE_TURN_" .. A.TurnWord(rot, line):upper()] })
+    end
+    A.more = (line ~= "" and not (here or held)) and A.MoreStops(via) or 0
+    -- (look polish) "+2" dim, and kept with the hint's last words on its last line (A.WayLine)
+    if A.more > 0 then line = A.WayLine(line, A.more) end
     A.viaText:SetShown(line ~= "")
-    A.goalLine:SetShown(via ~= nil and via.goalYards ~= nil)
+    -- (look polish) the text keeps on screen when the arrow is parked at a screen edge: shifted sideways (A.EdgeShift)
+    local shift = 0
     if line ~= "" then
         A.viaText:SetText(line)
         local vr, vg, vb = Th.Color("viaText")
         A.viaText:SetTextColor(vr, vg, vb, alpha)
+        shift = A.EdgeShift(A.VIA_WIDTH)
         A.viaText:ClearAllPoints()
-        A.viaText:SetPoint("TOP", below, "BOTTOM", 0, -2)
+        A.viaText:SetPoint("TOP", below, "BOTTOM", shift, -2)
         below = A.viaText
-        if via and via.goalYards then
-            A.goalLine:SetText(ns.U.Fill(ns.L.VIA_GOAL_LINE, { d = A.DistanceText(via.goalYards) }))
-            local gr, gg, gb = Th.Color("text.dim")
-            A.goalLine:SetTextColor(gr, gg, gb, alpha)
-            below = A.goalLine
-        end
     end
-    -- another zone (same continent): "Go to <zone>"
+    A.viaShift = shift
+    -- another zone (same continent): "Go to <zone>"; (2026-12-11) another continent: "Your goal is in Kalimdor"
     local zoneText = ""
     if A.playerMap and A.playerMap ~= A.target.map and not here then
+        local pc, tc = A.ContinentOf(A.playerMap), A.ContinentOf(A.target.map)
+        local cont = pc and tc and pc ~= tc and Co.MapName(tc)
         local name = Co.MapName(A.target.map)
-        if name then zoneText = ns.U.Fill(ns.L.WRONG_ZONE, { zone = name }) end
+        if cont then zoneText = ns.U.Fill(ns.L.ARROW_OTHER_CONT, { continent = cont })
+        elseif name then zoneText = ns.U.Fill(ns.L.WRONG_ZONE, { zone = A.InSentence(name) }) end
     end
     A.zone:SetText(zoneText)
     -- while a travel hint is shown (smart travel pick on a step target) the zone line is dimmer
     local zr, zg, zb = Th.Color((via and via.travel ~= nil) and "text.dim" or "zone")
     A.zone:SetTextColor(zr, zg, zb, alpha)
     A.zone:ClearAllPoints()
-    A.zone:SetPoint("TOP", below, "BOTTOM", 0, -2)
+    -- under the (already shifted) way line it follows that; under the distance it keeps itself on screen
+    local zshift = 0
+    if below == A.dist and zoneText ~= "" then zshift = A.EdgeShift(A.zone:GetStringWidth()) end
+    A.zone:SetPoint("TOP", below, "BOTTOM", zshift, -2)
     A.rotation = shown - facing
     return true
 end
@@ -602,6 +1091,7 @@ function A.SetTarget(step, source)
     if step ~= A.target then A.hiddenFor, A.wasHere = nil, nil end   -- "hide until the next step" ends with the target
     A.target, A.source = step, step and (source or "step") or nil
     A.bearing, A.yards, A.aim, A.via, A.viaTarget, A.shown = nil, nil, nil, nil, nil, nil
+    if ns.Arrival then ns.Arrival.SetTarget(step, A.source) end
     -- hunt path: a hunt for the old target ends now (a step without a spot gets no polls at all)
     if ns.Hunt then ns.Errors.Call("huntpath", ns.Hunt.Check) end
     if step and not A.frame then Build() end
@@ -614,7 +1104,9 @@ ns.Bus.On("SettingsChanged", A, function(_, key)
     if key == "arrow" then A.Update()
     elseif key == "arrowScale" or key == "arrowAlpha" or key == "arrowClickThrough" then A.ApplyLook() A.Update()
     elseif key == "arrowUnit" or key == "distUnit" then A.dirty = true A.Update()   -- (the texts redraw now)
-    elseif key == "smartArrow" or key == "huntPath" or key == "huntMode" then A.Update() end
+    -- (2026-12-11) reduced motion on / off: the ring stops / starts breathing at once
+    elseif key == "reducedMotion" then A.StopRing() A.dirty = true A.Update()
+    elseif key == "smartArrow" or key == "arrowMode" or key == "huntPath" or key == "huntMode" then A.Update() end
 end, "ui", 75)
 ns.Bus.On("FeatureChanged", A, function() A.Update() end, "ui", 75)
 -- v0.2 M4: high contrast / colour-blind / font size (Theme\Overlay.lua)
@@ -624,6 +1116,8 @@ ns.Bus.On("WorldMapShown", A, function() A.Update() end, "ui", 75)
 ns.Bus.On("WorldMapHidden", A, function() A.Update() end, "ui", 75)
 -- B2: the ride step's phase changed (on board hides the arrow, off board shows it again)
 ns.Bus.On("RideChanged", A, function() A.Update() end, "ui", 75)
+-- (2026-12-11 corpse run) CORPSE_IN_RANGE / OUT_OF_RANGE (Engine\CorpseRun.lua): the ring and its text now
+ns.Bus.On("CorpseRange", A, function() A.dirty = true A.Update() end, "ui", 75)
 ns.Events.On("PLAYER_CONTROL_LOST", A, function() A.Update() end, "ui")
 ns.Events.On("PLAYER_CONTROL_GAINED", A, function() A.Update() end, "ui")
 

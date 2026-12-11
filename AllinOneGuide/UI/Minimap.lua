@@ -136,15 +136,53 @@ local function DragUpdate()
 end
 
 -- The tooltip lines (the button, the compartment and the broker show the same).
-function MM.Tip()
-    return ns.TITLE, { L().MINIMAP_LEFT, L().MINIMAP_RIGHT, L().MINIMAP_DRAG }
+-- Q8 (basics batch): the current step and "Step 14 / 92 · 14%" above the click lines (worked out fresh: the window
+-- may be hidden); nil, nil when no guide step is open.
+function MM.StepLines()
+    local UI = ns.UI
+    if not (UI and UI.Model) then return nil end
+    local ok, m = ns.Errors.Call("minimap", UI.Model)
+    if not ok or type(m) ~= "table" or m.state ~= "guide" or not m.cur then return nil end
+    local text = UI.PlainText(m.top:Text(m.cur))
+    local frac = (m.count or 0) > 0 and (m.index - 1) / m.count or 0
+    local where = ns.U.Fill(L().MINIMAP_STEP, { i = m.index, n = m.count, p = math.floor(frac * 100 + 0.5) })
+    return text ~= "" and text or nil, where
 end
 
+-- The tooltip lines (the button, the compartment and the broker show the same).
+function MM.Tip()
+    local lines = {}
+    local text, where = MM.StepLines()
+    if text then lines[#lines + 1] = Th.Wrap("text", text) end
+    if where then lines[#lines + 1] = where end
+    lines[#lines + 1] = L().MINIMAP_LEFT
+    lines[#lines + 1] = L().MINIMAP_RIGHT
+    lines[#lines + 1] = L().MINIMAP_DRAG
+    return ns.TITLE, lines
+end
+
+-- The right-click menu (basics batch, the user's pick 2026-12-09: "minimap right-click = quick-switch menu, 'Open
+-- the guide menu' first row"): the guide menu, then tick rows for the quick switches, then "Hide this button".
+MM.SWITCHES = {
+    { key = "arrow", text = "MENU_ARROW" },
+    { key = "locked", text = "MENU_LOCK" },
+    { key = "quiet", text = "MENU_QUIET" },
+    { key = "small", text = "MENU_SMALL" },
+    { key = "keepArrow", text = "SET_KEEPARROW" },
+}
 function MM.MenuItems()
     local S = ns.Settings
     local items = {}
-    items[#items + 1] = { text = L().MENU_ARROW, checked = S.Get("arrow"), fn = function() S.Set("arrow", not S.Get("arrow")) end }
-    items[#items + 1] = { text = L().MENU_LOCK, checked = S.Get("locked"), fn = function() S.Set("locked", not S.Get("locked")) end }
+    items[#items + 1] = { text = L().MENU_MINIMAP_HUB, fn = function()
+        if ns.Hub and ns.Hub.Available() then ns.Hub.Toggle() else ns.SettingsUI.Open() end
+    end }
+    for _, sw in ipairs(MM.SWITCHES) do
+        local key = sw.key
+        if S.byKey[key] then
+            items[#items + 1] = { text = L()[sw.text] or key, checked = S.Get(key) and true or false,
+                fn = function() S.Set(key, not S.Get(key)) end }
+        end
+    end
     items[#items + 1] = { text = L().MENU_MINIMAP_HIDE, fn = function()
         S.Set("minimap", false)
         ns.Print(L().MINIMAP_HIDDEN)
@@ -152,14 +190,19 @@ function MM.MenuItems()
     return items
 end
 
--- Left: show / hide the guide. Right: opens / closes the main window (2026-11-25; "Hide this button" is
--- Settings > General there). Without the main window: the small menu (on the button) or the title menu.
+-- Left: show / hide the guide. Right: the quick-switch menu (its first row opens the main window). The
+-- compartment gives no button: the menu then hangs under our minimap button (or the LibDBIcon one); with no
+-- button at all the right-click opens the main window as before.
 function MM.Click(button, anchor)
     if button == "RightButton" then
-        if ns.Hub and ns.Hub.Available() then
+        anchor = anchor or MM.IconButton() or MM.frame
+        -- (part D: a hidden button, e.g. the compartment's right-click with "Hide this button" on, gives the menu no
+        -- place on screen: then the main window opens as before; an open menu still closes)
+        if anchor and not anchor:IsVisible() and not ns.Menu.IsOpen() then anchor = nil end
+        if anchor then
+            if ns.Menu.IsOpen() then ns.Menu.Close() else ns.Menu.Open(anchor, MM.MenuItems()) end
+        elseif ns.Hub and ns.Hub.Available() then
             ns.Hub.Toggle()
-        elseif anchor then
-            ns.Menu.Open(anchor, MM.MenuItems())
         else
             ns.SettingsUI.Open()
         end

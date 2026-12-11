@@ -765,7 +765,13 @@ SW.ROOM_END = 3
 SW.START_OFF = 10   -- a walk whose start node lies farther than this from the step's spot gets that node as point 1
 function W:SetRooms(SR)
     self.rooms, self.cities = {}, {}
-    for _, r in pairs(SR and SR.rooms or {}) do
+    -- (2026-12-07) in room id order: pairs() order of string keys differs per process, and the lists below are
+    -- searched first-match
+    local ids = {}
+    for id in pairs(SR and SR.rooms or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, rid in ipairs(ids) do
+        local r = SR.rooms[rid]
         -- (round 17) whole cities under a roof, for EndZ (their spots stand on the city's floor)
         if r.indoor and r.grid and r.poly then
             local poly, cont = {}, nil

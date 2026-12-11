@@ -32,8 +32,10 @@ return {
         { id = "dkn-crypt-stairs-top", map = 1420, x = 30.242, y = 72.446, r = 4, kind = "stairs", hint = "VIA_STAIRS_NEXT",
           inside = "dkn-crypt-stairs-2", link = { "dkn-crypt-way-out" }, src = "spf", confirmed = false },
         -- outdoors, on the ground just past the top of the stairs (over the hall: IsIndoors tells the two apart);
-        -- on the hill (room dkn-crypt-hill) since the fence fix below
-        { id = "dkn-crypt-way-out", map = 1420, x = 30.242, y = 72.231, r = 5, kind = "path", hint = "VIA_CRYPT_OUT",
+        -- on the hill (room dkn-crypt-hill) since the fence fix below; (routing J, 2026-12-11) at the first OPEN cell past
+        -- the stairs (SPF z144 at 30.24, 72.02): the old spot (72.231, r 5) lay over the hall's roofed cell and counted as
+        -- reached from the hall below, then the arrow aimed straight through the crypt wall
+        { id = "dkn-crypt-way-out", map = 1420, x = 30.242, y = 72.02, r = 3, kind = "path", hint = "VIA_CRYPT_OUT",
           inside = "dkn-crypt-hill", link = { "dkn-fence-west-in", "dkn-fence-east-in" }, src = "spf", confirmed = false },
         -- The fence between the hill and the chapel (bug fix 2026-11-27, v0.2.8 report "for step 2 there a fence in
         -- the way of my path": Mordo > Sarvis pointed straight through it). Shortest Path Forever's walking grid

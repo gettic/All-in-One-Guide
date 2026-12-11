@@ -128,7 +128,11 @@ function CC.Check(list, opts)
             end
             if type(rp.pins) ~= "table" or #rp.pins < 1 then E("%s: ramp %s: needs pins (the docks on its top)", area, id) end
             for _, pin in ipairs(type(rp.pins) == "table" and rp.pins or {}) do
-                if type(pin) ~= "string" or not pin:match("^dock:") then E("%s: ramp %s: a pin must be \"dock:<leg>\"", area, id) end
+                -- (phase 11: "npc:<id>" = stairs up to that NPC's floor; routing G: "fp:<node>" = a flight master on
+                -- the top, the travel pick's flight pin, TravelPick p.pin)
+                if type(pin) ~= "string" or not (pin:match("^dock:") or pin:match("^npc:%d+$") or pin:match("^fp:%d+$")) then
+                    E("%s: ramp %s: a pin must be \"dock:<leg>\", \"npc:<id>\" or \"fp:<node>\"", area, id)
+                end
             end
             if rp.r ~= nil and not (Num(rp.r) and rp.r >= 1 and rp.r <= 15) then E("%s: ramp %s: r must be 1-15 yards", area, id) end
             -- (round 18) upLead = false: no lead up (the live walk finds the way up), only down
@@ -251,8 +255,10 @@ end
 -- read on the arrow's first plan): one record a line, fields split by "|", empty = not set. A Lua table of the same
 -- data cost 0.6 ms to compile at every login.
 --   A area
---   C id|map|x|y|r|kind|hint|inside|oneWay|links      links: "to" or (a link table) "to:[cost][!]" (! = oneWay), by ","
---   R id|map|flags|poly                                flags: i c g o = indoor chain grid openRoofs (upper case = false)
+--   C id|map|x|y|r|kind|hint|inside|oneWay|links[|z]  links: "to" or (a link table) "to:[cost][!]" (! = oneWay), by ",";
+--                                                      z (routing K, arrow extras A4): lifts only, the landing height
+--   R id|map|flags|poly[|subzone]                      flags: i c g o = indoor chain grid openRoofs (upper case = false);
+--                                                      subzone (routing K): the room's place name ("Into <place>")
 --   P id|map|r|hint|hintDown|upLead|pins|points|down   pins by ","; points "x,y[,z]" by ";"; booleans 1 / 0
 local function Word(v, what, bad)
     if v == nil then return "" end
@@ -282,7 +288,7 @@ local function PackPoints(list, n, what)
 end
 local ROOM_FLAGS = { { "indoor", "i" }, { "chain", "c" }, { "grid", "g" }, { "openRoofs", "o" } }
 
--- Only what the addon needs: no subzone (checker only), src, confirmed or notes.
+-- Only what the addon needs: no src, confirmed or notes; z only for lifts (up / down), subzone for the hint's name.
 function CC.Compile(list)
     local L = {}
     local sorted = {}
@@ -300,9 +306,12 @@ function CC.Compile(list)
                     links[#links + 1] = Word(to, "link", "[,:!]")
                 end
             end
-            L[#L + 1] = "C " .. table.concat({ Word(c.id, "id"), Number(c.map, "map"), Number(c.x, "x"), Number(c.y, "y"),
+            local f = { Word(c.id, "id"), Number(c.map, "map"), Number(c.x, "x"), Number(c.y, "y"),
                 Number(c.r, "r"), Word(c.kind, "kind"), Word(c.hint, "hint"), Word(c.inside, "inside"),
-                Flag(c.oneWay, "oneWay"), table.concat(links, ",") }, "|")
+                Flag(c.oneWay, "oneWay"), table.concat(links, ",") }
+            -- (routing K) a lift's landing height: the arrow's "Take the lift up / down" (SmartRoute SR.Hint)
+            if c.kind == "lift" and c.z ~= nil then f[#f + 1] = Number(c.z, "z") end
+            L[#L + 1] = "C " .. table.concat(f, "|")
         end
         for _, r in ipairs(data.rooms or {}) do
             local flags = ""
@@ -313,7 +322,10 @@ function CC.Compile(list)
                     flags = flags .. (v and f[2] or f[2]:upper())
                 end
             end
-            L[#L + 1] = "R " .. table.concat({ Word(r.id, "id"), Number(r.map, "map"), flags, PackPoints(r.poly, 2, "poly") }, "|")
+            local f = { Word(r.id, "id"), Number(r.map, "map"), flags, PackPoints(r.poly, 2, "poly") }
+            -- (routing K) the room's place name: "Into Fargodeep Mine" (SmartRoute SR.Hint)
+            if r.subzone ~= nil then f[#f + 1] = Word(r.subzone, "subzone") end
+            L[#L + 1] = "R " .. table.concat(f, "|")
         end
         -- (round 16) ramps: x / y only (z is for the checker and the bake; round 21: down points keep their z)
         for _, rp in ipairs(data.ramps or {}) do

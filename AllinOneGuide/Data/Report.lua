@@ -246,7 +246,7 @@ local function PlayerFacts(f, opts)
     f.sp = Co.Spec()   -- left out when GetSpecialization is missing or gives nothing (tos)
     local S = ns.Settings
     if S and S.Get then
-        f.set = "sa" .. (S.Get("smartArrow") and 1 or 0) .. ",hm" .. Word(S.Get("huntMode"), 8)
+        f.set = "sa" .. ((S.ArrowMode and S.ArrowMode() ~= "straight") and 1 or 0) .. ",hm" .. Word(S.Get("huntMode"), 8)
     end
     if not opts.noloc then f.fc = Deg(Co.Facing()) end
 end

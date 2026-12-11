@@ -27,6 +27,10 @@ S.schema = {
         page = "steps", choiceLabels = { off = "REMINDER_OFF", glow = "REMINDER_GLOW", text = "REMINDER_TEXT", sound = "REMINDER_SOUND" } },
     { key = "offInBG", scope = "account", kind = "bool", default = false, export = true, page = "general" },
     { key = "offInRaid", scope = "account", kind = "bool", default = false, export = true, page = "general" },
+    -- basics batch P13 (2026-12-10): hide the window in combat / in dungeons; it comes back by itself after. The secure
+    -- item / target buttons can't hide in combat (Blizzard rule): they stay for that fight (UI.Suppressed, part A)
+    { key = "hideInDungeons", scope = "account", kind = "bool", default = false, export = true, page = "general" },
+    { key = "hideInCombat", scope = "char", kind = "bool", default = false, export = true, page = "general" },
     { key = "reducedMotion", scope = "account", kind = "bool", default = false, export = true, page = "general" },
     -- v0.2: optional First Aid "level up" lines from your cloth and skill (Engine\FirstAid.lua)
     { key = "firstAidSteps", scope = "account", kind = "bool", default = true, export = true, page = "steps" },
@@ -45,9 +49,23 @@ S.schema = {
     { key = "noteLine", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
     -- beta.9 item pictures (UI\ItemIcons.lua): item icons in the step text, goal lines and next lines
     { key = "itemIcons", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
+    -- basics batch P7 / P18: quest level ("[11]" in a difficulty colour), turn-in XP and mob levels (part A)
+    { key = "questInfo", scope = "account", kind = "bool", default = true, export = true, page = "steps" },
+    -- basics batch P8: a game sound when a goal / the step is done (UI\DoneSound.lua, part C); sounds are off by default
+    { key = "doneSound", scope = "account", kind = "choice", default = "off", choices = { "off", "step", "goals" }, export = true,
+        page = "steps", choiceLabels = { off = "CHOICE_SOUND_OFF", step = "CHOICE_SOUND_STEP", goals = "CHOICE_SOUND_GOALS" } },
+    -- basics batch P32 (the user: "Yes, on by default"; tos 2026-12-10 ok with conditions): a guide finished during
+    -- play opens the next one by itself (Engine.Chain, undo-able; LoadAddOn only for an enabled pack, out of combat,
+    -- never EnableAddOn without a click) (part B)
+    { key = "autoNextGuide", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
 
     { key = "locked", scope = "char", kind = "bool", default = false, export = true, page = "window" },
     { key = "small", scope = "char", kind = "bool", default = false, export = true, page = "window" },
+    -- (2026-12-09) the tick box on the current step (UI\TickBox.lua); off = no box (the footer arrow stays)
+    { key = "tickBox", scope = "account", kind = "bool", default = true, export = true, page = "window" },
+    -- basics batch P5: peek at the next 1 or 3 steps under the step block ("0" = off, the default; part A)
+    { key = "peek", scope = "char", kind = "choice", default = "0", choices = { "0", "1", "3" }, export = true,
+        page = "window", choiceLabels = { ["0"] = "CHOICE_PEEK_0", ["1"] = "CHOICE_PEEK_1", ["3"] = "CHOICE_PEEK_3" } },
     { key = "opacity", scope = "char", kind = "number", default = 0.9, min = 0.2, max = 1, step = 0.1, export = true, page = "window" },
     -- width / followUIScale move the window the secure step button docks to (beta.3 fix: combat like scale)
     { key = "width", scope = "char", kind = "number", default = 272, min = 240, max = 420, step = 4, export = true, page = "window",
@@ -110,16 +128,31 @@ S.schema = {
     { key = "arrowScale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = true, page = "arrow" },
     { key = "arrowAlpha", scope = "char", kind = "number", default = 1, min = 0.3, max = 1, step = 0.1, export = true, page = "arrow" },
     { key = "arrowClickThrough", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
-    { key = "arrowUnit", scope = "account", kind = "choice", default = "yards", choices = { "yards", "time" }, export = true,
-        page = "arrow", choiceLabels = { yards = "CHOICE_DISTANCE", time = "CHOICE_TIME" } },
-    -- v0.2.9: every shown distance in meters (default) or yards; maths stays in yards
-    { key = "distUnit", scope = "account", kind = "choice", default = "meters", choices = { "meters", "yards" }, export = true,
+    -- basics batch P28: "both" = "120 yd · 0:17" (part C). (2026-12-11 arrow extras, the user: "All suggestions") the
+    -- default is "both" now: the distance + the arrival time while you close in. A saved "time" stays; "yards" was the
+    -- old default, so it was never saved and reads "both" now (a player who wants the distance only picks it again).
+    { key = "arrowUnit", scope = "account", kind = "choice", default = "both", choices = { "yards", "time", "both" }, export = true,
+        page = "arrow", choiceLabels = { yards = "CHOICE_DISTANCE", time = "CHOICE_TIME", both = "CHOICE_BOTH" } },
+    -- basics batch P9: keep the arrow when the player hides the guide window (UI.ArrowAllowed, parts A + C)
+    { key = "keepArrow", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
+    -- v0.2.9: every shown distance in meters or yards; maths stays in yards. Basics batch Q11 ("Yards for everyone"):
+    -- the default is yards for every client language (a saved value stays; old saves on the meters default held
+    -- nothing, so they read yards now: meters for who picks it again)
+    { key = "distUnit", scope = "account", kind = "choice", default = "yards", choices = { "meters", "yards" }, export = true,
         page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
     -- smart arrow: lead through doors, gates and paths (Engine\SmartRoute.lua); off = the straight arrow
-    { key = "smartArrow", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
+    -- (2026-12-07) the arrow mode (Engine\Stages.lua): steady = one fixed point per stage (door, cave, flight master,
+    -- the way round a hill, the goal), walk = the walking arrow along the whole walk, straight = the goal only.
+    -- smartArrow stays for older saves only: smartArrow off and no arrowMode saved reads straight (S.ArrowMode).
+    { key = "arrowMode", scope = "account", kind = "choice", default = "steady", choices = { "steady", "walk", "straight" },
+        export = true, page = "arrow", choiceLabels = { steady = "ARROW_MODE_STEADY", walk = "ARROW_MODE_WALK", straight = "ARROW_MODE_STRAIGHT" } },
+    { key = "smartArrow", scope = "account", kind = "bool", default = true, export = true },
     -- v0.3.1 P3 smart travel pick (Engine\TravelPick.lua): flights, boats, hearth / class teleport; off = no picks
     { key = "smartTravel", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
+    -- (2026-12-11 corpse run, Engine\CorpseRun.lua) "Lead me back the way I came": as a ghost the arrow follows the
+    -- way you walked before you died; off = no trail kept, the corpse arrow plans as before
+    { key = "corpseTrail", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     { key = "huntPath", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     -- v0.3 spawn spots (Engine\Spots.lua): "auto" = the step's loop where it has one, the nearest spawn spot elsewhere;
     -- "spots" / "loops" = only that kind. huntPath off still turns both off (a saved off stays off).
@@ -135,7 +168,9 @@ S.schema = {
     { key = "spotMap", scope = "account", kind = "bool", default = true, export = true, page = "map" },
     { key = "spotMinimap", scope = "account", kind = "bool", default = true, export = true, page = "map" },
 
-    { key = "chatTab", scope = "account", kind = "number", default = 1, min = 1, max = 10, step = 1, export = true, page = "advanced" },
+    -- (basics batch Q14: the value reads "3: Loot", the tab's name from the game; valueWidth = the slider's value text)
+    { key = "chatTab", scope = "account", kind = "number", default = 1, min = 1, max = 10, step = 1, export = true, page = "advanced",
+        valueWidth = 120 },
     { key = "gearSetLink", scope = "account", kind = "bool", default = true, export = true, page = "advanced" },
     { key = "debug", scope = "account", kind = "bool", default = false, export = false, page = "advanced" },
     -- v0.3 game data recording (Data\Gather.lua): on your PC only; off = "Don't record" (tos T3a). No settings page row:
@@ -211,8 +246,22 @@ function S.Set(key, value)
     S.pending[key] = nil
     local t = Store(d.scope)
     if value == d.default then rawset(t, key, nil) else rawset(t, key, value) end
+    -- (a mode picked: the old smart-arrow switch no longer turns it straight, S.ArrowMode)
+    if key == "arrowMode" then rawset(t, "smartArrow", nil) end
     ns.Bus.Fire("SettingsChanged", key, value)
     return true
+end
+
+-- The arrow mode in use: the saved arrowMode; none saved and the old smart arrow switched off = "straight";
+-- else the default ("steady").
+function S.ArrowMode()
+    local root = ns.DB and ns.DB.account
+    local t = type(root) == "table" and root.settings
+    if type(t) ~= "table" then return byKey.arrowMode.default end
+    local v = rawget(t, "arrowMode")
+    if v ~= nil and Valid(byKey.arrowMode, v) then return v end
+    if rawget(t, "smartArrow") == false then return "straight" end
+    return byKey.arrowMode.default
 end
 
 -- A change that waits for the end of combat says so in chat, once per fight (beta.3 fix: the control
@@ -286,5 +335,12 @@ function S.NumberText(d, v)
         return ("%d%%"):format(math.floor(v * 100 + 0.5))
     end
     if d.key == "fontSize" and v > 0 then return "+" .. v end
+    -- basics batch Q14: the chat tab by number and name ("3: Loot"); the number alone when the name is unknown
+    if d.key == "chatTab" then
+        local n = math.floor(v + 0.5)
+        local name = ns.Compat and ns.Compat.ChatTabName and ns.Compat.ChatTabName(n)
+        if name and ns.L and ns.L.CHAT_TAB_NAME then return ns.U.Fill(ns.L.CHAT_TAB_NAME, { n = n, name = name }) end
+        return tostring(n)
+    end
     return tostring(math.floor(v + 0.5))
 end

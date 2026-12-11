@@ -142,7 +142,10 @@ function N.HideKind(kind)
     return true
 end
 
-function N.MaxChars() return ns.Locale.code == "daDK" and N.MAX_DA or N.MAX_EN end
+-- the longer Danish cut only while Danish texts are shipped (none until v1.0: the English texts show)
+function N.MaxChars()
+    return (ns.Locale.code == "daDK" and ns.Locale.HasTexts("daDK")) and N.MAX_DA or N.MAX_EN
+end
 
 -- The shown text: cut by characters (UTF-8 safe), "..." when cut.
 function N.Cut(text) return (ns.U.Utf8Cut(text or "", N.MaxChars())) end

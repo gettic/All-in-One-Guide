@@ -101,10 +101,10 @@ ns.Locale.Add("enUS", {
     WAITS_TIMED_LEFT = "Time left: {quest}",
     WAITS_TIMED_OUT = "Time is up: {quest}",
     WAITS_TIMED_LIMIT = "Timed quest: {n} min once you take it",
-    WAITS_UPTO_ESCORT = "Escort taken? Wait up to",
+    WAITS_UPTO_ESCORT = "Someone else doing the escort? Wait up to",
     WAITS_UPTO_EVENT = "Event not here? Wait up to",
     WAITS_UPTO_RESPAWN = "Gone? It comes back within",
-    WAITS_OVER_ESCORT = "Still taken? Skip it for now",
+    WAITS_OVER_ESCORT = "Escort still taken? Skip it for now",
     WAITS_OVER_EVENT = "Not here yet? Skip it for now",
     WAITS_OVER_RESPAWN = "Still gone? Skip it for now",
     -- B2 ride step (boat / zeppelin / tram): the waits line by phase (Engine\Ride.lua)
@@ -129,20 +129,22 @@ ns.Locale.Add("enUS", {
     TITLE = "All-in-One Guide",
     COUNTER = "step {i}/{n}",                   -- top right of the window
     NEXT_LINE = "Next: {text}",                 -- small mode, under the current step
-    GOAL_ITEMS = "Items",                       -- goal line of an item step
+    GOAL_ITEMS = "Items",                       -- goal line of an item step whose item name is not known yet
     YARDS = "{n} yd",                           -- distance, whole yards (setting distUnit = yards)
     METERS = "{n} m",                           -- distance, whole meters (the default)
     KILOMETERS = "{n} km",                      -- distance from 1000 m; {n} = "1.2"
     ARRIVED = "You're there",                   -- under the arrow, inside the step's spot
-    STATE_NONE = "No guide is open.",
+    -- (step text polish 2: a line break between the sentences, so the small window shows the first one whole)
+    STATE_NONE = "No guide is open.\nClick the menu button at the top of this window to pick one.",
+    STATE_NONE_BUTTON = "Choose a guide",       -- the empty window's button (opens the Guides page)
     STATE_FINISHED = "Route finished. Well done!",
     STATE_ERROR = "This guide hit a problem. Type /aog error for the details.",
-    STATE_SAFE = "Safe mode: the guide is paused this session. Type /reload to try again.",
-    TIP_CLOSE = "Close the guide (/aog opens it again)",
-    TIP_LOCK = "Lock the window in place",
-    TIP_UNLOCK = "Unlock the window",
-    TIP_SMALL = "Small window",
-    TIP_EXPAND = "Full window",
+    STATE_SAFE = "The guide is paused after a problem.\nType /reload to start it again.",
+    TIP_CLOSE = "Hide the guide; /aog show brings it back",
+    TIP_LOCK = "Lock window and arrow (Alt+drag moves)",
+    TIP_UNLOCK = "Unlock the window and arrow",
+    TIP_SMALL = "Small window: the step on one line",
+    TIP_EXPAND = "Full window: goals, notes and 3D view",
     TIP_MENU = "Menu",
     TIP_MENU_LEFT = "Left-click: guide menu",
     TIP_MENU_RIGHT = "Right-click: options",
@@ -151,7 +153,7 @@ ns.Locale.Add("enUS", {
 
     -- the title menu
     MENU_SMALL = "Small window",
-    MENU_LOCK = "Lock the window",
+    MENU_LOCK = "Lock the window and arrow",
     MENU_QUIET = "Quiet mode (danger hints only)",
     MENU_ARROW = "Show the arrow",
     MENU_MOTION = "Stop flashing and pulsing",
@@ -174,7 +176,7 @@ ns.Locale.Add("enUS", {
     -- default step texts (when a pack step has no text of its own); {quest} = quest name from the game
     STEP_ACCEPT = "Accept {quest}",
     STEP_TURNIN = "Turn in {quest}",
-    STEP_OBJECTIVE = "Work on {quest}",
+    STEP_OBJECTIVE = "Do what {quest} asks (see the lines below)",
     STEP_GOTO = "Go to the marked spot",
     STEP_LEVEL = "Reach level {level}",
     STEP_MANUAL = "Do this, then press Next",
@@ -193,7 +195,10 @@ ns.Locale.Add("enUS", {
     GOAL_XP = "XP to level {level}",              -- goal line under a level / grind step
     OPTIONAL_LINE = "Optional: {text}",           -- an optional step shown as a background goal
     ONWAY_MORE = "+{n} more on the way",          -- side lines over the 3 shown under a step
-    ONWAY_TIP = "Do on the way:",                 -- hover heading over the step's side goals
+    -- (step text polish 2: the same word as the optional box, the user 2026-12-10)
+    ONWAY_HEAD = "Optional, for {quest}:",       -- step tooltip: one heading per background quest, its goals under it
+    ONWAY_HEAD_PLAIN = "Optional:",               -- the same for goals with no quest
+    ONWAY_WHY = "Do these as you pass; no extra trip",   -- one grey line under the headings
     -- the optional box under the current step (UI\OptionalBox.lua, 2026-12-06)
     OPTBOX_HEAD = "OPTIONAL - do it at the same time",
     OPTBOX_XP = "(+{xp} XP)",
@@ -214,8 +219,13 @@ ns.Locale.Add("enUS", {
     -- undo (notice line + /aog undo)
     UNDO = "Undo",
     UNDO_SKIPPED = "Step skipped",
+    UNDO_TICKED = "Step ticked off",
     UNDO_NOTDOING = "Quest left out of the route",
     UNDO_NONE = "nothing to undo.",
+    -- basics batch Q2 (part B): the undo line names the step; the plain lines above stay for a step with no text
+    UNDO_SKIPPED_STEP = "Skipped: {step}",
+    UNDO_TICKED_STEP = "Ticked off: {step}",
+    UNDO_NOTDOING_STEP = "Not doing: {step}",
     HELP_UNDO = "undo the last skip or \"not doing\"",
     -- the step button (tooltip lines) and reminders (notice line, v0.2)
     BUTTON_MISSING = "Not in your bags: loot it first",
@@ -242,6 +252,10 @@ ns.Locale.Add("enUS", {
     REMINDER_SOUND = "glow, text and sound",
     -- waypoints (v0.2 M3)
     WAY_CORPSE = "Your corpse",
+    -- corpse run (2026-12-11, Engine\CorpseRun.lua)
+    CORPSE_IN_RANGE = "Close enough to revive",
+    CORPSE_DUNGEON = "Back into the dungeon",
+    CORPSE_WAY_BACK = "The way you came",
     WAY_CLEARED = "waypoint cleared: the arrow points at the step again.",
     WAY_USAGE = "type /way 45.2 61.8 or /way <map id> 45.2 61.8 (add a name if you like), or /way clear.",
     HELP_WAY = "point the arrow: x y in percent, or clear",
@@ -264,6 +278,12 @@ ns.Locale.Add("enUS", {
     TIP_STEP_CTRL = "Ctrl-click: show it on the map",
     TIP_STEP_RIGHT = "Right-click: more options",
     TIP_STEP_LEVEL = "From level {level}",
+    -- the tick box on the current step (UI\TickBox.lua)
+    TIP_TICK = "Tick: done, move on",
+    TIP_TICK_DONE = "Marks this step done and moves on",
+    TIP_TICK_SKIP = "Skips it (the game ticks it itself)",
+    TIP_TICK_MOVEON = "Already done: tick to move on",
+    TIP_TICK_KEY = "Key: {key} (Next step)",
     TIP_STEP_OPTIONAL = "Optional: it never holds you up",
     TIP_GRIP = "Drag to change the width",
     TIP_GRIP_HEIGHT = "Drag to show more or fewer steps",
@@ -289,9 +309,34 @@ ns.Locale.Add("enUS", {
     -- smart arrow (leads through doors, gates and paths): the line under the distance names the way to take
     MENU_ARROW_SMART = "Smart arrow",
     MENU_ARROW_STRAIGHT = "Point straight at the goal",
+    -- (2026-12-07) the arrow mode (Engine\Stages.lua): one menu row that steps through them; {mode} = the mode's name
+    MENU_ARROW_KIND = "Arrow: {mode}",
+    ARROW_MODE_STEADY = "Steady",
+    ARROW_MODE_WALK = "Walking",
+    ARROW_MODE_STRAIGHT = "Straight",
+    SET_ARROWMODE = "Arrow",
+    SETTIP_ARROWMODE = "Steady: one place at a time (door, flight master, way round a hill, goal). Walking: the whole walk. Straight: goal only",
+    -- the steady arrow's line under the distance: {text} = what to do there ("Through the door", the step), {turn} = a turn word
+    STAGE_TURN_LINE = "{text} - {turn}",
+    STAGE_TURN_AHEAD = "ahead",
+    STAGE_TURN_LEFT = "on your left",
+    STAGE_TURN_RIGHT = "on your right",
+    STAGE_TURN_BEHIND = "behind you",
+    -- on a boat / zeppelin: {place} = the zone it goes to
+    STAGE_STAY_ABOARD = "Stay aboard - to {place}",
+    STAGE_GET_OFF = "Get off now",
     MENU_ARROW_HUNT = "Lead me round the mob area",
     MENU_ARROW_CENTRE = "Point at the middle instead",
-    VIA_GOAL_LINE = "Goal: {d}",                -- under the arrow while it leads to a door first; {d} = "196 m", "214 yd" or "0:30 walk"
+    -- (2026-12-11 arrow extras)
+    VIA_PLUS = "{text}  +{n}",                  -- the arrow's way line; {n} = named stops (doors, lifts, caves) after this one
+    ARRIVED_IN = "Arrived in {t}",              -- under the arrow for 5 s on arrival; {t} = "0:42"
+    ARROW_POINTS_AT = "Pointing at: {what}",    -- arrow hover; {what} = "Through the abbey door" / the step's text
+    ARROW_OTHER_CONT = "Your goal is in {continent}",   -- under the arrow; {continent} = "Kalimdor"
+    VIA_LIFT_UP = "Take the lift up to {place}",        -- (SmartRoute hints, routing's part)
+    VIA_LIFT_DOWN = "Take the lift down to {place}",
+    VIA_LIFT_UP_HERE = "Take the lift up",
+    VIA_LIFT_DOWN_HERE = "Take the lift down",
+    VIA_CAVE_INTO = "Into {place}",                     -- {place} = "Fargodeep Mine"
     VIA_MORE = "{n} more on the way",           -- under the goal line; {n} = points left before the goal
     VIA_ROUTE = "Way: {route}",                 -- arrow hover; {route} = "Through the abbey door > Goal"
     VIA_GOAL = "Goal",
@@ -409,12 +454,12 @@ ns.Locale.Add("enUS", {
     QI_UNKNOWN_PLACE = "its quest giver",
     QI_THIS_GUIDE = "a later part",
     -- v0.2 First Aid "level up" lines (Engine\FirstAid.lua; English only, Danish comes in the release batch)
-    FA_MAKE = "make {n} {item} (First Aid {from} to {to})",
+    FA_MAKE = "make {item} x{n} to raise First Aid to {to}",
     FA_MAKE_ANY = "make bandages from your {cloth} (First Aid)",
-    FA_TRAIN = "train {rank} First Aid {place}",
+    FA_TRAIN = "learn the next First Aid level ({rank}) {place}",
     FA_TRAINER_AT = "at the trainer in {zone} {x}, {y}",
     FA_TRAINER_ANY = "at a First Aid trainer",
-    FA_UNCONFIRMED = "(skill cap and cost not checked on Forever yet)",
+    FA_UNCONFIRMED = "(level and cost not checked on this server yet)",
     FA_RANK_JOURNEYMAN = "Journeyman",
     FA_RANK_EXPERT = "Expert",
     FA_RANK_ARTISAN = "Artisan",
@@ -457,8 +502,8 @@ ns.Locale.Add("enUS", {
     CHOICE_MARK_SQUARE = "Square",
     CHOICE_MARK_CROSS = "Cross",
     CHOICE_MARK_SKULL = "Skull",
-    TARGET_TAPPED = "Tagged by another: no XP",
-    TARGET_TAPPED_HINT = "Press again or Tab",
+    TARGET_TAPPED = "Another player hit it first: no XP",   -- (sub lines wrap, Rows.lua R.SUB_MAX)
+    TARGET_TAPPED_HINT = "Click the target button again for another one",
     KEY_ARROW = "Arrow on or off",
     KEY_MENU = "Open the options menu",
     -- /aog restore (a backup is made before saved data is updated to a new version)
@@ -466,9 +511,6 @@ ns.Locale.Add("enUS", {
     RESTORE_NONE = "there is no backup to put back.",
     DIALOG_RESTORE = "Put back your saved data from before the last update? Your current data is kept aside. Then type /reload.",
     RESTORE_RELOAD = "your saved data is put back. Type /reload now to finish.",
-    -- v0.2 M4: other addons (notice line); {names} = addon folder names, e.g. "Questie, TomTom"
-    CONFLICT_FOUND = "Also running: {names}",
-    CONFLICT_PINS_OFF = "Hide our pins",
     -- v0.2 M4 part 2: the settings panel (Options > AddOns > All-in-One Guide); SET_* = a setting's name,
     -- SETTIP_* = its tooltip line (the panel adds SET_DEFAULT under it)
     PAGE_GENERAL = "General",
@@ -494,7 +536,7 @@ ns.Locale.Add("enUS", {
     MENU_MINIMAP_HIDE = "Hide this button",
     MINIMAP_HIDDEN = "minimap button hidden. Type /aog minimap to bring it back.",
     MINIMAP_LEFT = "Left-click: show or hide the guide",
-    MINIMAP_RIGHT = "Right-click: guide menu",
+    MINIMAP_RIGHT = "Right-click: quick switches and the guide menu",
     MINIMAP_DRAG = "Drag: move this button",
     CHOICE_LANG_AUTO = "Same as the game",
     CHOICE_LANG_EN = "English",                   -- never translated
@@ -519,11 +561,13 @@ ns.Locale.Add("enUS", {
     SETTIP_OFFINRAID = "Closes the guide in raids; it opens again after",
     SET_REDUCEDMOTION = "Stop flashing and pulsing",
     SETTIP_REDUCEDMOTION = "Finished steps don't flash, and the item button and arrow don't pulse",
-    SET_LOCKED = "Lock the window",
-    SETTIP_LOCKED = "The guide window can't be moved or resized",
+    SET_LOCKED = "Lock the window and arrow",
+    SETTIP_LOCKED = "The guide window and the arrow can't be moved or resized; Alt+drag still moves them",
     SET_SMALL = "Small window",
     SETTIP_SMALL = "Only the current step and the next one",
-    SET_OPACITY = "Background",
+    SET_TICKBOX = "Tick box on the step",
+    SETTIP_TICKBOX = "A small box on the current step: tick it when you've done the step, or to skip it. Undo shows for 10 seconds",
+    SET_OPACITY = "Background opacity",
     SETTIP_OPACITY = "How solid the window's background is",
     SET_WIDTH = "Width",
     SETTIP_WIDTH = "The window's width; the step area keeps its height",
@@ -555,13 +599,15 @@ ns.Locale.Add("enUS", {
     SET_ARROWUNIT = "Arrow shows",
     SETTIP_ARROWUNIT = "How far it is, or the time it takes to walk there",
     SET_DISTUNIT = "Distance",
-    SETTIP_DISTUNIT = "Every distance the guide shows, in meters or in yards",
+    SETTIP_DISTUNIT = "Every distance the guide shows, in yards (the game's own unit) or in meters",
     SET_ARRIVALSOUND = "Sound on arrival",
     SETTIP_ARRIVALSOUND = "A short sound when you reach the spot",
     SET_SMARTARROW = "Smart arrow",
     SETTIP_SMARTARROW = "Leads you through doors, gates and paths instead of a straight line to the spot",
     SET_SMARTTRAVEL = "Smart travel",
     SETTIP_SMARTTRAVEL = "For far steps the arrow goes to a flight master or dock first, and says when your hearthstone or a teleport is faster",
+    SET_CORPSETRAIL = "Lead me back the way I came",
+    SETTIP_CORPSETRAIL = "When you die, the corpse arrow leads you back along the way you walked before",
     SET_HUNTPATH = "Lead me round mob areas",
     SETTIP_HUNTPATH = "On kill and collect steps, the arrow leads you spot by spot where they spawn",
     SET_HUNTMODE = "Spawn spot order",
@@ -582,7 +628,8 @@ ns.Locale.Add("enUS", {
     SET_PATHMINIMAP = "Path line on the minimap",
     SETTIP_PATHMINIMAP = "Dotted line on the minimap along the arrow's way",
     SET_CHATTAB = "Chat window",
-    SETTIP_CHATTAB = "Which chat window gets the guide's messages (1 = the main one)",
+    SETTIP_CHATTAB = "Which chat tab gets the guide's messages (1 = the main one)",
+    CHAT_TAB_NAME = "{n}: {name}",                -- basics batch Q14: the chat tab slider's value ("3: Loot")
     SET_GEARSETLINK = "Share steps with Gear Set",
     SETTIP_GEARSETLINK = "Only when the Gear Set addon is installed",
     SET_DEBUG = "Debug log",
@@ -767,7 +814,7 @@ ns.Locale.Add("enUS", {
     -- {quest} = the quest's name, {dist} = ", " and a distance (", 60 m") or nothing, {xp} = an XP number
     SET_LOSTQUEST = "Handle lost quests",
     SETTIP_LOSTQUEST = "When a guide quest fails or leaves your log, the guide goes back for it when that's cheap, or skips it",
-    LOST_BACK = "Lost, going back{dist}: {quest}",
+    LOST_BACK = "Lost, go back{dist}: {quest}",
     LOST_BACK_FAILED = "Failed, take it again: {quest}",
     LOST_SKIPPED = "Skipped (far away): {quest}",
     LOST_LEFT_OUT = "Left out (abandoned): {quest}",
@@ -853,11 +900,14 @@ ns.Locale.Add("enUS", {
     VERB_BOAT = "Boat|Take the boat|Take the ferry",
     VERB_ZEPPELIN = "Zeppelin|Take the zeppelin",
     VERB_TRAM = "Tram|Take the Deeprun Tram|Take the tram",
-    TAG_NOTE = "Note",                          -- next step's tag when its text has no verb (shown in capitals)
+    TAG_NOTE = "Tip",                           -- next step's tag for a note step (no verb, or "Use ..."; shown in capitals)
     CHIP_LEVEL = "Level {level}",
     CHIP_LEVEL_XP = "Level {level} · {pct} % XP",
-    CHIP_TIME_MIN = "~ {n} min left",
-    CHIP_TIME_HOURS = "~ {h} h {n} min left",
+    CHIP_TIME_MIN = "~{n} min left",
+    CHIP_TIME_HOURS = "~{h} h {n} min left",
+    -- basics batch Q12 (part A): the time chip's tooltip names the end of the guide
+    TIP_TIME_PACE_TO = "To the end (level {level}), pace of {n} steps",
+    TIP_TIME_EST_TO = "To the end (level {level}), an estimate",
     TIP_TIME_EST = "Estimated from the guide's steps",
     TIP_TIME_PACE = "From your own pace over {n} steps",
     TIP_RANGE = "Click to choose a guide",
@@ -959,6 +1009,8 @@ ns.Locale.Add("enUS", {
     DATA_KIND_WAT = "swimming and water",
     DATA_KIND_LEDGE = "ledges you jumped from",
     DATA_KIND_STUCK = "stuck spots",
+    DATA_KIND_REACH = "where NPCs are reached",
+    DATA_KIND_ALOST = "spots where the arrow got lost",
     DATA_KIND_RIDE = "boat, zeppelin and tram rides",
     DATA_KIND_TELE = "teleport landing spots",
     DATA_KIND_FCOST = "flight costs",
@@ -997,4 +1049,108 @@ ns.Locale.Add("enUS", {
     DATA_KIND_LOST = "lost quests (guide choice)",
     DATA_KIND_QGOK = "quests offered after all",
     DATA_KIND_QGV = "quests an NPC didn't offer",
+
+    -- basics batch (2026-12-10; part 0 writes every text, parts A / B / C use them)
+    -- P5 peek at the next steps (part A)
+    SET_PEEK = "Peek at the next steps",
+    SETTIP_PEEK = "Shows the next 1 or 3 steps under the current one (not in the small window or during a fight)",
+    CHOICE_PEEK_0 = "Off",
+    CHOICE_PEEK_1 = "Next step",
+    CHOICE_PEEK_3 = "Next 3 steps",
+    PEEK_HEAD = "Coming up",
+    TIP_PEEK_CLICK = "Click: make this the current step",
+    MENU_BAR_COMING = "Coming up",
+    MENU_BAR_DONE = "Done",
+    -- P1 elite / group / dangerous (part A; the line is always shown)
+    STEP_ELITE = "Elite: bring a friend or skip it",
+    STEP_GROUP = "Group quest",
+    STEP_GROUP_N = "{n} players suggested",
+    STEP_DEADLY = "Dangerous: strong enemies, take care",
+    TAG_ELITE = " · Elite",
+    TAG_GROUP = " · Group",
+    TAG_DEADLY = " · Danger",
+    TIP_GROUP_SRC = "Group size from the quest data",
+    -- P7 / P18 quest level, XP and enemy level (part A)
+    SET_QUESTINFO = "Quest level, XP and enemy level",
+    SETTIP_QUESTINFO = "The quest's level in a colour for how hard it is, the XP a hand-in gives, and the enemies' level",
+    QUEST_LEVEL = "[{level}]",
+    TURNIN_XP = "+{xp} XP",
+    TURNIN_XP_ABOUT = "about +{xp} XP",
+    MOB_LEVEL = "{mob} level {level}",
+    MOB_LEVEL_RANGE = "{mob} level {min}-{max}",
+    MOB_ELITE = "elite",
+    MOB_MORE = "+{n} more",
+    -- P8 sound when a goal or step is done (part C)
+    SET_DONESOUND = "Sound on goal or step done",
+    SETTIP_DONESOUND = "A short game sound when the step is done, or also for each goal you finish",
+    CHOICE_SOUND_OFF = "Off",
+    CHOICE_SOUND_STEP = "Step done",
+    CHOICE_SOUND_GOALS = "Goals and step",
+    -- P9 keep the arrow (parts A + C)
+    SET_KEEPARROW = "Keep the arrow when hidden",
+    SETTIP_KEEPARROW = "The arrow keeps pointing to the current step while the guide window is hidden",
+    -- P13 hide in combat / in dungeons (part A)
+    SET_HIDEINCOMBAT = "Hide during fights",
+    SETTIP_HIDEINCOMBAT = "Hides the guide window while you fight; it comes back after. The item and target buttons stay for that fight",
+    SET_HIDEINDUNGEONS = "Hide in dungeons",
+    SETTIP_HIDEINDUNGEONS = "Closes the guide in dungeons; it opens again after",
+    -- P32 open the next guide by itself (part B)
+    SET_AUTONEXTGUIDE = "Open the next guide by itself",
+    SETTIP_AUTONEXTGUIDE = "When you finish a guide, the next one opens by itself (Undo goes back). A turned-off download needs your click",
+    AUTO_NEXT_DONE = "finished {guide}: {next} opened (Undo goes back).",
+    AUTO_NEXT_COMBAT = "finished {guide}: {next} opens when the fight is over.",
+    -- P11 skipped steps page, P12 start over (part B)
+    SKIPPED_PAGE = "Skipped steps",
+    SKIPPED_WHY_SKIP = "You skipped it",
+    SKIPPED_WHY_NOTDOING = "Not doing this quest",
+    SKIPPED_WHY_GIVER = "The quest giver didn't offer it",
+    SKIPPED_BRING = "Bring back",
+    SKIPPED_NONE = "Nothing is skipped in this guide.",
+    BROUGHT_BACK = "Brought back: {step}",
+    CARD_SKIPPED = "Skipped ({n})",
+    CARD_RESTART = "Start over",
+    CARD_SHOW = "Show the guide",                 -- Q1: on the active card while the window is hidden
+    DIALOG_RESTART = "Start {guide} over? Your skips, ticks and place are cleared; quests the game says are done stay done.",
+    RESTART_DONE = "{guide} starts over. Undo, or \"Bring back my old progress\" on its card, takes it back.",
+    UNDO_RESTART = "Started over: {guide}",
+    RESTART_BACKUP = "Bring back my old progress",
+    HELP_SKIPPED = "list the steps you skipped, to bring them back",
+    HELP_RESTART = "start the open guide over (asks first; Undo takes it back)",
+    HELP_NEXT = "go to the next step",
+    -- P21 key bindings (part C; Blizzard's key binding page, under "All-in-One Guide")
+    KEY_UNDO = "Undo the last step change",
+    KEY_SMALL = "Small or full window",
+    KEY_ARROWNEXT = "Point the arrow at the next step",
+    KEY_GUIDES = "Open the guide menu",
+    -- P27 / P30 step menu rows (part A); the link is https://www.wowhead.com/classic/quest=<id> (no tracking)
+    MENU_STEP_REPORT = "Report a mistake on this step",
+    MENU_STEP_WEB = "Copy the quest's web link",
+    COPY_WEB = "The quest's page on Wowhead Classic:",
+    -- Q2 / Q3 / Q4 menu rows (parts A + C)
+    MENU_UNDO = "Undo: {what}",
+    MENU_ARROW_SHOW = "Show the arrow again",
+    MENU_ARROW_ON = "Show the arrow",
+    -- P28 arrow distance and time (part C)
+    CHOICE_BOTH = "Distance and time",
+    ARROW_BOTH = "{dist} · {time}",
+    -- P29 rested XP on the level chip (part A)
+    CHIP_RESTED = " · rested {pct}%",
+    TIP_RESTED = "Rested: {pct}% of a level (double kill XP)",
+    -- Q6 / Q10 tooltips and tags (part A)
+    TIP_KEY = "Key: {key}",
+    TIP_NEXT_SKIPQ = "Skips this quest step (Undo shows)",
+    TIP_NEXT_BACKTO = "Next: back to step {n}",
+    TAG_LOOKBACK = "Done - looking back",
+    -- Q5 arrow tooltip, Q8 minimap tooltip and menu (part C)
+    TIP_ARROW_CLICKS = "Right-click: options · Wheel: size",
+    TIP_ARROW_DRAG = "Drag: move (Alt+drag when locked)",
+    MINIMAP_STEP = "Step {i} / {n} · {p}%",
+    MENU_MINIMAP_HUB = "Open the guide menu",
+    -- settings search (part C)
+    SEARCH_PAGE = "Find a setting",
+    SEARCH_HINT = "Type a word, like arrow, sound or combat",
+    SEARCH_ON_PAGE = "On the {page} page",
+    SEARCH_NONE = "No setting matches \"{word}\"",
+    -- Q1: one chat line the first time the player hides the guide in a session (part A)
+    CLOSE_TOLD = "guide hidden: /aog show or the minimap button brings it back. To keep the arrow: Settings > Arrow.",
 })

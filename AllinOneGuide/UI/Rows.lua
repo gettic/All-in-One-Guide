@@ -11,7 +11,8 @@
 --            maxLines, boxed (no glow / bar of its own), focus (index of the goal to do now),
 --            lean (the 3D view on the left: no number, no icon), leanX (where the text starts), leanH (the goal lines
 --            start under this height: the 3D view's square), reserveRight (units kept free on the right),
---            tag = { kind, word } + target + fade + sep (a next step as one line, mock-up 4h) }
+--            tag = { kind, word } + target + fade + sep (a next step as one line, mock-up 4h),
+--            suffix (a one-line row's tail that is never cut, e.g. " · Elite": the text before it is cut first) }
 --   a goal may also carry kind ("kill" / "loot" / "use": its tile), side (its step), more ("+n more")
 --   wait = { label, time, over } (v0.2.5, ns.Waits.Parts): the countdown line after the note, before the goals
 local _, ns = ...
@@ -500,13 +501,25 @@ function R.Set(row, d)
     row.right:SetText(state ~= "done" and d.right or "")
     local reserve = tonumber(d.reserveRight) or 0
     row.reserve = reserve
+    -- (2026-12-09, the tick box) the current step of the step block: the box at the right end of the first line;
+    -- only that line (the right text and the step text) makes room for it (UI\TickBox.lua)
+    local TB = ns.TickBox
+    local tickRoom = 0
+    if TB then
+        if current and d.boxed and d.step and TB.Wanted() then
+            tickRoom = TB.Place(row, d.step, LH, Pad() + reserve)
+        else
+            TB.Hide(row)
+        end
+    end
+    local lineReserve = reserve + tickRoom
     row.right:ClearAllPoints()
-    row.right:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(Pad() + reserve), -2)
+    row.right:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(Pad() + lineReserve), -2)
     row.tick:ClearAllPoints()
     row.tick:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(Pad() + reserve), 0)
     -- the main text ends left of the right-hand text; a done row has none (no tick either): the text gets the room
-    local inset = state == "done" and Pad() + reserve or RightInset(row.right, 6, reserve)
-    if current and (row.right:GetText() or "") == "" then inset = Pad() + reserve end
+    local inset = state == "done" and Pad() + reserve or RightInset(row.right, 6, lineReserve)
+    if current and (row.right:GetText() or "") == "" then inset = Pad() + lineReserve end
     row.text:ClearAllPoints()
     -- beta.12: the current step's first item as a tile at the text's left, only when the line has no step tile
     -- (next to the 3D view); otherwise the step tile stays and the item is just the hover link in the text
@@ -533,6 +546,13 @@ function R.Set(row, d)
         h = LH * n
     end
     row.text:SetHeight(h - 1)
+    -- P1 (basics batch) small mode: a one-line step keeps its " · Elite" tag; the text is cut first
+    if d.suffix and most == 1 and not (state == "upcoming" and d.tag) then
+        row.text:SetText(d.suffix)
+        local sw = math.ceil(row.text:GetStringWidth() or 0)
+        local w = (row:GetWidth() or 0) - textX - inset
+        row.text:SetText(Cut(row.text, d.text or "", math.max(1, w - sw)) .. d.suffix)
+    end
     -- sub lines under the text (current step): "for <quest>", the place line (its right text = the distance)
     local ns_ = 0
     row.coordLine = nil
@@ -761,7 +781,14 @@ function R.Set(row, d)
         row.text:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(Pad() + reserve + (rw > 0 and rw + gap or 0)), -1)
         row.text:SetWordWrap(false)
         if row.text.SetMaxLines then row.text:SetMaxLines(1) end
-        Cut(row.text, d.target or d.text or "", avail)
+        -- (P1 peek rows: the " · Elite" tag stays whole after the target; the target is cut first)
+        local sw = 0
+        if d.suffix then
+            row.text:SetText(d.suffix)
+            sw = math.ceil(row.text:GetStringWidth() or 0)
+        end
+        local shown = Cut(row.text, d.target or d.text or "", math.max(1, avail - sw))
+        if d.suffix then row.text:SetText(shown .. d.suffix) end
         Faded(row.text, key, a)
         Faded(row.right, "text.dim", a)
         row.text:SetHeight(LH - 1)

@@ -160,8 +160,17 @@ function P.Hover(pin, t)
     local where = ("%.1f, %.1f"):format(t.x * 100, t.y * 100)
     local zone = Co.MapName(t.map)
     if zone then where = zone .. " " .. where end
-    if t.title then K.Tooltip(pin, t.title, { where, L().PIN_CLICK })
-    else K.Tooltip(pin, where, { L().PIN_CLICK }) end
+    -- P1 (basics batch): the step's elite / group / dangerous warning, as under the step in the window
+    local warn = {}
+    local UI = ns.UI
+    if t.step and UI and UI.DangerLines then
+        for _, sd in ipairs(UI.DangerLines(t.step, {})) do warn[#warn + 1] = sd.text end
+    end
+    local lines = {}
+    if t.title then lines[1] = where end
+    for _, w in ipairs(warn) do lines[#lines + 1] = w end
+    lines[#lines + 1] = L().PIN_CLICK
+    K.Tooltip(pin, t.title or where, lines)
 end
 
 -- ------------------------------------------------------------------ world map

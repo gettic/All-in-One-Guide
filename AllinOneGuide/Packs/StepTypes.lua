@@ -73,6 +73,11 @@ function ST.ArriveRadius(step, defaultR)
     if r <= 0 or step.room or step.via or (step.flags and step.flags.leaveArea) then return r end
     local Co = ns.Compat
     if Co.Indoors and Co.Indoors() == true then return r end
+    -- (2026-12-11, arrival plan part 2) a goto whose spot is in one of our rooms (not a whole city) or roofed on the
+    -- walking map, while you are not in that room: its own r (8 yd without one) - never through the wall
+    -- (landings - fly / hearth with their wide default - stay as they are)
+    local AR = ns.Arrival
+    if defaultR == nil and AR and AR.TightGoal and AR.TightGoal(step) then return step.r or AR.STUCK_TIGHT end
     local least = ST.ARRIVE_FOOT
     local run = Co.RunSpeed and Co.RunSpeed()
     if type(run) == "number" then
@@ -90,6 +95,9 @@ local function Arrived(step, guide, defaultR)
     if not d then return false end
     local ok
     if step.flags.leaveArea then ok = d > r else ok = d <= r end
+    -- (2026-12-11, arrival plan part 1) stuck next to the goal = arrived: the arrow's current target only (a goto, not
+    -- a landing), Engine\Arrival.lua's guards; latched like any arrival
+    if not ok and not step.flags.leaveArea and defaultR == nil and ns.Arrival then ok = ns.Arrival.Stuck(step) end
     if ok and guide then guide.reached[step.id] = true end
     return ok
 end

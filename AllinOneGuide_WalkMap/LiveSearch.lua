@@ -149,7 +149,12 @@ local function Tile(cont, D, k)
         -- drop the least recently used quarter
         local list = {}
         for key in pairs(LW.tiles) do list[#list + 1] = key end
-        table.sort(list, function(a, b) return (LW.used[a] or 0) < (LW.used[b] or 0) end)
+        -- (ties by key: the same tiles dropped whatever pairs() order this session has)
+        table.sort(list, function(a, b)
+            local ua, ub = LW.used[a] or 0, LW.used[b] or 0
+            if ua ~= ub then return ua < ub end
+            return tostring(a) < tostring(b)
+        end)
         for i = 1, floor(#list / 4) + 1 do
             LW.tiles[list[i]], LW.used[list[i]] = nil, nil
             LW.tileCount = LW.tileCount - 1
@@ -567,11 +572,122 @@ end
 function LW.AtPin(cont, pins)
     local D, h = LW.raw[cont], LW.here
     if not (D and h and h.cont == cont and type(D.pins) == "table" and type(pins) == "table") then return nil end
-    if not (h.nodes and #h.nodes == 1) then return nil end
+    -- (2026-12-07, phase 7: level by continuity) the level you are taken to be on: on a pinned dock's platform when
+    -- that surface leads from the pin to your cell within PIN_NEAR cells (the platform is wider than its pin's cell:
+    -- off the Durotar zeppelin 2 cells from the pin, the arrow led straight off the edge, not down the ramp)
+    local one = (LW.LEVEL and h.level) or (h.nodes and #h.nodes == 1 and h.nodes[1]) or nil
+    if not one then return nil end
+    local V = LW.readers and LW.readers[cont]
     for pin in pairs(pins) do
-        if D.pins[pin] == h.nodes[1] then return true end
+        local node = D.pins[pin]
+        if node == one then return true end
+        if V and type(node) == "number" and LW.PIN_NEAR then
+            local px, py = Split(D.GY, node)
+            if math.max(abs(px - h.gx), abs(py - h.gy)) <= LW.PIN_NEAR then
+                for _, id in ipairs(Reach(V, D.GY, { node }, px, py, h.gx, h.gy)) do
+                    if id == one then return true end
+                end
+            end
+        end
     end
     return nil
+end
+
+-- (2026-12-07, steady arrow phase 5: level by continuity; Orgrimmar 40-50, the start areas' upper floors) The game
+-- gives no height. The tracker keeps every surface you may stand on (h.nodes), and ONE level it takes you to be on
+-- (h.level, one of them): the walk is planned from that level only. The level moves only along the map's own steps
+-- from the cell before (a ramp, stairs, a door's step), never re-guessed from where you stand. It is corrected (h.gen
+-- + 1: the steady arrow builds its chain again) only when the walk shows it can't be yours: no step of that level
+-- leads along the line you walked, or the indoors flag has said the other thing for LEVEL_FLAG reads in a row while a
+-- surface that fits it is followed. Cold (login, reload, a hearth): the likeliest (the flag's kind, then the land).
+LW.LEVEL = true
+LW.LEVEL_FLAG = 4
+LW.DOCK_NEAR = true   -- (phase 7) a cold start beside a ride's pinned platform starts on that platform ...
+LW.PIN_NEAR = 2       -- ... within this many cells (also LW.AtPin: your level is that platform's surface)
+LW.DOCK_NEAR_ARRIVE = true   -- (routing H) ... only arriving from afar (LW.Here; base switch DOCK_NEAR_ARRIVE=0)
+local function Likely(V, GY, nodes, indoors)
+    local best, bp
+    for _, id in ipairs(Pick(V, GY, nodes, indoors)) do
+        local p = Prio(V, GY, id)
+        if not best or p < bp or (p == bp and id < best) then best, bp = id, p end
+    end
+    return best
+end
+-- the level on from `level` into the new cell (one of `nodes` when it can): the same kind first, then Prio
+local function Follow(V, GY, level, list, nodes, strict, cont)
+    if not list or #list == 0 then return nil end
+    local in_ = {}
+    for _, id in ipairs(nodes) do in_[id] = true end
+    local lx, ly, ll = Split(GY, level)
+    local kind = Kind(V, lx, ly, ll)
+    -- (where the walk you follow goes: at a fork - the foot of a ramp, stairs off a street - you took the way the arrow
+    -- led; LW.prefer = the walk the arrow follows, set by the steady arrow)
+    local walk = LW.prefer
+    if walk and walk.cont ~= cont then walk = nil end
+    local on = walk and walk.cells and walk.onSet
+    if walk and walk.cells and not on then
+        on = {}
+        for _, id in ipairs(walk.cells) do on[id] = true end
+        walk.onSet = on
+    end
+    local best, bs
+    for pass = 1, strict and 1 or 2 do
+        for _, id in ipairs(list) do
+            if pass == 2 or in_[id] then
+                local x, y, l = Split(GY, id)
+                local s = (on and on[id] and 0 or 1000) + (Kind(V, x, y, l) == kind and 0 or 100) + Prio(V, GY, id)
+                if not best or s < bs then best, bs = id, s end
+            end
+        end
+        if best then return best end
+    end
+    return nil
+end
+-- the level kept against the indoors flag (same cell or new): LEVEL_FLAG reads the other way with a surface that fits
+local function FlagCheck(V, GY, h, indoors)
+    if indoors == nil then return end
+    if not h.level then h.flagN = 0 return end
+    -- (once a read: several callers ask in the same frame)
+    local Co = ns.Compat
+    local now = Co and Co.Now and Co.Now() or 0
+    if h.flagAt == now then return end
+    h.flagAt = now
+    local x, y, l = Split(GY, h.level)
+    if (Kind(V, x, y, l) == ROOF) == (indoors == true) then h.flagN = 0 return end
+    local fits = Pick(V, GY, h.nodes, indoors)
+    if #fits == #h.nodes then h.flagN = 0 return end
+    h.flagN = (h.flagN or 0) + 1
+    if h.flagN >= LW.LEVEL_FLAG then
+        h.level = Likely(V, GY, fits, nil)
+        h.gen = (h.gen or 0) + 1
+        h.flagN, h.src = 0, "flag"
+    end
+end
+-- (2026-12-11, Azshara hang: the fake player bounced over a wall corner in Ashenvale 54.88,53.01 between two cells
+-- whose map step is one-way; every bounce the way the map has no step "corrected" the level, the steady arrow built
+-- its chain again every 2nd read and never let go of the stage it couldn't reach) a walk with no step from your level
+-- into the new cell: a surface there whose own plain step (never a drop) leads onto that level is the same pair of
+-- surfaces (LEVEL_BACK); a fix that only puts you back on the level you had in that cell a read ago is no proof
+-- either (LEVEL_PINGPONG). Neither bumps h.gen.
+LW.LEVEL_BACK = true
+LW.LEVEL_PINGPONG = true
+local function Back(V, GY, level, gx, gy)
+    local ox, oy, ol = Split(GY, level)
+    local best, bp
+    for l = 0, NL(V, gx, gy) - 1 do
+        local ts = LinkTo(V, gx, gy, l, ox, oy)
+        if ts ~= 0 and Bit(ts, ol) then
+            local id = Id(GY, gx, gy, l)
+            local p = Prio(V, GY, id)
+            if not best or p < bp then best, bp = id, p end
+        end
+    end
+    return best
+end
+-- what LW.Here hands out: your level alone (LEVEL), else the surfaces the flag allows
+local function Out(V, GY, h, indoors)
+    if LW.LEVEL and h.level then return { h.level } end
+    return Pick(V, GY, h.nodes, indoors)
 end
 
 -- under: you are in a whole city under the land (true / false; nil = as at the last read, on the same continent)
@@ -593,37 +709,123 @@ function LW.Here(cont, wx, wy, indoors, under)
     if floor(fx) ~= gx or floor(fy) ~= gy then fx, fy = nil, nil end
     if h and h.cont == cont and h.gx == gx and h.gy == gy then
         if fx then h.fx, h.fy = fx, fy end
-        return Pick(V, GY, h.nodes, indoors)
+        if LW.LEVEL then
+            if not h.level then h.level, h.src = Likely(V, GY, h.nodes, indoors), "cold" end
+            FlagCheck(V, GY, h, indoors)
+        end
+        return Out(V, GY, h, indoors)
     end
     local nodes
-    if h and h.cont == cont and math.max(abs(h.gx - gx), abs(h.gy - gy)) <= LW.REACH then
+    local near = h and h.cont == cont and math.max(abs(h.gx - gx), abs(h.gy - gy)) <= LW.REACH
+    if near then
         if h.fx and fx then nodes = Trace(V, GY, h.nodes, h.fx, h.fy, fx, fy) end
         if not nodes or #nodes == 0 then nodes = Reach(V, GY, h.nodes, h.gx, h.gy, gx, gy) end
+    end
+    -- (LEVEL) your level walked on by the map's own steps along the same line
+    local list
+    if LW.LEVEL and near and h.level then
+        local one = { h.level }
+        if h.fx and fx then list = Trace(V, GY, one, h.fx, h.fy, fx, fy) end
+        if not list or #list == 0 then list = Reach(V, GY, one, h.gx, h.gy, gx, gy) end
     end
     if not nodes or #nodes == 0 then
         nodes = {}
         -- (round 13) nothing followed yet and a ride's platform in this cell (a zeppelin tower's top, pinned
         -- "dock:<leg>" by the walk map): you just got off there - nobody else stands in that cell untracked
         local dock = LW.DockPin(D, gx, gy)
+        -- (2026-12-07, phase 7: off the Durotar zeppelin the start was 1 cell beside the pinned platform cell and the
+        -- tracker took the land 55 yd below) a pin in a cell next to yours: its surface followed into your cell
+        -- (2026-12-11, routing H: a reload / login at the Durotar tower's FOOT took the platform 30 yd over it - the
+        -- pin 2 cells off - so the arrow led down a ramp you stood under) DOCK_NEAR_ARRIVE: only when you came from
+        -- afar this read (another continent: off a zeppelin or a ship; a jump of more than REACH cells), never on a
+        -- cold start with nothing read before (login, reload: the land first, as everywhere)
+        local pinNear
+        if not dock and LW.DOCK_NEAR and not (LW.DOCK_NEAR_ARRIVE and not h) then
+            local R = LW.PIN_NEAR or 1
+            for ddx = -R, R do
+                for ddy = -R, R do
+                    local pin = (ddx ~= 0 or ddy ~= 0) and LW.DockPin(D, gx + ddx, gy + ddy)
+                    if pin and not pinNear then
+                        local got = Reach(V, GY, { pin }, gx + ddx, gy + ddy, gx, gy)
+                        if #got == 1 then pinNear = got[1] end
+                    end
+                end
+            end
+        end
         if dock then nodes[1] = dock
+        elseif pinNear then nodes[1] = pinNear
         else
             for l = 0, NL(V, gx, gy) - 1 do nodes[#nodes + 1] = Id(GY, gx, gy, l) end
         end
     end
     if under then nodes = NoGround(V, GY, nodes) end
-    LW.here = { cont = cont, gx = gx, gy = gy, nodes = nodes, fx = fx, fy = fy, under = under }
-    return Pick(V, GY, nodes, indoors)
+    local nh = { cont = cont, gx = gx, gy = gy, nodes = nodes, fx = fx, fy = fy, under = under,
+        gen = h and h.gen or 0, flagN = h and h.flagN or 0, flagAt = h and h.flagAt,
+        prev = h and h.cont == cont and { gx = h.gx, gy = h.gy, level = h.level } or nil }
+    if LW.LEVEL then
+        local level = list and Follow(V, GY, h.level, list, nodes, under, cont)
+        -- (src: where the level came from - "cold" / "fix" / "flag" / "doubt", kept while followed; tests read it)
+        nh.src = h and h.src or "cold"
+        if level then
+            local has = false
+            for _, id in ipairs(nodes) do if id == level then has = true break end end
+            if not has then nodes[#nodes + 1] = level end
+        else
+            level = near and h.level and LW.LEVEL_BACK and Back(V, GY, h.level, gx, gy) or nil
+            if level then
+                local has = false
+                for _, id in ipairs(nodes) do if id == level then has = true break end end
+                if not has then nodes[#nodes + 1] = level end
+                -- (2026-12-11) a step the map has only the other way (from a surface here onto the level you were
+                -- on): the same two surfaces, no correction
+                LW.stats.levelBack = (LW.stats.levelBack or 0) + 1
+            else
+                level = Likely(V, GY, nodes, indoors)
+                -- (the level you were on has no step along the line you walked: it wasn't yours - corrected;
+                -- 2026-12-11: unless it is the level you stood on in this same cell a read ago - bouncing to and
+                -- fro over a wall corner is no proof)
+                local pv = h and h.prev
+                if near and h.level and LW.LEVEL_PINGPONG and pv and pv.gx == gx and pv.gy == gy and pv.level == level then
+                    LW.stats.levelPing = (LW.stats.levelPing or 0) + 1
+                elseif near and h.level then
+                    nh.gen = nh.gen + 1 LW.stats.levelFix = (LW.stats.levelFix or 0) + 1 nh.src = "fix"
+                else nh.src = "cold" end
+            end
+        end
+        nh.level = level
+        FlagCheck(V, GY, nh, indoors)
+    end
+    LW.here = nh
+    return Out(V, GY, nh, indoors)
 end
 
 -- The walk `job` got you stuck (you move but get no closer): the surface it took you to be on, in the cell you stand
 -- in, isn't yours. Dropped from the ones followed (never the last one). True when one was dropped.
+-- (2026-12-11, routing B: Darkshore -> Westfall stuck 26 yd from Sentinel Hill on z 56 under z 60, Azshara level 1
+-- vs the walker on 0) DOUBT_LEVEL: with a level tracked (LEVEL) the walk was planned from that one surface - it is the
+-- one doubted (before: the walk's cells in your cell, or after a slide into the next cell the likeliest surface,
+-- which left the wrong level standing). job may be LW.Ctx(cont) (no walk: a straight line to the goal).
+LW.DOUBT_LEVEL = true
+function LW.Ctx(cont)
+    local D = LW.raw and LW.raw[cont]
+    if not D then return nil end
+    LW.readers = LW.readers or {}
+    local V = LW.readers[cont]
+    if not V then V = Reader(cont) LW.readers[cont] = V end
+    return { cont = cont, V = V, D = D, GY = D.GY, cells = {} }
+end
 function LW.Doubt(job)
     local h = LW.here
     if type(job) ~= "table" or not job.cells or not job.V or not h or h.cont ~= job.cont then return false end
     local mine, any = {}, false
-    for _, id in ipairs(job.cells) do
-        local x, y = Split(job.GY, id)
-        if x == h.gx and y == h.gy then mine[id] = true any = true end
+    if LW.DOUBT_LEVEL and LW.LEVEL and h.level then
+        mine[h.level], any = true, true
+        LW.stats.doubtLevel = (LW.stats.doubtLevel or 0) + 1
+    else
+        for _, id in ipairs(job.cells) do
+            local x, y = Split(job.GY, id)
+            if x == h.gx and y == h.gy then mine[id] = true any = true end
+        end
     end
     if not any then
         -- (you slid off the walk into the next cell: the surface a walk from here starts on first)
@@ -645,6 +847,13 @@ function LW.Doubt(job)
         if #keep == 0 then return false end
     end
     h.nodes = keep
+    -- (2026-12-10) a doubt makes the next walk a new one (SmartRoute's search reuse keys on it)
+    LW.doubtN = (LW.doubtN or 0) + 1
+    if h.level then
+        local has = false
+        for _, id in ipairs(keep) do if id == h.level then has = true break end end
+        if not has then h.level = Likely(job.V, job.GY, keep, nil) h.gen = (h.gen or 0) + 1 h.src = "doubt" end
+    end
     return true
 end
 
@@ -680,11 +889,74 @@ function LW.Block(job, wx, wy, ax, ay)
     if not tx or math.max(abs(tx - gx), abs(ty - gy)) > 1 then return false end
     local per = LW.blocked[job.cont]
     if not per then per = {} LW.blocked[job.cont] = per end
-    local key, any = tx * GY + ty, false
-    for _, id in ipairs(h.nodes) do
+    local any = false
+    local function Add(id, cx, cy)
+        local key = cx * GY + cy
         local s = per[id]
         if not s then s = {} per[id] = s end
-        if not s[key] then s[key] = true LW.blockedN = LW.blockedN + 1 any = true end
+        if not s[key] and LW.blockedN < LW.BLOCKED_MAX then s[key] = true LW.blockedN = LW.blockedN + 1 any = true end
+    end
+    for _, id in ipairs(h.nodes) do Add(id, tx, ty) end
+    -- (2026-12-11, routing D: Silverpine 38.08,37.65 - a wall along part of the edge between two cells the walk map
+    -- joins; the step straight across was blocked, so the next walk crossed the same edge on a diagonal next to it and
+    -- ran into the same wall 3 times, each re-route a new long search) a straight step blocks every step across that
+    -- edge: from your cell onto the two cells beside the one ahead, and from the two cells beside yours onto it.
+    -- OFF: the cause there was a corner you get caught in (LW.CORNER_STUCK fixes it); this alone made that walk worse
+    -- (test run 20261211-043706-d0ef: 35 wall bumps, 8 stuck re-routes; CORNER_STUCK alone 6 / 0)
+    if LW.BLOCK_EDGE and (tx == gx or ty == gy) then
+        local px, py = (ty ~= gy) and 1 or 0, (tx ~= gx) and 1 or 0
+        for _, id in ipairs(h.nodes) do
+            local _, _, l = Split(GY, id)
+            for s = -1, 1, 2 do
+                Add(id, tx + px * s, ty + py * s)
+                local nx, ny = gx + px * s, gy + py * s
+                local set = LinkTo(job.V, gx, gy, l, nx, ny)
+                for t = 0, 3 do
+                    if Bit(set, t) then Add(Id(GY, nx, ny, t), tx, ty) end
+                end
+            end
+        end
+    end
+    return any
+end
+LW.BLOCK_EDGE = false   -- (measured: see the comment above; on = also the steps beside it)
+-- (2026-12-11, routing D: Silverpine spf-ti-443 from 39.03,41.77 - pinned on a cell corner, jittering between two
+-- cells; every stuck re-route found the same first point again: the one step blocked was from the cell the floor
+-- tracker held, the next walk started from the other one; 32 re-routes, no progress) the same pin again: every step
+-- into the cell ahead from any surface of the cells round you is blocked (no other cell kept the tracker's check).
+-- Stages calls it on a second stuck re-route at the same spot toward the same point. True when a step was blocked
+function LW.BlockAround(job, wx, wy, ax, ay)
+    if type(job) ~= "table" or not job.V or not job.cont then return false end
+    if LW.blockedN >= LW.BLOCKED_MAX or not (Num(wx) and Num(wy) and Num(ax) and Num(ay)) then return false end
+    local D, GY, V = job.D, job.GY, job.V
+    local fx, fy = (wx - D.x0) / D.cs, (wy - D.y0) / D.cs
+    local gx, gy = floor(fx), floor(fy)
+    local dx, dy = ax - wx, ay - wy
+    local len = sqrt(dx * dx + dy * dy)
+    if len < 0.5 then return false end
+    dx, dy = dx / len / D.cs, dy / len / D.cs
+    local tx, ty
+    for k = 1, 12 do
+        local cx, cy = floor(fx + dx * k), floor(fy + dy * k)
+        if cx ~= gx or cy ~= gy then tx, ty = cx, cy break end
+    end
+    if not tx or math.max(abs(tx - gx), abs(ty - gy)) > 1 then return false end
+    local per = LW.blocked[job.cont]
+    if not per then per = {} LW.blocked[job.cont] = per end
+    local key, any = tx * GY + ty, false
+    for cx = gx - 1, gx + 1 do
+        for cy = gy - 1, gy + 1 do
+            if (cx ~= tx or cy ~= ty) and abs(cx - tx) <= 1 and abs(cy - ty) <= 1 then
+                for l = 0, NL(V, cx, cy) - 1 do
+                    if LinkTo(V, cx, cy, l, tx, ty) ~= 0 then
+                        local id = Id(GY, cx, cy, l)
+                        local s = per[id]
+                        if not s then s = {} per[id] = s end
+                        if not s[key] and LW.blockedN < LW.BLOCKED_MAX then s[key] = true LW.blockedN = LW.blockedN + 1 any = true end
+                    end
+                end
+            end
+        end
     end
     return any
 end
@@ -932,6 +1204,12 @@ LW.DANGER_MARGIN = 0
 -- (full runs: 6 fixed 2 walks, broke 2 others (Eastern Plaguelands, Thunder Bluff's flight master); 3: one more FAIL;
 -- 0 = off, the code stays for a later look)
 LW.DANGER_LINE_MARGIN = 0
+-- (2026-12-11, routing H, J5: Brill for an Alliance player, Tanaris inn <-> east road) the same two margins for a
+-- creature that attacks only your side (an enemy town's guards, x10): cells priced by their middle let walks along a
+-- cell's edge pass up to ~5 yd inside a guard's reach. Red camps and elites keep 0 (the round-20 runs above).
+-- Base switch: AOG_LWSET=DANGER_MARGIN_ENEMY=0,DANGER_LINE_MARGIN_ENEMY=0
+LW.DANGER_MARGIN_ENEMY = 4
+LW.DANGER_LINE_MARGIN_ENEMY = 4
 -- (round 17) a pocket of at most POCKET nodes round the start: the search goes on from cells within POCKET_R (LW.Run)
 LW.POCKET, LW.POCKET_R, LW.POCKET_COST = 300, 2, 3
 -- (round 17) a capped danger search tries once more with roofs at their plain price (LW.Run) before danger goes off
@@ -1002,6 +1280,7 @@ function LW.DangerZ(cont, sq, i)
     return Dec(s, p + 1, 2) - 1000, WM.danger.layDz or 0
 end
 -- the walk's danger setting: nil when off / no data / your side or level unknown
+LW.DANGER_GHOST_OFF = true   -- (2026-12-11) no danger pricing while you are a ghost
 function LW.DangerCtx(cont)
     local DZ = WM and WM.danger
     if not (LW.DANGER and DZ and DZ.format == 1 and DZ[cont]) then return nil end
@@ -1010,6 +1289,9 @@ function LW.DangerCtx(cont)
     local side = p and (p.faction == "Alliance" and 1 or p.faction == "Horde" and 2) or nil
     local lvl = p and p.level
     if not side or type(lvl) ~= "number" or lvl < 1 then return nil end
+    -- (2026-12-11) a ghost is never attacked (camps, elites, enemy towns and guards alike): no danger pricing until
+    -- you are alive again (the next search after revival prices it again). Base switch: AOG_LWSET=DANGER_GHOST_OFF=0
+    if LW.DANGER_GHOST_OFF and Co.Ghost and Co.Ghost() then return nil end
     -- your standings, read at most every 30 s (in memory only)
     local now = (Co.Now and Co.Now()) or 0
     if not LW.standAt or now - LW.standAt > 30 then
@@ -1040,6 +1322,11 @@ LW.REACH_SLACK = 3
 -- (round 22) the need table is made for reaches up to DANGER_RMAX + a cell + this many yd (a bigger reach - only with
 -- a DANGER_MARGIN over 10 - is counted as that much)
 LW.REACH_CAP = 16
+-- (2026-12-10) the search reads its clock after each creature's reach table is made (ReachNeed: a BFS round the
+-- creature; a camp met for the first time can cost several ms in one step) so a slice keeps its frame budget
+LW.HEAVY_CHECK = true
+LW.RUN_MAX_SLICES = 8   -- (2026-12-10) the most slices one Run call may use (Stages FIRST_SLICES: 8 = 16 ms)
+LW.FIRST_SKIP_HEAVY = true   -- (2026-12-11) a stage's first Run (LW.Run's `first`) skips the heavy check, see LW.Run
 LW.dangerReach = {}
 -- (round 22) Danger.lua r3, record i of a square: where its list starts (after the count) and its length (count
 -- letter 0..62, or 63 and the count in 2 more letters)
@@ -1075,6 +1362,9 @@ local function ReachNeed(job, sq, i, x, y)
     if need then return need end
     need = {}
     ps[i] = need
+    -- (2026-12-10) heavy work in a search step: Run reads the clock after it (frame budget, as after a tile unpacked;
+    -- LW.HEAVY_CHECK)
+    LW.stats.heavy = (LW.stats.heavy or 0) + 1
     local GY, cs = D.GY, D.cs
     local cx, cy = LW.Cell(D, x, y)
     local ox, oy = cx, cy
@@ -1184,7 +1474,9 @@ end
 -- cost factor of the danger at world (wx, wy) (1 = none); pad: yards added to every reach (a whole cell priced by
 -- its middle); gx, gy, l: the node it is for (its creatures must reach it by the map's steps; l nil: any surface of
 -- that cell; none: 2-D only)
-local function DangerAt(job, wx, wy, pad, gx, gy, l, mg)
+-- (routing H) mgE: more margin yd for a creature that attacks only your side (an enemy town's guards; the walk's own
+-- cells and short cuts only - the wander judge calls this with neither)
+local function DangerAt(job, wx, wy, pad, gx, gy, l, mg, mgE)
     local dz = job.danger
     local B, best = dz.B, 1
     pad = pad or 0
@@ -1201,6 +1493,7 @@ local function DangerAt(job, wx, wy, pad, gx, gy, l, mg)
                     local d2, rp = dx * dx + dy * dy, r + pad
                     -- (round 20) mg: yards of margin past the reach at the full price (the walk's cells)
                     local rm = rp + (mg or 0)
+                    if mgE and flags % 4 ~= 3 then rm = rm + mgE end
                     if d2 <= rm * rm and Hostile(dz, flags, v[i + 4])
                         and (job.reach and job.reach(x, y, rm, ix * 1000 + iy, i)
                             or not job.reach and (not gx or not LW.DANGER_REACH
@@ -1255,7 +1548,10 @@ local function Danger(job, gx, gy, l)
         dz.startIn = DangerAt(job, job.ax, job.ay, 0, sx, sy, sl) > 1
     end
     if FreeCell(job, wx, wy, e) then v = 1 end
-    if not v then v = DangerAt(job, wx, wy, LW.DANGER_PAD * job.D.cs, gx, gy, l, LW.DANGER_MARGIN) end
+    if not v then
+        v = DangerAt(job, wx, wy, LW.DANGER_PAD * job.D.cs, gx, gy, l, LW.DANGER_MARGIN,
+            LW.DANGER_MARGIN_ENEMY > 0 and LW.DANGER_MARGIN_ENEMY or nil)
+    end
     dz.cells[c] = v
     return v
 end
@@ -1416,6 +1712,26 @@ LW.SideOpen = SideOpen
 -- a diagonal step (x, y, l) -> (nx, ny, nl) past corner cell (sx, sy): a player who brushes that cell on the way must
 -- still land on nl (a step from the corner cell onto another surface of the target - a ledge over it, the hollow
 -- under it - would take them there instead); no step from the corner on to the target: a wall, slid along
+-- (2026-12-11, routing E) layer l of (gx, gy) has a cut mark toward (tx, ty): no step that way, but the ground's own
+-- step lands on a pocket the walk map left out (tools\import\walkmap.lua WM.CUT_MARK; 128+ in the extra list)
+local function CutTo(V, gx, gy, l, tx, ty)
+    local _, s, pos = V(gx, gy)
+    if not s or (LET[byte(s, pos)] or 0) < 32 then return false end
+    local dx, dy = tx - gx, ty - gy
+    if abs(dx) > 1 or abs(dy) > 1 then return false end
+    local d = DIR[(dx + 1) * 3 + dy + 1]
+    if not d then return false end
+    local h = LET[byte(s, pos)] or 0
+    local L = h % 4 + 1
+    local q = At(s, pos, L) + (L > 1 and 1 or 0)
+    local want = 128 + l * 8 + d - 1
+    for j = 0, (LET[byte(s, q)] or 0) - 1 do
+        if Digits(s, q + 1 + 2 * j, 2) == want then return true end
+    end
+    return false
+end
+LW.CutTo = CutTo
+LW.CUT_MARK = true   -- (false: the marks are not read - the corner check as in routing D)
 local function SideSame(V, x, y, l, sx, sy, nx, ny, nl)
     local ts = LinkTo(V, x, y, l, sx, sy)
     if ts == 0 then return true end
@@ -1423,16 +1739,59 @@ local function SideSame(V, x, y, l, sx, sy, nx, ny, nl)
         if Bit(ts, t) then
             local t2 = LinkTo(V, sx, sy, t, nx, ny)
             if t2 ~= 0 and not Bit(t2, nl) then return false end
+            -- (routing E) no step on, but the ground's own step lands on a cut pocket: another surface, not a wall
+            if t2 == 0 and LW.CUT_MARK and CutTo(V, sx, sy, t, nx, ny) then return false end
         end
     end
     return true
 end
 LW.SideSame = SideSame
+-- (2026-12-11, routing D: Kharanos inn dm-fa.learn from 40 yd east, Silverpine 38.08,37.65) a corner you get caught
+-- in: a diagonal past a side cell you can step onto whose surface has no step on to the target (a ledge or a pocket
+-- beside the corner, not a wall you slide along). A player a little off the corner's line walks onto that surface
+-- and stands pinned there. The search prices such a diagonal CORNER_STUCK_COST yd more (an even way round wins; the
+-- only way still is one), and a straight line never cuts through one (the walk keeps a point before it). false = off
+LW.CORNER_STUCK, LW.CORNER_STUCK_COST, LW.CORNER_STUCK_LINE = true, 24, true
+local function SideStuck(V, x, y, l, sx, sy, nx, ny)
+    if LW.CORNER_STUCK_OPEN and Kind(V, x, y, l) == ROOF then return false end
+    local ts = LinkTo(V, x, y, l, sx, sy)
+    if ts == 0 then return false end
+    for t = 0, 3 do
+        -- (a roofed side cell is a house: its wall is slid along - SideOpen judges houses; CORNER_STUCK_OPEN)
+        if Bit(ts, t) and not (LW.CORNER_STUCK_OPEN and Kind(V, sx, sy, t) == ROOF)
+            and LinkTo(V, sx, sy, t, nx, ny) == 0 then return true end
+    end
+    return false
+end
+LW.CORNER_STUCK_OPEN = false   -- (on = never a roofed corner: start rooms 214 -> 227 FAIL, test run 20261211-045229-1698)
+LW.SideStuck = SideStuck
+-- the surface a step from (x, y, l) onto cell (sx, sy) lands on; nil = no step
+local function Land1(V, x, y, l, sx, sy)
+    local ts = LinkTo(V, x, y, l, sx, sy)
+    for t = 0, 3 do
+        if Bit(ts, t) then return t end
+    end
+    return nil
+end
+-- yd: the price when the other corner is a clean way round (CORNER_STUCK_COST when it isn't). Measured on the test server
+-- (20261211-051036-02cc / -051712-cc40 / -052016-55bc): 5 = no pinned wander walk worse, start rooms 248 -> 235;
+-- 10 / 15 / 24 = start rooms 218 / 214 / 213 (Kharanos inn dm-fa.learn fixed) but 4-6 pinned wander walks worse (Brill
+-- br-ti-360 / br-ti-361 / br-trn-br6.war, Silverpine spf-ti-479: the way round meets walk-map steps the walker can't
+-- make). 0 = always the full price
+LW.CORNER_STUCK_NEAR = 5
 
 -- Runs the search for up to `slices` slices (default 1). Returns true when done (found or given up).
-function LW.Run(job, slices)
+-- first: the read that plans a new stage / target (SmartRoute planFirst) - its slices skip the HEAVY_CHECK clock read
+-- (2026-12-11, Orgrimmar 40-50 "h4 Durotar, gate road": the reach tables of the camps outside the gate, made once a
+-- session, ate the first read's slices; the arrow showed the part walk found so far - west, into the hills - and
+-- swung 85 deg to the road north a read later). Its cells stay capped (slices x SLICE) and the plain clock checks
+-- stay; the background slices (Tick) keep the heavy check.
+function LW.Run(job, slices, first)
     if job.done then return true end
     local t0 = Clock()
+    -- (2026-12-10) one call never gets more than RUN_MAX_SLICES slices' time / cells, whoever asks (a frame's cap)
+    if slices and slices > LW.RUN_MAX_SLICES then slices = LW.RUN_MAX_SLICES end
+    local heavyOn = LW.HEAVY_CHECK and not (first and LW.FIRST_SKIP_HEAVY)
     local budget = LW.BUDGET_MS * (slices or 1)
     if job.pull then return LW.PullRun(job, t0, budget, slices) end
     local V, GY, cs = job.V, job.GY, job.D.cs
@@ -1440,7 +1799,7 @@ function LW.Run(job, slices)
     local goalCell, gx0, gy0 = job.goalCell, job.gx, job.gy
     local limit = (slices or 1) * LW.SLICE
     local n = 0
-    local dec = LW.stats.decoded
+    local dec, heavy = LW.stats.decoded, heavyOn and LW.stats.heavy or nil
     local cur, curG, curX, curY, curL
     local roofOk, goalSet, goalL, blk = job.roofOk, job.goalSet, job.goalL, job.blk
     local edgeOn = LW.DANGER_EDGE
@@ -1457,6 +1816,18 @@ function LW.Run(job, slices)
             and SideSame(V, curX, curY, curL, curX, ny, nx, ny, nl)) then return end
         local d = curG + (diag and 1.41421356 or 1) * cs * Factor(job, nx, ny, Kind(V, nx, ny, nl), nid)
             + (drop and LW.DROP_COST or 0)
+        if diag and LW.CORNER_STUCK then
+            local s1 = SideStuck(V, curX, curY, curL, nx, curY, nx, ny)
+            local s2 = SideStuck(V, curX, curY, curL, curX, ny, nx, ny)
+            if s1 or s2 then
+                -- (the other corner a clean way round - you step onto it and on onto the target: only enough more
+                -- that those two steps win, CORNER_STUCK_NEAR; else the full price)
+                local ox, oy = s1 and curX or nx, s1 and ny or curY
+                local ol = LW.CORNER_STUCK_NEAR > 0 and not (s1 and s2) and Land1(V, curX, curY, curL, ox, oy)
+                local clean = ol and Bit(LinkTo(V, ox, oy, ol, nx, ny), nl)
+                d = d + (clean and LW.CORNER_STUCK_NEAR or LW.CORNER_STUCK_COST)
+            end
+        end
         -- (round 21) and the yards of the step itself inside a reach whose cell middles are outside it
         if edgeOn and job.danger then d = d + SegEdge(job, curX, curY, curL, nx, ny, nl) end
         if not old or d < old then
@@ -1533,14 +1904,16 @@ function LW.Run(job, slices)
                     break
                 end
             end
-            if n >= limit or ((n % LW.CHECK == 0 or LW.stats.decoded ~= dec) and Clock() - t0 >= budget) then
+            if n >= limit or ((n % LW.CHECK == 0 or LW.stats.decoded ~= dec
+                or (heavy and LW.stats.heavy ~= heavy))
+                and Clock() - t0 >= budget) then
                 LW.stats.slices = LW.stats.slices + 1
                 LW.stats.expanded = LW.stats.expanded + n
                 local ms = Clock() - t0
                 if ms > LW.stats.worstMs and (slices or 1) == 1 then LW.stats.worstMs = ms end
                 return false
             end
-            dec = LW.stats.decoded
+            dec, heavy = LW.stats.decoded, heavyOn and LW.stats.heavy or nil
         end
     end
     -- (round 17) everything reachable from where you stand searched and it was only a pocket of a few nodes (no way
@@ -1609,6 +1982,35 @@ function LW.Run(job, slices)
     return LW.PullRun(job, t0, budget, slices)
 end
 
+-- (2026-12-07, steady arrow phase 7: the "poll 2" jumps) a search still running: the walk to its most promising open
+-- cell so far (lowest cost + distance left: where A* goes on from), straightened, as a stand-in job { points, cells,
+-- ... } (reads fall through to the job; nothing of the job is changed). It leads the way the long search is heading,
+-- not along the straight line to the goal. nil: nothing open, or not straightened within budget ms.
+function LW.Frontier(job, budget)
+    if not job or job.done or job.pull or not (job.g and job.prev and job.hid and (job.hs or 0) > 0) then return nil end
+    local g, prev, hid, hf = job.g, job.prev, job.hid, job.hf
+    local best, bf
+    for i = 1, job.hs do
+        local id = hid[i]
+        local gv = g[id]
+        if gv and gv >= 0 and (not bf or hf[i] < bf) then best, bf = id, hf[i] end
+    end
+    if not best then return nil end
+    local cells, at, guard = {}, best, 0
+    while at and guard < 100000 do
+        cells[#cells + 1] = at
+        at = prev[at]
+        guard = guard + 1
+    end
+    for i = 1, floor(#cells / 2) do cells[i], cells[#cells + 1 - i] = cells[#cells + 1 - i], cells[i] end
+    if #cells < 2 then return nil end
+    local q = setmetatable({ found = false, cells = cells, frontier = true }, { __index = job })
+    local P = LW.PullStart(q, cells)
+    if not LW.PullStep(q, P, Clock(), budget or LW.BUDGET_MS) then return nil end
+    q.points, q.done = P.pts, true
+    return q
+end
+
 -- the straightening part of Run: pieces until the budget is used up; true when the walk is ready (job.points)
 function LW.PullRun(job, t0, budget, slices)
     local done = LW.PullStep(job, job.pull, t0, budget)
@@ -1634,14 +2036,16 @@ local function Ok(job, x, y, l, set)
     if job.danger and Danger(job, x, y, l) > 1 then return false end
     -- (round 20) ... nor through a cell whose middle is outside the reach but whose corner is inside it (a line
     -- across a cell may pass up to half a diagonal from its middle): DANGER_LINE_MARGIN yd more for a short cut only
-    if job.danger and LW.DANGER_LINE_MARGIN > 0 and Danger(job, x, y, l) == 1 then
+    -- (routing H) DANGER_LINE_MARGIN_ENEMY: the same for an enemy town's guards only
+    if job.danger and (LW.DANGER_LINE_MARGIN > 0 or LW.DANGER_LINE_MARGIN_ENEMY > 0) and Danger(job, x, y, l) == 1 then
         local dz = job.danger
         dz.line = dz.line or {}
         local v = dz.line[id]
         if v == nil then
             local wx, wy = LW.Mid(job.D, x, y)
             -- (the same free circles as the cell's price: Danger said 1 there for a reason only when it is free)
-            v = DangerAt(job, wx, wy, 0, x, y, l, LW.DANGER_LINE_MARGIN) > 1 and not FreeCell(job, wx, wy)
+            local mE = LW.DANGER_LINE_MARGIN_ENEMY - LW.DANGER_LINE_MARGIN
+            v = DangerAt(job, wx, wy, 0, x, y, l, LW.DANGER_LINE_MARGIN, mE > 0 and mE or nil) > 1 and not FreeCell(job, wx, wy)
             dz.line[id] = v
         end
         if v then return false end
@@ -1701,6 +2105,8 @@ local function Clear(job, ax, ay, bx, by, set, road, la, lb)
                     if b1 then nl = Next(job, px, py, pl, cx, cy, set) end
                     if nl and not (SideSame(V, px, py, pl, cx, py, cx, cy, nl)
                         and SideSame(V, px, py, pl, px, cy, cx, cy, nl)) then nl = nil end
+                    if nl and LW.CORNER_STUCK and LW.CORNER_STUCK_LINE and (SideStuck(V, px, py, pl, cx, py, cx, cy)
+                        or SideStuck(V, px, py, pl, px, cy, cx, cy)) then nl = nil end
                 elseif ux < uy then
                     local a1 = Next(job, px, py, pl, cx, py, set)
                     if a1 then nl = Next(job, cx, py, a1, cx, cy, set) end
@@ -1749,6 +2155,7 @@ function LW.Pull(job, cells)
     return P.pts
 end
 
+LW.ROAD_GAP_KEEP = true   -- (routing I) short off-road piece between road pieces keeps the road text (base: =0)
 function LW.PullStart(job, cells)
     local GY, D = job.GY, job.D
     local n = #cells
@@ -1871,7 +2278,7 @@ function LW.PullStep(job, P, t0, budget)
         end
         local drop = job.dropTo and job.dropTo[cells[best]] == cells[best - 1] or nil
         if drop then hint, tight = "VIA_WALK_DROP", true end
-        pts[#pts + 1] = { wx, wy, hint, onRoad, bestWet, cell = cells[best], tight = tight, drop = drop }
+        pts[#pts + 1] = { wx, wy, hint, onRoad, bestWet, cell = cells[best], tight = tight, drop = drop, len = bestLen }
         prevRoad = onRoad
         i = best
     end
@@ -1880,6 +2287,18 @@ function LW.PullStep(job, P, t0, budget)
     -- to straight from the point before it, or the goal stands where nobody can: its cell's middle first)
     if job.found and #pts > 0 and not P.ended then
         if P.keepLast then pts[#pts].tight = true else pts[#pts] = nil end
+    end
+    -- (routing I, wander pin #87) a short piece off the road between two road pieces (under ROAD_HINT_MIN yd: a bend
+    -- the straightening cut, a few cells beside the road) keeps "Follow the road": the text no longer flips to "Leave
+    -- the road" and back within a second or two
+    if LW.ROAD_GAP_KEEP and not P.ended then
+        for k = 2, #pts - 1 do
+            local q = pts[k]
+            if q[3] == "VIA_WALK_ROAD_OFF" and (q.len or 0) < (LW.ROAD_HINT_MIN or 25)
+                and pts[k - 1][3] == "VIA_WALK_ROAD" and pts[k + 1][3] == "VIA_WALK_ROAD" then
+                q[3], q.roadGap = "VIA_WALK_ROAD", true
+            end
+        end
     end
     P.ended = true
     return true
@@ -1920,7 +2339,11 @@ function LW.Sees(job, ax, ay, bx, by)
         h = LW.here
     end
     if h and h.cont == job.cont and h.gx == gx and h.gy == gy then
-        for _, id in ipairs(h.nodes) do layers[#layers + 1] = id % 4 end
+        -- (LEVEL: from your level only)
+        if LW.LEVEL and h.level then layers[1] = h.level % 4
+        else
+            for _, id in ipairs(h.nodes) do layers[#layers + 1] = id % 4 end
+        end
     end
     if #layers == 0 then
         local nl = NL(job.V, gx, gy)
@@ -1956,7 +2379,13 @@ LW.pending = {}
 local ticking = false
 local function Tick()
     ticking = false
-    local job = next(LW.pending)   -- one job a frame
+    -- one job a frame: the oldest queued first (2026-12-07: next() order follows table addresses, which differ from
+    -- session to session - two jobs at once must always run in the same order)
+    local job, seq
+    for j, n in pairs(LW.pending) do
+        local s = type(n) == "number" and n or 0
+        if not seq or s < seq then job, seq = j, s end
+    end
     if job then
         local ok, done = pcall(LW.Run, job, 1)
         if not ok or done then
@@ -1976,8 +2405,37 @@ function LW.Kick()
         if ns.Errors and ns.Errors.Call then ns.Errors.Call("smartarrow", Tick) else Tick() end
     end)
 end
+-- (2026-12-10, Azshara hang: 484 searches waiting, the newest never reached) a hard cap on the queue: past
+-- PENDING_MAX the oldest are given up (done, failed: no walk; their search tables let go). The arrow's own jobs are
+-- kept apart by LW.KeepOnly; this cap is the safety net whatever queues them.
+LW.PENDING_MAX = 3
 function LW.Queue(job)
-    LW.pending[job] = true
+    if not LW.pending[job] then
+        LW.queueSeq = (LW.queueSeq or 0) + 1
+        LW.pending[job] = LW.queueSeq
+        while true do
+            local n, old, oldSeq = 0, nil, nil
+            for j, s in pairs(LW.pending) do
+                n = n + 1
+                local q = type(s) == "number" and s or 0
+                if j ~= job and (not oldSeq or q < oldSeq) then old, oldSeq = j, q end
+            end
+            if n <= LW.PENDING_MAX or not old then break end
+            LW.pending[old] = nil
+            old.done, old.failed = true, true
+            old.g, old.prev, old.hid, old.hf, old.pull = nil, nil, nil, nil, nil
+            LW.stats.dropped = (LW.stats.dropped or 0) + 1
+        end
+    end
     LW.Kick()
+end
+-- (2026-12-11) a fresh session for the searches: nothing queued, the frame driver idle, the creature reach tables
+-- and decoded danger squares let go (the offline walks call it per walk: a queued search or a warm reach table from
+-- the walk before moved where this walk's slices end - its verdict depended on the walks before it)
+function LW.ClearQueue()
+    for j in pairs(LW.pending) do LW.pending[j] = nil end
+    ticking = false
+    LW.queueSeq = 0
+    LW.dangerReach, LW.dangerDec = {}, {}
 end
 end)

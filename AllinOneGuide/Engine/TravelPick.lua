@@ -302,7 +302,12 @@ function TP.Best(p, g, env)
         local rest = WalkOrFly(Fill(env.bind), g, env)
         if rest < huge then Try("hearth", TP.CAST + TP.LOAD + rest, { item = TP.HEARTH }) end
     end
-    for id in pairs(env.spells or {}) do
+    -- (2026-12-07) in spell id order: two spells of the same cost always give the same pick (pairs() order differs
+    -- between sessions)
+    local spellIds = {}
+    for id in pairs(env.spells or {}) do spellIds[#spellIds + 1] = id end
+    table.sort(spellIds)
+    for _, id in ipairs(spellIds) do
         local t = TP.TELEPORTS[id]
         local land = t and (t.bind and env.recall or TeleportPt(id))
         if land then
@@ -476,24 +481,30 @@ local function NpcName(id)
 end
 TP.NpcName = NpcName
 
+-- a place name put inside a sentence: "The Barrens" -> "the Barrens" (SmartRoute.InSentence, the one helper)
+local function Mid(s)
+    local SR = ns.SmartRoute
+    return (SR and SR.InSentence) and SR.InSentence(s) or s
+end
+
 -- The hint line of a pick (enUS keys VIA_TRAVEL_*; names read in game).
 function TP.HintOf(b)
     local Lx, U = L(), ns.U
     local text
     if b.kind == "gossip" then
-        text = U.Fill(Lx.VIA_TRAVEL_GOSSIP, { npc = NpcName(b.npc), to = LandingName(b.to) })
+        text = U.Fill(Lx.VIA_TRAVEL_GOSSIP, { npc = NpcName(b.npc), to = Mid(LandingName(b.to)) })
     elseif b.kind == "spell" and b.gossip then
         text = U.Fill(Lx.VIA_TRAVEL_SPELL_GOSSIP, { spell = Co().SpellName and Co().SpellName(b.spell) or Lx.VIA_TRAVEL_TELEPORT,
-            npc = NpcName(b.npc), to = LandingName(b.to) })
+            npc = NpcName(b.npc), to = Mid(LandingName(b.to)) })
     elseif b.kind == "fly" then
-        text = U.Fill(Lx.VIA_TRAVEL_FLY, { from = NodeName(b.node), to = NodeName(b.to) })
+        text = U.Fill(Lx.VIA_TRAVEL_FLY, { from = Mid(NodeName(b.node)), to = Mid(NodeName(b.to)) })
     elseif b.kind == "boat" or b.kind == "zeppelin" or b.kind == "tram" then
         local l = ns.Travel.Leg[b.leg]
         local to = l and l.to and Co().MapName(l.to[1]) or Lx.VIA_TRAVEL_THERE
-        text = U.Fill(Lx["VIA_TRAVEL_" .. b.kind:upper()], { to = to })
+        text = U.Fill(Lx["VIA_TRAVEL_" .. b.kind:upper()], { to = Mid(to) })
     elseif b.kind == "hearth" then
         local inn = ns.GameState and ns.GameState.bind
-        text = U.Fill(Lx.VIA_TRAVEL_HEARTH, { inn = (type(inn) == "string" and inn ~= "") and inn or Lx.REMIND_INN })
+        text = U.Fill(Lx.VIA_TRAVEL_HEARTH, { inn = (type(inn) == "string" and inn ~= "") and Mid(inn) or Lx.REMIND_INN })
     elseif b.kind == "spell" then
         text = U.Fill(Lx.VIA_TRAVEL_SPELL, { spell = Co().SpellName and Co().SpellName(b.spell) or Lx.VIA_TRAVEL_TELEPORT })
     end
@@ -540,6 +551,31 @@ end
 local function Same(a, b)
     return a.kind == b.kind and a.node == b.node and a.leg == b.leg and a.spell == b.spell and a.gossip == b.gossip
 end
+-- (2026-12-11, routing F, keeper J3) TP.FOLLOW: a held pick is judged by the arrow's own walk to its aim (yards still
+-- to go along the planned walk, SmartRoute.RouteLeft) and by its cost from where you stand now
+TP.FOLLOW = true
+-- yards still to go along the arrow's walk to aim from map / x / y (nil: the arrow isn't leading there)
+local function FollowLeft(aim, map, x, y)
+    local SR = ns.SmartRoute
+    local st = SR and SR.state
+    local tg = st and st.target
+    if not (tg and st.route and st.i and SR.RouteLeft) then return nil end
+    if tg ~= aim and not (tg.map == aim.map and tg.x == aim.x and tg.y == aim.y) then return nil end
+    local ok, v = pcall(SR.RouteLeft, st.route, st.i, { map = map, x = x, y = y })
+    return ok and v or nil
+end
+-- the held pick's cost from p (to goal g): a flight's walk to its start node + the flight + the walk on; other kinds
+-- keep the cost they were picked with
+local function CostNow(pick, p, g, env)
+    if not (pick and pick.kind == "fly" and pick.node and pick.to and env) then return pick and pick.cost end
+    local s, e = Nodes()[pick.node], Nodes()[pick.to]
+    if not (s and e) then return pick.cost end
+    Fill(p) Fill(g) Fill(s) Fill(e)
+    local f = From(Graph(env), pick.node)[pick.to]
+    local a, b = Yards(p, s), Yards(e, g)
+    if not f or a == huge or b == huge then return pick.cost end
+    return a * TP.WALK_F / env.speed + TP.TAKEOFF + f + TP.LANDING + b * TP.WALK_F / env.speed
+end
 
 -- Per arrow poll (4 / s): the pick for target t with the player at map / x / y, or nil. Cheap between re-checks.
 function TP.Pick(t, map, x, y)
@@ -581,8 +617,19 @@ function TP.Pick(t, map, x, y)
         -- a spell / hearth pick has no aim to hold near: once walking is best (the player got there another way,
         -- or the walk is now shorter than FAR_S) it is dropped, never kept as a stale "Cast ..." line + button
         if not old.aim and not best then stale = true end
+        -- (2026-12-11, routing F, keeper J3: Razor Hill -> Ratchet's flight master over Durotar's ridge, the pick
+        -- flipped to the Crossroads 350 reads on) the arrow's walk to the aim, followed: the straight line to it grows
+        -- on a walk round a ridge, so a pick is left behind only when the walk still to go grew too
+        local left = TP.FOLLOW and old.aim and FollowLeft(old.aim, map, x, y)
+        if left then
+            if not old.leftMin or left < old.leftMin then old.leftMin = left end
+            if stale and left <= old.leftMin + TP.LOCK_YARDS then stale = false end
+        end
+        -- (and the held pick's own cost from here, not from where it was picked: a pick half walked looked dearer
+        -- than it is, so a late, slightly better one took over)
+        local oldCost = TP.FOLLOW and CostNow(old, { map = map, x = x, y = y }, { map = t.map, x = t.x, y = t.y }, env) or old.cost
         if not stale and ((near and near <= TP.LOCK_YARDS) or not best or Same(best, old)
-            or best.cost > (old.cost or huge) - TP.HOLD_S) then
+            or best.cost > (oldCost or huge) - TP.HOLD_S) then
             if best and Same(best, old) then
                 old.cost, old.save = best.cost, best.save
                 old.hint = TP.HintOf(old)
@@ -649,7 +696,7 @@ ns.Bus.On("Login", TP, function()
     -- the flight graph depends on the known flight paths only: it is rebuilt after a TaxiChanged, not on every Bump
     ns.Bus.On("TaxiChanged", TP, function() TP.taxiVersion = TP.taxiVersion + 1 Bump() end, "travelpick")
     ns.Bus.On("SettingsChanged", TP, function(_, key)
-        if key == "smartTravel" or key == "smartArrow" then
+        if key == "smartTravel" or key == "smartArrow" or key == "arrowMode" then
             Bump()
             if not On() then TP.Clear() end
         end

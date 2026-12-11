@@ -37,7 +37,31 @@ E.NEVER_OFF = { report = true, hub = true, ui = true,
     position = true, worldpos = true, facing = true, pins = true, mappins = true, minimappins = true,
     pathline = true, targetbutton = true, stepbutton = true, itemicons = true }
 
+-- Repeats (2026-12-07, the tos agent after beta.8): a NEVER_OFF part that errs on every tick never switches off, so
+-- the same error could run the whole path (stack, Debug, the recorder) many times a second. After QUIET_AFTER repeats
+-- of one error (feature + its first line) it is only counted: no stack, no Debug, no recorder, no chat line. A part
+-- whose message changes each time is quiet after FEATURE_QUIET errors in all. E.repeats holds at most MAX_KEYS keys
+-- (never grows past that), and /aog error shows the count of the last error.
+local QUIET_AFTER = 50
+local FEATURE_QUIET = 500
+local MAX_KEYS = 256
+E.repeats, E.repeatKeys, E.quieted = {}, 0, 0
+local cur   -- the feature whose E.Call / E.Click is running (innermost), for Handler
+
+local function FirstLine(s)
+    return s:match("^[^\n]*") or s
+end
+
+local function IsQuiet(feature, key)
+    return (E.repeats[key] or 0) >= QUIET_AFTER or (E.counts[feature] or 0) >= FEATURE_QUIET
+end
+
 local function Handler(msg)
+    local f = cur
+    if f then
+        local s = tostring(msg)
+        if IsQuiet(f, f .. "\1" .. FirstLine(s)) then return s end
+    end
     local stack = _G.debugstack and _G.debugstack(2, 6, 0) or ""
     return tostring(msg) .. "\n" .. tostring(stack)
 end
@@ -63,10 +87,16 @@ end
 
 function E.Record(feature, msg)
     feature = feature or "core"
-    local text = U.Plain(msg)
+    local key = feature .. "\1" .. FirstLine(tostring(msg))
+    local quiet = IsQuiet(feature, key)
     E.counts[feature] = (E.counts[feature] or 0) + 1
+    local n = E.repeats[key]
+    if n then E.repeats[key] = n + 1
+    elseif E.repeatKeys < MAX_KEYS then E.repeats[key] = 1 E.repeatKeys = E.repeatKeys + 1 end
+    if quiet then E.quieted = E.quieted + 1 return end
+    local text = U.Plain(msg)
     if #E.list < MAX_KEPT then E.list[#E.list + 1] = { feature = feature, msg = text } end
-    E.last = { feature = feature, msg = text }
+    E.last = { feature = feature, msg = text, key = key }
     E.Debug("error in %s: %s", feature, text)
     -- v0.3 game data recording (Data\GatherMore.lua): our own errors only (this path; never the global handler)
     if E.onRecord then pcall(E.onRecord, feature, text) end
@@ -84,7 +114,10 @@ end
 -- Runs fn(...) safely for a feature. Returns ok, results...
 function E.Call(feature, fn, ...)
     if ns.Feature and feature and not ns.Feature.IsOn(feature) then return false end
+    local prev = cur
+    cur = feature
     local ok, a, b, c, d = xpcall(fn, Handler, ...)
+    cur = prev
     if not ok then
         E.Record(feature, a)
         return false
@@ -101,7 +134,10 @@ function E.Click(feature, fn, ...)
         local st = ns.Feature.Get(feature)
         if st ~= "on" and st ~= "errors" then return false end
     end
+    local prev = cur
+    cur = feature
     local ok, a, b, c, d = xpcall(fn, Handler, ...)
+    cur = prev
     if not ok then
         E.Record(feature, a)
         return false
@@ -114,7 +150,10 @@ function E.CopyText()
     local parts = { "AOG " .. tostring(ns.version) }
     if ns.Compat and ns.Compat.ClientLine then parts[#parts + 1] = ns.Compat.ClientLine() end
     parts[#parts + 1] = "selftest=" .. tostring(ns.DB and ns.DB.SelfTestLine and ns.DB.SelfTestLine() or "not run")
-    if E.last then parts[#parts + 1] = "error=" .. E.last.feature .. ": " .. E.last.msg end
+    if E.last then
+        local n = E.last.key and E.repeats[E.last.key] or 1
+        parts[#parts + 1] = "error=" .. E.last.feature .. ": " .. E.last.msg .. (n > 1 and (" (x" .. n .. ")") or "")
+    end
     return table.concat(parts, " | ")
 end
 

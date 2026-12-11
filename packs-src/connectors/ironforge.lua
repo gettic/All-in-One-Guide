@@ -18,7 +18,9 @@ return {
           inside = "if-city", link = { "dm-if-gate-out" }, src = "own", confirmed = false },
         { id = "dm-if-gate-out", map = 1426, x = 53.3, y = 35.0, r = 8, kind = "gate", hint = "VIA_CITY_GATE",
           src = "own", confirmed = false },
-        { id = "if-tram", map = 1455, x = 78.0, y = 51.4, r = 6, kind = "tram", inside = "if-city",
+        -- (z 502, 2026-12-07: the Tinker Town floor - SPF's walking grid has that city floor and the mountain top 246 yd
+        -- over it in this cell; the walk map pins the landing to the floor)
+        { id = "if-tram", map = 1455, x = 78.0, y = 51.4, z = 502, r = 6, kind = "tram", inside = "if-city",
           link = { { "sw-tram", cost = 700 }, "if-gate-in" }, src = "spf", confirmed = false },
     },
     rooms = {

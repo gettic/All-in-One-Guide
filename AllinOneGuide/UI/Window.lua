@@ -286,9 +286,11 @@ local function TitleBar(f)
     local tb = K.TitleBar(f, {
         drag = true, round = true,
         canDrag = function() return not ns.Settings.Get("locked") end,
+        altDrag = true,   -- (Q7: Alt+drag still moves the locked window, as the arrow)
         dragStop = function() ns.Overlay.KeepOnScreen(UI.frame) UI.SavePos() end,   -- (beta.13: room for the button row)
         close = function() UI.Hide() end,
-        closeTip = function() return L().TIP_CLOSE end,
+        -- (Q6: "Key: X" under the tips of buttons that have a key)
+        closeTip = function() return UI.KeyTip(L().TIP_CLOSE, "ALLINONEGUIDE_TOGGLE") end,
     })
     tb:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then ns.Menu.Open(self, UI.MenuItems()) end
@@ -301,7 +303,7 @@ local function TitleBar(f)
     end)
     tb.lock:SetPoint("RIGHT", tb.close, "LEFT", -3, 0)
     tb.small = K.GlyphButton(tb, "btn.small", s, function()
-        return UI.Small() and L().TIP_EXPAND or L().TIP_SMALL
+        return UI.KeyTip(UI.Small() and L().TIP_EXPAND or L().TIP_SMALL, "ALLINONEGUIDE_SMALL")
     end, function()
         ns.Settings.Set("small", not UI.Small())
     end)
@@ -399,6 +401,39 @@ function UI.OpenGuides()
     ns.Print(ns.U.Fill(L().GUIDE_LIST, { list = (ns.Engine.GuideList()) }))
 end
 
+-- Q6 (basics batch): a button's tip with "Key: X" after it when the player bound a key to `binding`.
+function UI.KeyTip(text, binding)
+    local key = binding and Co.BindingKey and Co.BindingKey(binding)
+    if type(key) == "string" and key ~= "" then
+        return tostring(text) .. "\n" .. ns.U.Fill(L().TIP_KEY, { key = key })
+    end
+    return text
+end
+
+-- Q6 / Q10: the Next button's tip. A done step you went back to: "Next: back to step N" (the step you came from);
+-- a quest step that isn't done: Next skips it (Undo shows); else the plain "Next step".
+function UI.NextTip()
+    local m = UI.model
+    if not (m and m.state == "guide" and m.cur) then return L().TIP_NEXT end
+    local top, cur = m.top, m.cur
+    local back = UI.LookBack(top, cur)
+    if back then return ns.U.Fill(L().TIP_NEXT_BACKTO, { n = back }) end
+    if cur.quest and not UI.ShownDone(top, cur) and not ns.StepTypes.Get(cur.type).manualDone then
+        return L().TIP_NEXT .. "\n" .. L().TIP_NEXT_SKIPQ
+    end
+    return L().TIP_NEXT
+end
+
+-- Q10: the current step is a done step the player went back to (pinned): the step number Next goes back to (the
+-- first not-done applicable step after it), else nil.
+function UI.LookBack(top, cur)
+    if not (top and cur and top.pinned and UI.ShownDone(top, cur)) then return nil end
+    local nx = UI.Upcoming(top, cur, 1)[1]
+    if not nx then return nil end
+    local numbers = UI.Numbers(top)
+    return numbers[nx.index]
+end
+
 function UI.ChipClick(c)
     if c.key ~= "range" then return end
     UI.OpenGuides()
@@ -410,9 +445,11 @@ local function Footer(f)
     local ft = CreateFrame("Frame", nil, f)
     ft:SetHeight(Th.Size("navH"))
     local s = Th.Size("navButton")
-    ft.prev = K.GlyphButton(ft, "btn.prev", s, function() return L().TIP_BACK end, function() ns.Engine.Back() end)
+    ft.prev = K.GlyphButton(ft, "btn.prev", s, function() return UI.KeyTip(L().TIP_BACK, "ALLINONEGUIDE_BACK") end,
+        function() ns.Engine.Back() end)
     ft.prev:SetPoint("LEFT", ft, "LEFT", 0, 0)
-    ft.next = K.GlyphButton(ft, "btn.next", s, function() return L().TIP_NEXT end, function() ns.Engine.Next() end)
+    ft.next = K.GlyphButton(ft, "btn.next", s, function() return UI.KeyTip(UI.NextTip(), "ALLINONEGUIDE_NEXT") end,
+        function() ns.Engine.Next() end)
     ft.next:SetPoint("RIGHT", ft, "RIGHT", 0, 0)
     local bar = CreateFrame("Button", nil, ft)
     bar:SetHeight(Th.Size("barH"))
@@ -646,6 +683,9 @@ function UI.Build()
     UI.divider = K.Fill(UI.area, "ARTWORK", "divider")
     UI.divider:SetHeight(K.Hair(1))
     UI.divider:Hide()
+    -- P5 (basics batch): the dim "COMING UP" caption over the peek rows
+    UI.peekHead = K.Text(UI.area, "small", "text.dim")
+    UI.peekHead:Hide()
     UI.stateIcon = UI.area:CreateTexture(nil, "ARTWORK")
     UI.stateIcon:SetSize(32, 32)
     UI.stateIcon:SetPoint("TOP", UI.area, "TOP", 0, -LH())
@@ -811,7 +851,9 @@ local function Goals(top, step)
         if step.item then
             local need = step.count or 1
             local have = GS.ItemCount(step.item)
-            out[1] = { text = L().GOAL_ITEMS, have = math.min(have, need), need = need, done = have >= need, kind = "loot" }
+            -- the item's own name ("Scavenged Goods"); "Items" only while the game doesn't know the name yet
+            local iname = ns.Compat.ItemName(step.item) or (ns.ItemNames and ns.ItemNames[step.item])
+            out[1] = { text = type(iname) == "string" and iname ~= "" and iname or L().GOAL_ITEMS, have = math.min(have, need), need = need, done = have >= need, kind = "loot" }
         else
             local qs = step.quest and GS.Quest(step.quest)
             if qs then
@@ -842,6 +884,7 @@ local function Goals(top, step)
     -- own optional box under the step, UI\OptionalBox.lua)
     return out
 end
+UI.Goals = Goals   -- (P8: UI\DoneSound.lua counts the finished ones)
 
 -- "in 2 levels" / "at 450/1000 XP" for a step waiting for a level (v0.2), or nil.
 function UI.UnderLevelText(top, step)
@@ -860,6 +903,10 @@ end
 
 function UI.DistText(step)
     if not (step and step.map and step.x and step.y) then return nil end
+    -- (2026-12-11 arrow extras) the same number as the arrow: the yards left along its way to this step
+    local A = ns.Arrow
+    local along = A and A.target == step and A.PathYards and A.PathYards()
+    if along then return ns.Locale.Distance(along) end
     local d = ns.Geo.PlayerDistance(step.map, step.x, step.y)
     if not d then return nil end
     return ns.Locale.Distance(d)
@@ -898,6 +945,29 @@ local function Upcoming(top, cur, max)
     end
     return out
 end
+UI.Upcoming = Upcoming
+
+-- P5 (basics batch): the peek setting as a number (0, 1 or 3).
+function UI.PeekSetting()
+    local n = tonumber(ns.Settings.Get("peek")) or 0
+    return math.max(0, math.min(3, math.floor(n)))
+end
+
+-- How many peek rows this refresh may show: none in the small window or when the setting is off; in a fight no
+-- more than were already shown (the window never grows in combat: the secure item button docks to it).
+function UI.PeekWanted(m)
+    if UI.Small() or not (m and m.state == "guide") then return 0 end
+    local n = math.min(UI.PeekSetting(), math.max(0, #(m.rows or {}) - 1))
+    if Co.InCombat() then n = math.min(n, UI.peekShown or 0) end
+    return n
+end
+
+-- The peek block's height for n rows: a gap with the hairline, the caption, n one-line rows.
+function UI.PeekHeight(n)
+    if not n or n <= 0 then return 0 end
+    return UI.NextChrome() + Th.LineHeight("small") + 2 + n * LH()
+end
+
 
 -- What the window shows now: { state = "guide" | "none" | "finished" | "error" | "safe", ... }.
 function UI.Model()
@@ -928,6 +998,7 @@ function UI.Model()
     -- without a coordinate line could carry it on the right, and that one has no spot anyway
     local coord = Coord(cur)
     local text, kind = UI.Verb(cur, top:Text(cur, Wrap))
+    text = UI.TagQuestName(cur, text)   -- P7: "[11] Wanted: Hogger"
     m.zone = (cur.map and Co.MapName(cur.map)) or m.section
     local goals = Goals(top, cur)
     local focus
@@ -966,13 +1037,15 @@ function UI.Model()
     -- the optional boxes under the step (background goals, optional steps, First Aid tips)
     if ns.OptBox then m.rows[1].boxes, m.rows[1].boxMore = ns.OptBox.Model(top, cur) end
     -- (every next row is one line: as many as the lines setting, one spare; perf: no rows that never show)
-    for _, s in ipairs(Upcoming(top, cur, UI.Lines() + 1)) do
+    -- (P5: at least as many as the peek rows)
+    for _, s in ipairs(Upcoming(top, cur, math.max(UI.Lines() + 1, UI.PeekSetting()))) do
         local plain = top:Text(s)
         local t, k = UI.Verb(s, plain)
         local tag, target = UI.NextTag(s, plain)
         local where = s.map and s.x and s.y and ("%.0f, %.0f"):format(s.x * 100, s.y * 100) or nil
         m.rows[#m.rows + 1] = { step = s, number = numbers[s.index], badge = K.BadgeKind(s), tile = k, text = t,
-            tag = tag, target = target, state = "upcoming", right = UI.UnderLevelText(top, s) or where }
+            tag = tag, target = target, state = "upcoming", right = UI.UnderLevelText(top, s) or where,
+            suffix = UI.DangerTag(s) }
     end
     m.done = math.max(0, m.index - 1)
     return m
@@ -1041,6 +1114,8 @@ end
 -- start: the tag is the step kind's first verb (TAG_NOTE for notes) and the target the whole text.
 function UI.NextTag(step, plain)
     local w, rest, kind = UI.VerbSplit(plain)
+    -- a note step ("Use your hearthstone only when ...", "Keep the ...") is a tip, not a USE task (step-text review)
+    if w and kind == "use" and step.type == "note" then w = nil end
     if not w then
         kind = K.TileKind(step)
         rest = plain
@@ -1071,18 +1146,256 @@ end
 -- place line "Elwynn Forest · 52.0, 36.0" moved up into the title bar, UI.DrawTitle.)
 function UI.SubLines(top, step)
     local out = {}
+    -- P1 (basics batch): the elite / group / dangerous warning first (never cut before the note and the boxes)
+    UI.DangerLines(step, out)
     if step.quest and step.type ~= "accept" and step.type ~= "turnin" and ns.Names then
         local name = ns.Names.Quest(step.quest)
         local plain = top:Text(step) or ""
         if type(name) == "string" and name ~= "" and not plain:find(name, 1, true) then
-            out[#out + 1] = { text = ns.U.Fill(L().FOR_QUEST, { quest = Th.Wrap("quest", name) }) }
+            local tag = UI.QuestTag(step.quest)
+            local q = Th.Wrap("quest", name)
+            out[#out + 1] = { text = ns.U.Fill(L().FOR_QUEST, { quest = tag and (tag .. " " .. q) or q }) }
         end
     end
+    -- P7 / P18: the turn-in's XP, the kill step's enemy levels
+    local xp = UI.XPText(step)
+    if xp then out[#out + 1] = { text = Th.Wrap("text.dim", xp) } end
+    local mob = UI.MobLine(step)
+    if mob then out[#out + 1] = { text = mob } end
+    -- Q10: a done step the player went back to
+    if UI.LookBack(top, step) then out[#out + 1] = { text = Th.Wrap("text.dim", L().TAG_LOOKBACK) } end
     -- the target button's "tagged by someone else" lines
     local TB = ns.TargetButton
     local tap = TB and TB.TapLines and TB.TapLines(step)
     for _, line in ipairs(tap or {}) do out[#out + 1] = line end
     return out
+end
+
+-- ------------------------------------------------------------------ basics batch P1 / P7 / P18 (display)
+-- The player's level (the engine's live context).
+UI.MAX_LEVEL = 60   -- (classic's top level: no quest XP there)
+local function PlayerLevel()
+    local lv = ns.Engine.ctx and ns.Engine.ctx.level
+    return type(lv) == "number" and lv or nil
+end
+
+-- Classic's grey line: at or under it a quest / mob gives little or no XP (own maths after the classic rules).
+function UI.GreyLevel(plevel)
+    if plevel <= 5 then return 0 end
+    if plevel <= 39 then return plevel - 5 - math.floor(plevel / 10) end
+    return plevel - 1 - math.floor(plevel / 5)
+end
+
+-- The difficulty colour key of a level against the player's: red >= +5, orange +3/+4, yellow -2..+2, green down
+-- to the grey line, grey under it.
+function UI.DiffKey(level, plevel)
+    plevel = plevel or PlayerLevel()
+    if type(level) ~= "number" or type(plevel) ~= "number" then return "diff.yellow" end
+    local d = level - plevel
+    if d >= 5 then return "diff.red" end
+    if d >= 3 then return "diff.orange" end
+    if d >= -2 then return "diff.yellow" end
+    if level > UI.GreyLevel(plevel) then return "diff.green" end
+    return "diff.grey"
+end
+
+-- P7: "[11]" in the quest's difficulty colour; nil when the setting is off or the level is unknown.
+function UI.QuestTag(q)
+    if not ns.Settings.Get("questInfo") then return nil end
+    local lv = type(q) == "number" and ns.QuestLevels and ns.QuestLevels[q]
+    if type(lv) ~= "number" or lv <= 0 then return nil end
+    return Th.Wrap(UI.DiffKey(lv), ns.U.Fill(L().QUEST_LEVEL, { level = lv }))
+end
+
+-- P7: an accept / turn-in step's text with the quest's level tag before the quest's name (before the name's own
+-- colour code, so the codes never nest); the text as it is when the name isn't in it.
+function UI.TagQuestName(step, text)
+    if not (step and step.quest and (step.type == "accept" or step.type == "turnin")) then return text end
+    local tag = UI.QuestTag(step.quest)
+    if not tag or type(text) ~= "string" or not ns.Names then return text end
+    local name = ns.Names.Quest(step.quest, step.qname)
+    if type(name) ~= "string" or name == "" then return text end
+    local at = text:find(name, 1, true)
+    if not at then return text end
+    if at > 10 and text:sub(at - 10, at - 1):match("^|c%x%x%x%x%x%x%x%x$") then at = at - 10 end
+    return text:sub(1, at - 1) .. tag .. " " .. text:sub(at)
+end
+
+-- XP after classic's outlevel rule: +6 levels over the quest 80 %, +7 60 %, +8 40 %, +9 20 %, +10 and up 10 %.
+-- Returns the XP and whether it was lowered.
+function UI.QuestXP(xp, qlevel, plevel)
+    if type(xp) ~= "number" or xp <= 0 then return nil end
+    if type(qlevel) ~= "number" or type(plevel) ~= "number" then return xp, false end
+    local d = plevel - qlevel
+    if d <= 5 then return xp, false end
+    local f = ({ [6] = 0.8, [7] = 0.6, [8] = 0.4, [9] = 0.2 })[d] or 0.1
+    return math.floor(xp * f / 5 + 0.5) * 5, true
+end
+
+-- A number with thousands commas ("1,350").
+local function Commas(n)
+    local s = tostring(math.floor(n))
+    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (out:gsub("^,", ""))
+end
+
+-- P7: the turn-in step's "+1,350 XP" (about, when lowered); nil for other steps, max level, setting off.
+function UI.XPText(step)
+    if not (step and step.type == "turnin" and ns.Settings.Get("questInfo")) then return nil end
+    local plevel = PlayerLevel()
+    if plevel and plevel >= UI.MAX_LEVEL then return nil end
+    local qlevel = step.quest and ns.QuestLevels and ns.QuestLevels[step.quest]
+    local xp, lowered = UI.QuestXP(step.xp, qlevel, plevel)
+    if not xp then return nil end
+    return ns.U.Fill(lowered and L().TURNIN_XP_ABOUT or L().TURNIN_XP, { xp = Commas(xp) })
+end
+
+-- The enemies a kill step names: its npc / targetNpc, else its quest's mobs (QuestMobs). Ids only.
+function UI.StepMobs(step)
+    local out, seen = {}, {}
+    local function Add(v)
+        if type(v) == "number" and not seen[v] then seen[v] = true out[#out + 1] = v end
+    end
+    if not step then return out end
+    local kill = step.type == "objective" or step.type == "grind" or step.type == "kill"
+    if kill then Add(step.npc) end
+    if type(step.targetNpc) == "table" then for _, v in ipairs(step.targetNpc) do Add(v) end else Add(step.targetNpc) end
+    if kill and #out == 0 and step.quest and ns.QuestMobs and type(ns.QuestMobs[step.quest]) == "table" then
+        for _, v in ipairs(ns.QuestMobs[step.quest]) do Add(v) end
+    end
+    return out
+end
+
+local function MobName(id)
+    local n = ns.MobNames and ns.MobNames[id]
+    if type(n) ~= "string" then
+        local info = ns.QuestMobInfo and ns.QuestMobInfo[id]
+        n = type(info) == "table" and info[2] or nil
+    end
+    return type(n) == "string" and n ~= "" and n or nil
+end
+
+-- One enemy's level text ("Hogger level 11 · elite", "level 1-2"), the level in its difficulty colour; nil when
+-- its level isn't known.
+function UI.MobText(id)
+    local ml = ns.MobLevels and ns.MobLevels[id]
+    local name = MobName(id)
+    if type(ml) ~= "table" or not name then return nil end
+    local lo, hi = tonumber(ml[1]), tonumber(ml[2] or ml[1])
+    if not lo then return nil end
+    hi = hi or lo
+    local key = UI.DiffKey(hi)
+    local t
+    if hi > lo then
+        t = ns.U.Fill(L().MOB_LEVEL_RANGE, { mob = name, min = Th.Wrap(key, lo), max = Th.Wrap(key, hi) })
+    else
+        t = ns.U.Fill(L().MOB_LEVEL, { mob = name, level = Th.Wrap(key, lo) })
+    end
+    local rank = tonumber(ml[3]) or 0
+    if rank == 1 or rank == 2 or rank == 3 then t = t .. " · " .. Th.Wrap("tagDanger", L().MOB_ELITE) end
+    return t
+end
+
+-- P18: the kill step's sub line: up to 2 enemies, then "+2 more" (dim); nil when none is known or the setting is off.
+function UI.MobLine(step)
+    if not ns.Settings.Get("questInfo") then return nil end
+    local parts, more = {}, 0
+    for _, id in ipairs(UI.StepMobs(step)) do
+        local t = UI.MobText(id)
+        if t then
+            if #parts < 2 then parts[#parts + 1] = t else more = more + 1 end
+        end
+    end
+    if #parts == 0 then return nil end
+    local line = table.concat(parts, ", ")
+    if more > 0 then line = line .. " " .. Th.Wrap("text.dim", ns.U.Fill(L().MOB_MORE, { n = more })) end
+    return line
+end
+
+-- P1: the step's warnings, strongest first: "deadly", "elite", "group". Elite is also worked out from the step's
+-- enemies' rank in the data (elite / rare elite / boss) when the route row lacks the flag.
+function UI.Dangers(step)
+    local out = {}
+    if type(step) ~= "table" then return out end
+    local f = step.flags or {}
+    local elite = f.elite == true
+    if not elite and ns.MobLevels then
+        local kill = step.type == "objective" or step.type == "grind" or step.type == "kill"
+        if kill then
+            for _, id in ipairs(UI.StepMobs(step)) do
+                local ml = ns.MobLevels[id]
+                local rank = type(ml) == "table" and tonumber(ml[3]) or 0
+                if rank == 1 or rank == 2 or rank == 3 then elite = true break end
+            end
+        end
+    end
+    if f.deadly == true then out[#out + 1] = "deadly" end
+    if elite then out[#out + 1] = "elite" end
+    local q = step.quest
+    if f.group == true or (q and ns.QuestGroupType and ns.QuestGroupType[q]) or UI.GroupSize(step) then
+        out[#out + 1] = "group"
+    end
+    return out
+end
+
+-- P1: the quest's suggested group size from the quest data (2 or more), or nil. A quest the data only marks as a
+-- group quest without a size ("type 1" in the dump: ns.QuestGroupType, stored with a fallback 2 in ns.QuestGroup)
+-- has no size: it shows the "Group quest" line alone, never "2 players suggested".
+function UI.GroupSize(step)
+    local q = type(step) == "table" and step.quest
+    if not q or not ns.QuestGroup then return nil end
+    if ns.QuestGroupType and ns.QuestGroupType[q] then return nil end
+    local n = ns.QuestGroup[q]
+    return type(n) == "number" and n >= 2 and n or nil
+end
+
+UI.DANGER_TEXT = { deadly = "STEP_DEADLY", elite = "STEP_ELITE", group = "STEP_GROUP" }
+UI.DANGER_TAG = { deadly = "TAG_DEADLY", elite = "TAG_ELITE", group = "TAG_GROUP" }
+
+-- P1: the warning sub line (danger colour, the strongest warning's text) and, for a group quest with a size, a
+-- second dim line "3 players suggested". Added to `out`; returns `out`.
+function UI.DangerLines(step, out)
+    out = out or {}
+    local list = UI.Dangers(step)
+    local first = list[1]
+    if not first then return out end
+    out[#out + 1] = { text = Th.Wrap("tagDanger", L()[UI.DANGER_TEXT[first]]), danger = first }
+    local n = UI.GroupSize(step)
+    for _, k in ipairs(list) do
+        if k == "group" and n then
+            out[#out + 1] = { text = Th.Wrap("text.dim", ns.U.Fill(L().STEP_GROUP_N, { n = n })) }
+        end
+    end
+    return out
+end
+
+-- The hover lines for P1 / P7 / P18 (added to `lines`): every warning, the group size's source, the quest's XP on
+-- accept steps, every known enemy level.
+function UI.InfoTip(step, lines)
+    local list = UI.Dangers(step)
+    for _, k in ipairs(list) do lines[#lines + 1] = Th.Wrap("tagDanger", L()[UI.DANGER_TEXT[k]]) end
+    -- (only a real size from the quest data; a group quest without one names no size)
+    if UI.GroupSize(step) then lines[#lines + 1] = L().TIP_GROUP_SRC end
+    if not ns.Settings.Get("questInfo") then return lines end
+    if step.type == "accept" and type(step.xp) == "number" then
+        local qlevel = ns.QuestLevels and step.quest and ns.QuestLevels[step.quest]
+        local xp, lowered = UI.QuestXP(step.xp, qlevel, PlayerLevel())
+        if xp then lines[#lines + 1] = ns.U.Fill(lowered and L().TURNIN_XP_ABOUT or L().TURNIN_XP, { xp = Commas(xp) }) end
+    end
+    local mobs = UI.StepMobs(step)
+    if #mobs > 2 then
+        for _, id in ipairs(mobs) do
+            local t = UI.MobText(id)
+            if t then lines[#lines + 1] = t end
+        end
+    end
+    return lines
+end
+
+-- P1 small mode / peek rows: " · Elite" (the strongest warning's tag, danger colour), or nil.
+function UI.DangerTag(step)
+    local first = UI.Dangers(step)[1]
+    return first and Th.Wrap("tagDanger", L()[UI.DANGER_TAG[first]]) or nil
 end
 
 -- The title bar's text: the zone, then the step's coordinates in a quieter colour ("Elwynn Forest  42.1, 65.3").
@@ -1210,6 +1523,8 @@ function UI.FitSmall(d, avail)
     out.sub = nil
     out.note = nil
     out.lean, out.leanX, out.leanH = nil, nil, nil
+    -- P1: the warning as " · Elite" at the end of the one line (the step text is cut first, the word stays)
+    out.suffix = d.step and UI.DangerTag(d.step) or nil
     local goals = {}
     for i = 1, math.min(#(d.goals or {}), room) do goals[i] = d.goals[i] end
     out.goals = goals
@@ -1319,7 +1634,7 @@ local function Row(i)
             if button == "RightButton" then
                 ns.Errors.Click("ui", function() ns.Menu.Open(self, UI.StepMenu(self.step)) end)
             elseif button == "LeftButton" then
-                ns.Errors.Click("ui", UI.StepClick, self.step, self.current)
+                ns.Errors.Click("ui", UI.RowClick, self)
             end
         end)
         r:SetScript("OnEnter", function(self) if self.step then ns.Errors.Call("ui", UI.StepTip, self) end end)
@@ -1397,13 +1712,19 @@ function UI.EndParts(m)
         if m.packState == "refused" or m.packState == "old" then return ns.U.Fill(Lc.MISSING_OLD, { guide = m.title }) end
         if m.packState == "ready" then return ns.U.Fill(Lc.MISSING_LOADING, { guide = m.title }) end
         return ns.U.Fill(Lc.MISSING_NONE, { guide = m.title, download = where })
+    elseif m.state == "none" and ns.Hub and ns.Hub.Available and ns.Hub.Available() then
+        -- (step text polish 2 item 6, the user: "Yes, add the button"): the empty window's one button
+        return nil, Lc.STATE_NONE_BUTTON, "guides"
     end
     return nil
 end
 
 -- The end card button (a click only, tos T34 / T27).
 function UI.EndClick(action)
-    if action == "chain" then
+    if action == "guides" then
+        ns.Errors.Call("hub", UI.OpenGuides)
+        return
+    elseif action == "chain" then
         local g, why = ns.Engine.Chain()
         if not g and why == "queued" then ns.Print(L().PLAY_NEXT_COMBAT) end
     elseif type(action) == "string" and action:match("^enable:") then
@@ -1418,6 +1739,8 @@ local function DrawState(m)
     local state = m.state
     for _, r in ipairs(UI.rows) do r:Hide() end
     UI.divider:Hide()
+    UI.peekHead:Hide()
+    UI.peekShown = 0
     UI.nextLine:SetText("")
     UI.waitShape = nil
     UI.stateIcon:Show()
@@ -1575,13 +1898,29 @@ function UI.ChipTexts(m)
         else
             t = ns.U.Fill(L().CHIP_LEVEL, { level = lv })
         end
-        out.level = { text = t, tip = t, short = ns.U.Fill(L().CHIP_LEVEL, { level = lv }),
-            lines = GS.xp and GS.xpMax and GS.xpMax > 0 and { ns.U.Fill(L().UNDER_XP, { have = GS.xp, need = GS.xpMax }) } or nil }
+        local lines = GS.xp and GS.xpMax and GS.xpMax > 0 and { ns.U.Fill(L().UNDER_XP, { have = GS.xp, need = GS.xpMax }) } or nil
+        -- P29 (basics batch): rested XP on the chip ("· rested 30 %"; none = left out); narrow: the short chip
+        local rp = Co.RestedPct and Co.RestedPct()
+        if type(rp) == "number" and rp >= 1 and lv < UI.MAX_LEVEL then
+            local pct = math.floor(rp + 0.5)
+            t = t .. ns.U.Fill(L().CHIP_RESTED, { pct = pct })
+            lines = lines or {}
+            lines[#lines + 1] = ns.U.Fill(L().TIP_RESTED, { pct = pct })
+        end
+        out.level = { text = t, tip = t, short = ns.U.Fill(L().CHIP_LEVEL, { level = lv }), lines = lines }
     end
     local ok, time = ns.Errors.Call("pace", function() return ns.Pace and ns.Pace.Text(m.top) end)
     if ok and time then
         local r, n = ns.Pace.Ratio()
-        out.time = { text = time, tip = time, lines = { r and ns.U.Fill(L().TIP_TIME_PACE, { n = n }) or L().TIP_TIME_EST } }
+        -- Q12: the tooltip names the guide's end level when its title has one ("1-10")
+        local endLv = tostring(m.title or ""):match("%d+%s*%-%s*(%d+)")
+        local line
+        if endLv then
+            line = r and ns.U.Fill(L().TIP_TIME_PACE_TO, { level = endLv, n = n }) or ns.U.Fill(L().TIP_TIME_EST_TO, { level = endLv })
+        else
+            line = r and ns.U.Fill(L().TIP_TIME_PACE, { n = n }) or L().TIP_TIME_EST
+        end
+        out.time = { text = time, tip = time, lines = { line } }
     end
     return out
 end
@@ -1719,15 +2058,64 @@ function UI.FoldGoals(d, stepId)
     UI.foldCount = #done
     return out
 end
+-- P5: draws n peek rows (rows 2..n+1) under the step block whose bottom is `y` units under the area's top.
+function UI.DrawPeek(m, n, y)
+    UI.peekShown = n
+    if n <= 0 then
+        UI.divider:Hide()
+        UI.peekHead:Hide()
+        return
+    end
+    local gap = Th.Size("sectionGap")
+    y = y + gap
+    UI.divider:ClearAllPoints()
+    UI.divider:SetPoint("TOPLEFT", UI.area, "TOPLEFT", Pad(), -y)
+    UI.divider:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", -Pad(), -y)
+    UI.divider:Show()
+    y = y + gap
+    UI.peekHead:ClearAllPoints()
+    UI.peekHead:SetPoint("TOPLEFT", UI.area, "TOPLEFT", Pad(), -y)
+    UI.peekHead:SetText(tostring(L().PEEK_HEAD or ""):upper())
+    UI.peekHead:Show()
+    y = y + Th.LineHeight("small") + 2
+    for i = 2, n + 1 do
+        local r, d = Row(i), m.rows[i]
+        if r:GetParent() ~= UI.area then r:SetParent(UI.area) end
+        d.fade, d.sep = UI.FADE[i - 1] or 0.6, i > 2
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", UI.area, "TOPLEFT", 0, -y)
+        r:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", 0, -y)
+        r:Show()
+        y = y + ns.Rows.Set(r, d)
+    end
+end
+
+-- How many lines sub line i of the step block took when it was last drawn (a long warning wraps in a narrow window);
+-- 1 when not drawn yet.
+function UI.SubLinesOf(i)
+    local r = UI.rows and UI.rows[1]
+    local s = r and r.subs and r.subs[i]
+    return s and s.text:IsShown() and tonumber(s.lines) or 1
+end
+
 local function FitBlock(d, avail)
     local out = {}
     for k, v in pairs(d) do out[k] = v end
     out.maxLines = 1
-    out.sub = nil
+    -- (P1: the elite / group / dangerous warning is never cut; the other sub lines go)
+    local keep, keepLines = nil, 0
+    for i, sd in ipairs(d.sub or {}) do
+        if sd.danger then
+            keep = keep or {}
+            keep[#keep + 1] = sd
+            keepLines = keepLines + UI.SubLinesOf(i)
+        end
+    end
+    out.sub = keep
     out.note = nil
     -- (the optional boxes go first; they come back after the fight / when there is room)
     out.boxes, out.boxMore = nil, nil
-    local base = math.max(LH(), (d.lean and d.leanH or 0) + Th.Size("blockPad"))
+    local base = math.max(LH(), (d.lean and d.leanH or 0) + Th.Size("blockPad")) + keepLines * LG()
     local room = math.max(0, math.floor((avail - base) / LG()))
     -- (v0.2.5: the waits countdown line stays first while there is a line for it)
     if out.wait then
@@ -1816,18 +2204,29 @@ function UI.Refresh()
     r:SetPoint("TOPRIGHT", UI.area, "TOPRIGHT", 0, -blockPad)
     r:Show()
     local h = ns.Rows.Set(r, d)
+    -- P5 (basics batch): the peek rows under the step take their room too; they are the first to go when there is none
+    local peekN = UI.PeekWanted(m)
     -- the step area fits the step (2026-12-06, no next steps under it): a tall step grows the window up (out of combat,
     -- under the screen top), a short one shrinks it (no empty gap); a step that can't fit is cut to what fits
-    local want = math.max(UI.MinGrow(small, reserve), math.ceil(h - base))
+    local want = math.max(UI.MinGrow(small, reserve), math.ceil(h + UI.PeekHeight(peekN) - base))
     if Co.InCombat() then
         -- (2026-12-06, messy play: the area may now be shrunk to a short step) in combat it only grows as far as the
         -- step's smallest form needs (its line or the 3D view, plus a notice that came up), never for more goals
-        local least = math.ceil((slotH or LH()) + 2 * blockPad + reserve - UI.AreaHeight(small))
+        -- (part D, messy play: the P1 warning lines are part of that smallest form, FitBlock keeps them; beside the 3D
+        -- view they share its height)
+        local keepH = 0
+        if not small then
+            for i, sd in ipairs(d.sub or {}) do if sd.danger then keepH = keepH + LG() * UI.SubLinesOf(i) end end
+        end
+        local least = math.ceil(math.max(slotH or 0, LH() + keepH) + 2 * blockPad + reserve - UI.AreaHeight(small))
         want = math.min(want, math.max(UI.Grow(), least))
     else
         want = math.min(want, UI.GrowMax())
     end
-    -- no room to grow (combat, screen top): the note line goes first, then the usual cuts
+    -- no room to grow (combat, screen top): the peek rows go first, then the note line, then the usual cuts
+    while peekN > 0 and h + UI.PeekHeight(peekN) > base + want + 0.5 do peekN = peekN - 1 end
+    -- (a step that shrinks: the area keeps no empty room for peek rows that didn't fit)
+    want = math.max(UI.MinGrow(small, reserve), math.min(want, math.ceil(h + UI.PeekHeight(peekN) - base)))
     if h > base + want + 0.5 and d.note then
         local nd = {}
         for k, v in pairs(d) do nd[k] = v end
@@ -1852,10 +2251,10 @@ function UI.Refresh()
         UI.Layout()
     end
     -- (2026-12-06, the user: "lets revome the next steps"): only the current step is drawn; the model keeps its
-    -- next rows for the arrow's "point at the next step" and the self-checks
-    UI.divider:Hide()
-    for i = 2, #UI.rows do UI.rows[i]:Hide() end
-    UI.shownRows = 1
+    -- next rows for the arrow's "point at the next step" and the self-checks. P5: the peek rows when they're on.
+    UI.DrawPeek(m, peekN, blockPad + (r:GetHeight() or h))
+    for i = peekN + 2, #UI.rows do UI.rows[i]:Hide() end
+    UI.shownRows = 1 + peekN
     UI.nextLine:SetText("")
     -- chips and the progress bar
     if not small then DrawChips(m) end
@@ -1890,8 +2289,27 @@ function UI.StepClick(step, current)
     return WP.Set("show", { map = step.map, x = step.x, y = step.y, r = step.r, title = g and g:Top():Text(step) })
 end
 
+-- A left-click on a window row. P5: a plain click on a peek row makes that step the current one (undo-able).
+-- Q15: a Shift / Ctrl click that can't work (no quest, no chat box open, no map, in a fight) flashes the row once.
+function UI.RowClick(row)
+    local step = row.step
+    if not step then return false end
+    local shift, ctrl = Co.Modifier("shift"), Co.Modifier("ctrl")
+    if not row.current and not shift and not ctrl then
+        return ns.Engine.SetCurrent(step.id)
+    end
+    local worked = UI.StepClick(step, row.current)
+    if worked == false and (shift or ctrl) then
+        UI.cantFlashes = (UI.cantFlashes or 0) + 1
+        ns.Rows.Flash(row)
+    end
+    return worked
+end
+
 -- The hover lines, in a fixed order: quest, place, why it's grey / waiting, then what clicks do.
-function UI.StepLines(step, rightText)
+-- `before(lines)` (optional) adds lines between the facts and the click lines (the current step's note and
+-- on-the-way goals: step text polish 2, ui-check item 3).
+function UI.StepLines(step, rightText, before, peek)
     local lines = {}
     if step.quest and ns.Names then
         local name = ns.Names.Quest(step.quest)
@@ -1905,10 +2323,59 @@ function UI.StepLines(step, rightText)
     if step.minLevel then lines[#lines + 1] = ns.U.Fill(L().TIP_STEP_LEVEL, { level = step.minLevel }) end
     if rightText then lines[#lines + 1] = rightText end
     if step.flags and step.flags.optional then lines[#lines + 1] = L().TIP_STEP_OPTIONAL end
-    if step.map and step.x and step.y then lines[#lines + 1] = L().PIN_CLICK end
+    if before then before(lines) end
+    -- (P5: a peek row's click makes it the current step)
+    if peek then
+        lines[#lines + 1] = L().TIP_PEEK_CLICK
+    elseif step.map and step.x and step.y then
+        lines[#lines + 1] = L().PIN_CLICK
+    end
     if step.quest then lines[#lines + 1] = L().TIP_STEP_SHIFT end
-    if step.map then lines[#lines + 1] = L().TIP_STEP_CTRL end
+    -- (Q15: the map can't open in a fight, so the Ctrl line leaves the tooltip then)
+    if step.map and not Co.InCombat() then lines[#lines + 1] = L().TIP_STEP_CTRL end
     lines[#lines + 1] = L().TIP_STEP_RIGHT
+    return lines
+end
+
+-- The current step's background goals for its tooltip, appended to `lines`: grouped by quest in route order, a
+-- heading per quest (ONWAY_HEAD, or ONWAY_HEAD_PLAIN for goals without a quest), each goal indented under it,
+-- and ONWAY_WHY once at the end. Optional steps are not listed (they have their own box).
+function UI.OnWayTip(top, step, lines)
+    local groups, byKey = {}, {}
+    for _, b in ipairs(top:Background()) do
+        if b ~= step and not (b.flags and b.flags.optional) then
+            local key = b.quest or false
+            local grp = byKey[key]
+            if not grp then
+                grp = { quest = b.quest, texts = {} }
+                byKey[key] = grp
+                groups[#groups + 1] = grp
+            end
+            grp.texts[#grp.texts + 1] = top:Text(b)
+        end
+    end
+    if #groups == 0 then return lines end
+    -- (step text polish 2: one spacer line first - K.Tooltip drops "" - the headings in the tooltip's white, the
+    -- goals dim, and a goal's trailing " for <quest>" left out under a heading that already names that quest)
+    lines[#lines + 1] = " "
+    for _, grp in ipairs(groups) do
+        local name = grp.quest and ns.Names and ns.Names.Quest(grp.quest)
+        local named = type(name) == "string" and name ~= ""
+        if named then
+            lines[#lines + 1] = Th.Wrap("text", ns.U.Fill(L().ONWAY_HEAD, { quest = Th.Wrap("quest", name) }))
+        else
+            lines[#lines + 1] = Th.Wrap("text", L().ONWAY_HEAD_PLAIN)
+        end
+        for _, t in ipairs(grp.texts) do
+            t = tostring(t)
+            if named then
+                local tail = " for " .. name
+                if #t > #tail and t:sub(-#tail) == tail then t = t:sub(1, -#tail - 1) end
+            end
+            lines[#lines + 1] = "   - " .. t
+        end
+    end
+    lines[#lines + 1] = Th.Wrap("note", L().ONWAY_WHY)
     return lines
 end
 
@@ -1917,21 +2384,18 @@ function UI.StepTip(row)
     local g = ns.Engine.Focused()
     -- (beta.12: no item pictures in tooltips; no icons inside text)
     local title = g and g:Top():Text(step) or step.id
-    local lines = UI.StepLines(step, row.rightText)
-    -- the note line was cut ("..."): its full text here (beta.8 step notes)
-    if row.current and row.noteCut and type(step.why) == "string" then
-        lines[#lines + 1] = Th.Wrap("note", step.why)
-    end
-    -- the current step: its "on the way" goals by name (the window shows at most UI.SIDE_MAX lines)
-    if row.current and g then
-        local top, head = g:Top(), false
-        for _, b in ipairs(top:Background()) do
-            if b ~= step and not b.flags.optional then
-                if not head then lines[#lines + 1] = L().ONWAY_TIP head = true end
-                lines[#lines + 1] = "- " .. top:Text(b)
-            end
+    local lines = UI.StepLines(step, row.rightText, function(lines)
+        UI.InfoTip(step, lines)
+        -- the note line was cut ("..."): its full text here (beta.8 step notes)
+        if row.current and row.noteCut and type(step.why) == "string" then
+            lines[#lines + 1] = Th.Wrap("note", step.why)
         end
-    end
+        -- the current step: its "on the way" goals, one heading per quest ("Optional, for <quest>:") with its
+        -- goals under it, then one grey line saying why; above the click lines (step text polish 2)
+        if row.current and g then
+            UI.OnWayTip(g:Top(), step, lines)
+        end
+    end, not row.current)
     K.Tooltip(row, title, lines)
 end
 
@@ -1966,24 +2430,90 @@ function UI.StepMenu(step)
     if WP and (WP.targets.show or WP.targets.external) then
         items[#items + 1] = { text = L().MENU_WAY_CLEAR, fn = function() WP.ClearManual() end }
     end
+    -- basics batch: Q3 show the arrow again, P30 the quest's web link, P27 report this step, Q2 undo
+    UI.ArrowAgainRow(items)
+    local link = step.quest and UI.WebLink(step.quest)
+    if link and ns.Popups and ns.Popups.Copy then
+        items[#items + 1] = { text = L().MENU_STEP_WEB, fn = function() ns.Popups.Copy(L().COPY_WEB, link) end }
+    end
+    if ns.HubReport and ns.Hub and ns.Hub.Available and ns.Hub.Available() then
+        items[#items + 1] = { text = L().MENU_STEP_REPORT, fn = function() ns.HubReport.Open() end }
+    end
+    UI.UndoRow(items)
     return items
 end
 
+-- The bar menu (P5, basics batch): "Undo: <what>" while there is one, then "Coming up" with the next 5 steps
+-- (click = jump there, undo-able), then "Done" with the steps behind (click = go back to one).
+UI.COMING_MAX = 5
 function UI.ChipItems()
     local items = {}
     local m = UI.model
     if not m or m.state ~= "guide" then return items end
     local top = m.top
+    UI.UndoRow(items)
+    local coming = Upcoming(top, m.cur, UI.COMING_MAX)
+    if #coming > 0 then
+        items[#items + 1] = { text = L().MENU_BAR_COMING, disabled = true, heading = true }
+        for _, s in ipairs(coming) do
+            local id = s.id
+            local right = UI.UnderLevelText(top, s)
+            local t = UI.PlainText(top:Text(s))
+            if right then t = t .. "  (" .. right .. ")" end
+            items[#items + 1] = { text = t, fn = function() ns.Engine.SetCurrent(id) end }
+        end
+    end
+    local headAt = #items + 1
     local j = m.pos - 1
-    while j >= 1 and #items < CHIP_MAX do
+    local room = math.min(CHIP_MAX, 19 - #items)
+    local done = 0
+    while j >= 1 and done < room do
         local s = top:Step(j)
         if s and top:Applicable(s) then
             local id = s.id
             items[#items + 1] = { text = top:Text(s), checked = ShownDone(top, s), fn = function() ns.Engine.SetCurrent(id) end }
+            done = done + 1
         end
         j = j - 1
     end
+    if done > 0 and headAt > 1 then
+        table.insert(items, headAt, { text = L().MENU_BAR_DONE, disabled = true, heading = true })
+    end
     return items
+end
+
+-- A text without colour codes, links and texture codes (menu rows, labels).
+function UI.PlainText(t)
+    t = tostring(t or "")
+    return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""))
+end
+
+-- Q2: "Undo: <what>" at the top of a menu while the undo stack isn't empty (B's E.UndoLabel; guarded).
+function UI.UndoRow(items)
+    local E = ns.Engine
+    local label = E.UndoLabel and E.UndoLabel()
+    if label then
+        items[#items + 1] = { text = ns.U.Fill(L().MENU_UNDO, { what = label }), fn = function()
+            if not E.Undo() then ns.Print(L().UNDO_NONE) end
+        end }
+    end
+    return items
+end
+
+-- Q3: "Show the arrow again" while the arrow is hidden until the next step (C's A.ShowAgain; guarded).
+function UI.ArrowAgainRow(items)
+    local A = ns.Arrow
+    if A and A.ShowAgain and A.hiddenFor and A.target == A.hiddenFor then
+        items[#items + 1] = { text = L().MENU_ARROW_SHOW, fn = function() A.ShowAgain() end }
+    end
+    return items
+end
+
+-- P30: the quest's Wowhead Classic page for the copy box (tos 2026-12-10 item 6: plain link, no extra parameters,
+-- only on the player's click); nil for quests outside the classic data (Forever-only quests have no page).
+function UI.WebLink(q)
+    if type(q) ~= "number" or not (ns.QuestLevels and ns.QuestLevels[q]) then return nil end
+    return "https://www.wowhead.com/classic/quest=" .. q
 end
 
 -- (v0.2.9guide: horde 1-20"": no "Guide: <name>" rows any
@@ -2029,8 +2559,12 @@ function UI.MenuItems()
             { text = L().MENU_MODEL, checked = S.Get("modelViewer"),
                 fn = function() S.Set("modelViewer", not S.Get("modelViewer")) end },
             { text = L().MENU_QUIET, checked = S.Get("quiet"), fn = function() S.Set("quiet", not S.Get("quiet")) end },
+            -- Q4 (basics batch): the arrow on / off here too
+            { text = L().MENU_ARROW_ON, checked = S.Get("arrow"), fn = function() S.Set("arrow", not S.Get("arrow")) end },
         }
+        UI.ArrowAgainRow(items)
         TailRows(items)
+        UI.UndoRow(items)
         return items
     end
     local items = {
@@ -2089,10 +2623,50 @@ function UI.Hide(keep)
     UI.frame:Hide()
     ns.Jobs.SetUIShown(false)
     ns.Menu.Close()
-    if not ns.safeMode and not keep then ns.Settings.Set("shown", false) end
-    if ns.Arrow then ns.Arrow.SetTarget(nil) end
+    if not ns.safeMode and not keep then
+        ns.Settings.Set("shown", false)
+        -- Q1: one chat line on the player's first close each session (how to get it back, and the keep-arrow switch)
+        if not UI.closeTold then
+            UI.closeTold = true
+            ns.Print(L().CLOSE_TOLD)
+        end
+    end
+    -- P9: with "keep the arrow when hidden" on, the player's own close keeps the step's arrow
+    if UI.ArrowAllowed() then
+        UI.KeepArrowStep()
+    elseif ns.Arrow and ns.Arrow.source == "corpse" and ns.Compat.Ghost() then
+        -- (2026-12-11, the user: "Always show as a ghost") the corpse arrow stays up (Arrow.HiddenWhy)
+        ns.Arrow.Update()
+    elseif ns.Arrow then
+        ns.Arrow.SetTarget(nil)
+    end
     ns.Bus.Fire("WindowToggled")
 end
+
+-- P9 (basics batch): may the arrow show? The window is shown, or the player hid it with keepArrow on (never while
+-- it's kept away for "not on this character", a battleground, raid or dungeon; hidden in combat follows keepArrow).
+function UI.ArrowAllowed()
+    if UI.IsShown() then return true end
+    if ns.safeMode or not ns.Settings.Get("keepArrow") then return false end
+    local why = UI.suppressed
+    return why == nil or why == "combat"
+end
+
+-- P9: while the window is hidden and the arrow kept, the waypoint arbiter still gets the current step (no redraw).
+function UI.KeepArrowStep()
+    if UI.IsShown() or not UI.ArrowAllowed() then return end
+    local cur = ns.Engine.Current()
+    if ns.Waypoint then
+        if cur then ns.Waypoint.Set("step", cur) else ns.Waypoint.Clear("step") end
+    elseif ns.Arrow then
+        ns.Arrow.SetTarget(cur)
+    end
+end
+local function KeepArrowSoon()
+    if not UI.IsShown() then ns.Errors.Call("ui", UI.KeepArrowStep) end
+end
+ns.Bus.On("StepChanged", UI.KeepArrowStep, KeepArrowSoon, "ui", 72)
+ns.Bus.On("QuestsChanged", UI.KeepArrowStep, KeepArrowSoon, "ui", 72)
 
 function UI.Toggle()
     if UI.frame and UI.frame:IsShown() then UI.Hide() else UI.Show() end
@@ -2111,7 +2685,8 @@ local function OnSettings(_, key)
         if (key == "lines" or key == "small") and not Co.InCombat() and ns.Overlay.KeepOnScreen(UI.frame) then UI.SavePos() end
     elseif key == "opacity" then
         UI.ApplyOpacity()
-    elseif key == "reducedMotion" or key == "quiet" or key == "noteLine" or key == "itemIcons" or key == "distUnit" then
+    elseif key == "reducedMotion" or key == "quiet" or key == "noteLine" or key == "itemIcons" or key == "distUnit"
+        or key == "peek" or key == "questInfo" then
         UI.titleKey = nil   -- (distUnit: the title's distance width is measured again)
         UI.Refresh()
     end
@@ -2201,14 +2776,18 @@ function UI.RefreshSoon()
 end
 ns.Bus.On("LevelChanged", UI, function() UI.RefreshSoon() end, "ui", 70)
 ns.Bus.On("XPChanged", UI, function() UI.RefreshSoon() end, "ui", 70)
+ns.Bus.On("RestedChanged", UI, function() UI.RefreshSoon() end, "ui", 70)   -- P29
 -- combat changes nothing in the window's look: every step stays shown, no fade (v0.2 fix)
+-- (P13: "hide during fights" hides it at the fight's start and brings it back after, when it was open)
 ns.Bus.On("CombatStarted", UI, function()
     UI.inCombat = true
     if UI.frame then UI.ApplyOpacity() UI.Refresh() end
+    if ns.Settings.Get("hideInCombat") then ns.Errors.Call("ui", UI.CheckSuppressed) end
 end, "ui", 70)
 ns.Bus.On("CombatEnded", UI, function()
     UI.inCombat = false
     if UI.frame then UI.ApplyOpacity() UI.Refresh() end
+    if UI.suppressed == "combat" or ns.Settings.Get("hideInCombat") then ns.Errors.Call("ui", UI.CheckSuppressed) end
 end, "ui", 70)
 -- v0.2 M4: high contrast / colour-blind / font size, and scale / screen changes (Theme\Overlay.lua)
 ns.Bus.On("LookChanged", UI, function()
@@ -2235,6 +2814,9 @@ function UI.Suppressed()
     local kind = Co.InstanceType()
     if (kind == "pvp" or kind == "arena") and S.Get("offInBG") then return "bg" end
     if kind == "raid" and S.Get("offInRaid") then return "raid" end
+    -- P13 (basics batch): dungeons (5-man instances) and fights, when the player switched them on
+    if kind == "party" and S.Get("hideInDungeons") then return "dungeon" end
+    if S.Get("hideInCombat") and (UI.inCombat or Co.InCombat()) then return "combat" end
     return nil
 end
 
@@ -2256,7 +2838,12 @@ ns.Bus.On("Login", UI, function()
 end, "ui", 80)
 ns.Bus.On("ZoneChanged", UI, function() ns.Errors.Call("ui", UI.CheckSuppressed) end, "ui", 70)
 ns.Bus.On("SettingsChanged", UI.Suppressed, function(_, key)
-    if key == "useOnChar" or key == "offInBG" or key == "offInRaid" then UI.CheckSuppressed() end
+    if key == "useOnChar" or key == "offInBG" or key == "offInRaid" or key == "hideInCombat" or key == "hideInDungeons" then
+        UI.CheckSuppressed()
+    elseif key == "keepArrow" and not UI.IsShown() then
+        if UI.ArrowAllowed() then UI.KeepArrowStep() elseif ns.Waypoint then ns.Waypoint.Clear("step")
+        elseif ns.Arrow then ns.Arrow.SetTarget(nil) end
+    end
 end, "ui", 71)
 
 -- The step block's state: nil when right (or not judged now), else a short reason. Self-test "stepblock" + the
@@ -2457,6 +3044,22 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "side goals", fn = function(h)
         end
     end
     h.Info("side goals: " .. n .. " shown")
+    -- (step-text review) the step tooltip's on-the-way part: a heading first, the why line last, never a bare list
+    local g = ns.Engine.Focused and ns.Engine.Focused()
+    local top = g and g:Top()
+    local cur = top and top:Current()
+    if cur then
+        local tl = UI.OnWayTip(top, cur, {})
+        -- (step text polish 2: a spacer line " " comes first)
+        if tl[1] == " " then table.remove(tl, 1) end
+        if #tl > 0 then
+            if not (tl[1]:find((L().ONWAY_HEAD_PLAIN:gsub(":$", "")), 1, true) or tl[1]:find((L().ONWAY_HEAD:gsub("{quest}.*", "")), 1, true)) then
+                h.Problem("side goals: tooltip has no heading: " .. tostring(tl[1]))
+            end
+            if not tl[#tl]:find(L().ONWAY_WHY, 1, true) then h.Problem("side goals: tooltip has no why line") end
+        end
+        h.Info("side goals: tooltip " .. #tl .. " lines")
+    end
 end }
 
 -- a bare /aog opens the main window on the page used last; without it
