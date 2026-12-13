@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.9.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.10.
 
 ## What you get
 
@@ -59,6 +59,7 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Full quest log | Shows which quests the route doesn't need. |
 | Travel steps | Fly, hearthstone, get a flight path, set your hearthstone, learn, train, use an item, notes, and grind as a last resort. A hearthstone step also ticks when you are bound at the innkeeper, not only by the inn's name. |
 | Train steps | The guide picks your class trainer live: the nearest one on the map you are on, else the one in the step's city, else the nearest. A druid who knows Teleport: Moonglade gets the Moonglade trainer. The arrow and the target button go to that trainer. |
+| Live training | The guide knows which class spells you can learn at your level and what they cost. After a level-up (also after a quest, a revive or money you looted), when your class trainer is close (at most about 60 seconds out of your way), "Train <spells> (<cost>)" comes first by itself, with a "Training first: your trainer is 12 yd away" line and Undo. Never in a fight, dead, on a flight or a boat, or while you picked a step yourself. The step ticks itself when you close the trainer window having learned it all. Walk about 100 yd away, or press Next or Undo, and that trainer waits until your next level. Spells you can't pay for yet show as one line: "Train <spells> when you have <gold> more". It comes back when you loot the money. Only your own class trainer's spells count: no mage teleports or portals (the portal trainer in each capital teaches those), no other faction's spells. A spell the trainer shows as unavailable at your level (it needs a quest spell first) drops out once you have opened the trainer window, and comes back after you learn that spell. The route's own class train steps show only when there is something to learn. |
 | Boat, zeppelin and tram | Each trip is its own step with its own icon. The arrow leads to the dock (end of the pier, zeppelin tower, tram platform). The window then says to wait there, how often it leaves ("about every N min") and how long you have waited. On board the arrow hides, and the step ticks when you arrive, by the ride or any other way (a flight, the hearthstone). |
 | Start at my level | A character past the start of its route, with no guide open (or an untouched one), gets an offer on the guide window's notice line: start the route where someone following it from level 1 would be at your level. Nothing opens or moves until you click **Start here**. **Don't ask again** turns the offer off. The Guides page has the same card, and `/aog start` does it too. `/aog undo` goes back. Earlier quests below your level are left out and never pull the guide back. |
 | Travel table | The guide knows every flight master, inn, boat, zeppelin and the Deeprun Tram. Flight paths you already have are ticked off by themselves. The arrow knows the lifts (Undercity, Thunder Bluff, Freewind Post and the Great Lift), the Ironforge gate and tram, and the Darnassus portal. |
@@ -181,15 +182,15 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 **Distance and time.** The arrow's number is the way left along the route it leads (round buildings, through doors), not a straight line. The guide's title bar shows the same. While you walk toward the goal it adds the time to get there, for example "214 yd · 0:31". The time comes from your real speed, so it also fits when mounted or as a ghost. Standing still or walking away shows the distance only.
 
-- Settings > Arrow > "Arrow shows": Distance and time (default), Distance, or Walk time.
+- Settings > Arrow > "Arrow shows": Distance and time (default), Distance, or Time.
 - Settings > Arrow > "Distance": yards (default, the game's own unit) or meters.
 
-**Arrival.** When you get there, the arrow becomes an arrival mark with a thin ring that gently breathes round it, one ripple goes out, and "Arrived in 0:42" shows for 5 seconds, then "You're there". With General > "Stop flashing and pulsing" the ring stays still.
+**Arrival.** When you get there, the arrow becomes an arrival mark with a thin ring that gently breathes round it, one ripple goes out, and "You're there in 0:42" shows for 5 seconds, then "You're there". With General > "Stop flashing and pulsing" the ring stays still.
 
 **More on the arrow.**
 
-- Hover the arrow to see what it points at ("Pointing at:") and the way ("Way:").
-- A goal on another continent says so under the arrow, for example "Your goal is in Kalimdor".
+- Hover the arrow to see what it points at ("Next:") and the way ("Way:"). When the arrow shows "+3", a line says "+3: 3 more stops on the way".
+- A goal on another continent says so under the arrow, for example "Go to Kalimdor". Lifts show "Lift up to <place>" or "Lift down to <place>".
 - Park the arrow at a screen edge and the text under it stays on screen.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
 

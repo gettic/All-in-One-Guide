@@ -124,7 +124,15 @@ ST.Register("level", {
 -- ------------------------------------------------------------------ format 2 (v0.2)
 -- Steps the game can't confirm: the player ticks them ("Done").
 ST.Register("learn", { events = {}, text = "STEP_LEARN", driver = "byhand", manualDone = true, Done = ByHand })
-ST.Register("train", { events = {}, text = "STEP_TRAIN", driver = "byhand", manualDone = true, Done = ByHand })
+-- (live brain S2, 2026-12-12) a class train step is done once nothing your money pays for is waiting (Engine\Training.lua:
+-- trained, elsewhere too; the route's train stops are chances); unknown (no spell book / data, weapon master, First
+-- Aid): by hand as before. Position: the walk-away check (Q5) follows you while it shows.
+ST.Register("train", { events = { "TrainChanged", "Position" }, text = "STEP_TRAIN", driver = "byhand", manualDone = true,
+    Done = function(step, guide)
+        if ByHand(step, guide) then return true end
+        local T = ns.Training
+        return T ~= nil and T.StepDone(step) == true
+    end })
 ST.Register("note", { events = {}, text = "STEP_NOTE", driver = "byhand", manualDone = true, Done = ByHand })
 -- Use a quest item: done by its quest objective when it has one, else by the player.
 ST.Register("useitem", {

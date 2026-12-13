@@ -316,6 +316,8 @@ function A.Tip(self)
     -- smart arrow: the way it leads ("Through the abbey door > Goal")
     local way = A.via and not A.via.hunt and ns.SmartRoute and ns.SmartRoute.RouteText()
     if way then lines[#lines + 1] = ns.U.Fill(ns.L.VIA_ROUTE, { route = Th.Wrap("white", way) }) end
+    -- (2026-12-12 text review) explains the "+N" after the way line under the arrow
+    if (A.more or 0) > 0 then lines[#lines + 1] = ns.U.Fill(ns.L.VIA_MORE, { n = A.more }) end
     -- (Q5, basics batch) what the mouse does on the arrow
     if not title then title = table.remove(lines, 1) end
     lines[#lines + 1] = ns.L.TIP_ARROW_CLICKS
@@ -438,8 +440,10 @@ function A.NextLine()
     if A.source == nil or A.source == "step" then
         local H, SP = ns.Hunt, ns.Spots
         if H and SP and H.On() and H.centreFor ~= t and H.Kind(t) == "spots" then
-            local ok, list = pcall(SP.For, t)
-            if ok and list then return ns.U.Fill(L.SPOT_TO, { n = #list }) end
+            -- (2026-12-11: the camps planned from where you stand; 2026-12-12, the user: "Plan <=8, show quest count" -
+            -- no spot count here, the quest's own counter shows once the hunt starts)
+            local ok, list = pcall(SP.Planned or SP.For, t)
+            if ok and list and list[1] then return L.SPOT_NEAR end
         end
         local m = ns.UI and ns.UI.model
         local text = m and m.rows and m.rows[1] and PlainLine(m.rows[1].text)

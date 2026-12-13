@@ -169,6 +169,10 @@ ns.ApiList = {
     { id = "TrainerInfo", path = "GetTrainerServiceInfo", kind = "function", src = "xml Blizzard_TrainerUI.lua:469 (name, type, texture, reqLevel)" },
     { id = "TrainerSkill", path = "GetTrainerServiceSkillReq", kind = "function", src = "xml Blizzard_TrainerUI.lua:637 (skill, rank, hasReq)" },
     { id = "TrainerCost", path = "GetTrainerServiceCost", kind = "function", src = "xml Blizzard_TrainerUI.lua:692" },
+    -- live brain S2 (Engine\Training.lua, the class trainer window check): guarded, a missing one only skips the check.
+    -- Checked 2026-12-12 in the 1.60.1.70959 UI source (Blizzard_TrainerUI\Mainline\Blizzard_TrainerUI.lua:230, :871).
+    { id = "TrainerTypeFilter", path = "GetTrainerServiceTypeFilter", kind = "function", src = "xml Blizzard_TrainerUI\\Mainline\\Blizzard_TrainerUI.lua:230" },
+    { id = "TradeskillTrainer", path = "IsTradeskillTrainer", kind = "function", src = "xml Blizzard_TrainerUI\\Mainline\\Blizzard_TrainerUI.lua:871" },
     { id = "MerchantNum", path = "GetMerchantNumItems", kind = "function", src = "xml MerchantFrame.lua:253" },
     { id = "MerchantItemID", path = "GetMerchantItemID", kind = "function", src = "xml MerchantFrame.lua:261" },
     { id = "MerchantInfo", path = "GetMerchantItemInfo", kind = "function", src = "xml MerchantFrame.lua:200 (name, texture, price, stackCount, numAvailable)" },

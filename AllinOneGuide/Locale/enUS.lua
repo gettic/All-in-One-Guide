@@ -183,6 +183,17 @@ ns.Locale.Add("enUS", {
     -- v0.2 step types (the window's "next" ticks these as done by you)
     STEP_LEARN = "Learn the new skill",
     STEP_TRAIN = "Train your new spells",
+    -- live brain S2 (Engine\Training.lua): the class train step's live text, the "why" lines, coins
+    TRAIN_LIVE = "Train {spells} ({cost})",
+    TRAIN_LATER_GOLD = "Train {spells} when you have {gold} more",
+    TRAIN_RANK = "{name} (rank {rank})",
+    TRAIN_SPELL_UNKNOWN = "a new spell",
+    TRAIN_WHY_NEAR = "Training first: your trainer is {yd} yd away",
+    TRAIN_WHY = "Training first: your trainer is about {s} s out of your way",
+    TRAIN_WAITS = "Training waits for the next trainer on your way",
+    COIN_GOLD = "{n}g",
+    COIN_SILVER = "{n}s",
+    COIN_COPPER = "{n}c",
     STEP_NOTE = "Read this, then go on",
     STEP_USEITEM = "Use the quest item",
     STEP_GRIND = "Reach level {level}",
@@ -255,7 +266,7 @@ ns.Locale.Add("enUS", {
     -- corpse run (2026-12-11, Engine\CorpseRun.lua)
     CORPSE_IN_RANGE = "Close enough to revive",
     CORPSE_DUNGEON = "Back into the dungeon",
-    CORPSE_WAY_BACK = "The way you came",
+    CORPSE_WAY_BACK = "Back the way you came",
     WAY_CLEARED = "waypoint cleared: the arrow points at the step again.",
     WAY_USAGE = "type /way 45.2 61.8 or /way <map id> 45.2 61.8 (add a name if you like), or /way clear.",
     HELP_WAY = "point the arrow: x y in percent, or clear",
@@ -329,15 +340,15 @@ ns.Locale.Add("enUS", {
     MENU_ARROW_CENTRE = "Point at the middle instead",
     -- (2026-12-11 arrow extras)
     VIA_PLUS = "{text}  +{n}",                  -- the arrow's way line; {n} = named stops (doors, lifts, caves) after this one
-    ARRIVED_IN = "Arrived in {t}",              -- under the arrow for 5 s on arrival; {t} = "0:42"
-    ARROW_POINTS_AT = "Pointing at: {what}",    -- arrow hover; {what} = "Through the abbey door" / the step's text
-    ARROW_OTHER_CONT = "Your goal is in {continent}",   -- under the arrow; {continent} = "Kalimdor"
-    VIA_LIFT_UP = "Take the lift up to {place}",        -- (SmartRoute hints, routing's part)
-    VIA_LIFT_DOWN = "Take the lift down to {place}",
-    VIA_LIFT_UP_HERE = "Take the lift up",
-    VIA_LIFT_DOWN_HERE = "Take the lift down",
+    ARRIVED_IN = "You're there in {t}",              -- under the arrow for 5 s on arrival; {t} = "0:42"
+    ARROW_POINTS_AT = "Next: {what}",    -- arrow hover; {what} = "Through the abbey door" / the step's text
+    ARROW_OTHER_CONT = "Go to {continent}",   -- under the arrow; {continent} = "Kalimdor"
+    VIA_LIFT_UP = "Lift up to {place}",        -- (SmartRoute hints, routing's part)
+    VIA_LIFT_DOWN = "Lift down to {place}",
+    VIA_LIFT_UP_HERE = "Lift up",
+    VIA_LIFT_DOWN_HERE = "Lift down",
     VIA_CAVE_INTO = "Into {place}",                     -- {place} = "Fargodeep Mine"
-    VIA_MORE = "{n} more on the way",           -- under the goal line; {n} = points left before the goal
+    VIA_MORE = "+{n}: {n} more stops on the way",   -- arrow hover, explains the "+N" after the way line; {n} = stops left before the goal
     VIA_ROUTE = "Way: {route}",                 -- arrow hover; {route} = "Through the abbey door > Goal"
     VIA_GOAL = "Goal",
     VIA_ABBEY_DOOR = "Through the abbey door",
@@ -347,13 +358,13 @@ ns.Locale.Add("enUS", {
     VIA_DEN_ENTRANCE = "Through the Den entrance",
     VIA_CITY_GATE = "Through the city gate",
     VIA_VALLEY_HEROES = "Along the Valley of Heroes",
-    VIA_TRADE_BRIDGE = "Over the bridge to the Trade District",
+    VIA_TRADE_BRIDGE = "Bridge to the Trade District",
     VIA_CATHEDRAL_SQUARE = "Across Cathedral Square",
     VIA_CATHEDRAL_DOOR = "Through the cathedral door",
     VIA_VALLEY_STRENGTH = "Across the Valley of Strength",
-    VIA_CLEFT_RAMP = "Down the ramp into the Cleft of Shadow",
+    VIA_CLEFT_RAMP = "Ramp down to the Cleft of Shadow",
     VIA_THE_DRAG = "Along the Drag",
-    VIA_HOLD_DOOR = "Through the door of Grommash Hold",
+    VIA_HOLD_DOOR = "Into Grommash Hold",
     VIA_KIND_DOOR = "Through the door",           -- fallbacks by kind when a point has no own text
     VIA_KIND_CAVE = "Through the cave mouth",
     VIA_KIND_RAMP = "Take the ramp",
@@ -367,16 +378,20 @@ ns.Locale.Add("enUS", {
     VIA_KIND_PORTAL = "Through the portal",
     HUNT_HINT = "Kill as you go: spot {i} of {n}",
     HUNT_COMBAT = "Arrow waits until the fight ends",
-    -- spawn spots (Engine\Spots.lua): {i} = this spot's place in the round, {n} = spots in the round; {min} = minutes,
-    -- always an estimate ("~"); SPOT_VIA: {spot} = SPOT_HINT, {way} = the smart arrow's hint on the way there
-    SPOT_HINT = "Spawn spot {i} of {n}",
+    -- spawn spots (Engine\Spots.lua): {min} = minutes, always an estimate ("~"); SPOT_VIA: {spot} = the counter line
+    -- (SPOT_COUNT below), {way} = the smart arrow's hint on the way there
     SPOT_VIA = "{spot}: {way}",
-    -- the arrow's what-next line when no door / walk point leads (UI\Arrow.lua A.NextLine; {n} = spots in the round)
-    SPOT_TO = "To spawn spot 1 of {n}",
     ARROW_NEXT_STEP = "To this step's place",
     ARROW_NEXT_WAYPOINT = "To your waypoint",
     ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
+    -- (2026-12-12 live spot plan; the user: "Plan <=8, show quest count") under the arrow on a spawn spot hunt: the
+    -- quest's own counter, never a spot number. {what} = the game's objective text ("Scavenger Paw"), {have} / {need}
+    -- its count; SPOT_COUNT_PLAIN when the game gives no text; SPOT_NEXT when no counter is known yet
+    SPOT_COUNT = "{what}: {have} of {need}",
+    SPOT_COUNT_PLAIN = "{have} of {need} done",
+    SPOT_NEXT = "To the next spawn spot",
+    SPOT_NEAR = "To the nearest spawn spot",
     MENU_ARROW_MODE = "Spawn spot order: {mode}",
     VIA_KIND_STAIRS = "Take the stairs",
     -- a stairwell with a turn (Deathknell crypt): one line per leg, shown under the arrow
@@ -544,7 +559,7 @@ ns.Locale.Add("enUS", {
     CHOICE_YARDS = "Yards",
     CHOICE_METERS = "Meters",
     CHOICE_DISTANCE = "Distance",
-    CHOICE_TIME = "Walk time",
+    CHOICE_TIME = "Time",
     SET_LANG = "Language",
     SETTIP_LANG = "Which language the guide uses. A change is used after /reload",
     SET_USEONCHAR = "Use the guide on this character",
@@ -597,7 +612,7 @@ ns.Locale.Add("enUS", {
     SET_ARROWCLICKTHROUGH = "Click through the arrow",
     SETTIP_ARROWCLICKTHROUGH = "The arrow ignores the mouse; switch it back here or in the guide menu",
     SET_ARROWUNIT = "Arrow shows",
-    SETTIP_ARROWUNIT = "How far it is, or the time it takes to walk there",
+    SETTIP_ARROWUNIT = "How far it is, how long until you're there, or both",
     SET_DISTUNIT = "Distance",
     SETTIP_DISTUNIT = "Every distance the guide shows, in yards (the game's own unit) or in meters",
     SET_ARRIVALSOUND = "Sound on arrival",
@@ -607,7 +622,7 @@ ns.Locale.Add("enUS", {
     SET_SMARTTRAVEL = "Smart travel",
     SETTIP_SMARTTRAVEL = "For far steps the arrow goes to a flight master or dock first, and says when your hearthstone or a teleport is faster",
     SET_CORPSETRAIL = "Lead me back the way I came",
-    SETTIP_CORPSETRAIL = "When you die, the corpse arrow leads you back along the way you walked before",
+    SETTIP_CORPSETRAIL = "When you die, the arrow leads you to your corpse the way you came",
     SET_HUNTPATH = "Lead me round mob areas",
     SETTIP_HUNTPATH = "On kill and collect steps, the arrow leads you spot by spot where they spawn",
     SET_HUNTMODE = "Spawn spot order",
@@ -1142,7 +1157,7 @@ ns.Locale.Add("enUS", {
     TIP_NEXT_BACKTO = "Next: back to step {n}",
     TAG_LOOKBACK = "Done - looking back",
     -- Q5 arrow tooltip, Q8 minimap tooltip and menu (part C)
-    TIP_ARROW_CLICKS = "Right-click: options · Wheel: size",
+    TIP_ARROW_CLICKS = "Right-click: menu · Mouse wheel: size",
     TIP_ARROW_DRAG = "Drag: move (Alt+drag when locked)",
     MINIMAP_STEP = "Step {i} / {n} · {p}%",
     MENU_MINIMAP_HUB = "Open the guide menu",

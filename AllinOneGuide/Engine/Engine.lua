@@ -595,15 +595,20 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "questlog seen", fn = function(h)
 end }
 
 -- ------------------------------------------------------------------ evaluation
-function E.RefreshAll()
+-- cause (optional, for the live brain's decision log): the bus event, "tick" (the position poll) or "action"
+function E.RefreshAll(cause)
     if not GS.CanTick() then return end
     E.refreshes = E.refreshes + 1
     E.UpdateCtx()
+    ns.Brain.Read(cause)   -- the player's state, once per round (Engine\Brain.lua)
     for _, g in pairs(E.guides) do
         -- one broken guide (e.g. a corrupt row) is caught and reported; the others keep going
         local ok, changed = ns.Errors.Call("engine", g.RefreshTree, g)
         if ok and changed then ns.Bus.Fire("StepChanged", g) end
     end
+    -- live brain S2: your class trainer first, when it is close (Engine\Training.lua)
+    local okT, moved = ns.Errors.Call("engine", ns.Brain.Train, cause)
+    if okT and moved and E.Focused() then ns.Bus.Fire("StepChanged", E.Focused()) end
     E.Rewire()
     ns.Errors.Call("engine", E.AfterRefresh)
 end
@@ -736,7 +741,7 @@ function E.Rewire()
     end
     local poll = want.Position and E.CanTrack()
     if poll and not E.ticker then
-        E.ticker = Co.Ticker(0.25, function() ns.Errors.Call("engine", E.RefreshAll) end)
+        E.ticker = Co.Ticker(0.25, function() ns.Errors.Call("engine", E.RefreshAll, "tick") end)
     elseif not poll and E.ticker then
         E.ticker:Cancel()
         E.ticker = nil
@@ -751,9 +756,9 @@ function E.Rewire()
     end
 end
 
-function E.OnBus()
+function E.OnBus(ev)
     if not E.restored and GS.ready then return E.Restore() end
-    E.RefreshAll()
+    E.RefreshAll(ev)
 end
 for ev in pairs(ALWAYS) do
     ns.Bus.On(ev, E, E.OnBus, "engine", 60)
@@ -879,7 +884,9 @@ local function Act(method, ...)
             PushUndo({ guide = top, snap = before, label = text or StepLabel(top, cur) })
         end
         if text then UndoNotice(text) end
-        E.RefreshAll()
+        -- (live brain decision log: the player's own move; the ids are the ones Store already wrote, no lookups)
+        ns.Brain.Note(top, cur and cur.id, top.save.current, "player:" .. method)
+        E.RefreshAll("action")
         ns.Bus.Fire("StepChanged", g)
         -- v0.3 game data recording (Data\Gather.lua): what the player did on which step (the guide + step id only)
         -- (a Next on a step that isn't done counts as a skip; NotDoing with on = false is taking it back)
@@ -922,6 +929,7 @@ function E.Auto(top, method, arg, text, opts)
     local cur = top:Current()
     local ok = top[method](top, arg)
     if not ok then return false end
+    ns.Brain.Note(top, cur and cur.id, top.save.current, "auto:" .. method)   -- (decision log)
     opts = opts or {}
     local entry = { guide = top, snap = before, after = opts.after }
     if text then
@@ -929,7 +937,7 @@ function E.Auto(top, method, arg, text, opts)
     else
         PushUndo(entry)
     end
-    E.RefreshAll()
+    E.RefreshAll("action")
     local g = E.Focused()
     if g then ns.Bus.Fire("StepChanged", g) end
     if cur then ns.Bus.Fire("StepAction", "Auto" .. method, top.key, cur.id) end
@@ -956,6 +964,16 @@ function E.Undo()
         local ok, done = ns.Errors.Call("startat", ns.StartAt.Undo, u)
         return ok and done == true
     end
+    if u.kind == "fn" then
+        -- live brain S2 (Engine\Training.lua): a "Training first" / "Training waits" line taken back
+        undoToken = undoToken + 1
+        if ns.Notice then ns.Notice.Remove("undo") end
+        local ok, r = ns.Errors.Call("engine", u.fn)
+        E.RefreshAll("action")
+        local g = E.Focused()
+        if g then ns.Bus.Fire("StepChanged", g) end
+        return ok and r == true
+    end
     if u.kind == "chain" then
         -- v0.2.5: back to the finished guide (the joined guide stays saved, with its progress)
         local packId, routeId = u.from:match("^([^/]+)/(.+)$")
@@ -965,11 +983,13 @@ function E.Undo()
         if og then ns.Bus.Fire("StepChanged", og) end
         return og ~= nil
     end
+    local fromId = u.guide.save.current
     u.guide:Restore(u.snap)
     if u.after then ns.Errors.Call("engine", u.after, u.guide) end   -- v0.3 C8 (E.Auto)
+    ns.Brain.Note(u.guide, fromId, u.guide.save.current, "undo")   -- (decision log)
     undoToken = undoToken + 1
     if ns.Notice then ns.Notice.Remove("undo") end
-    E.RefreshAll()
+    E.RefreshAll("action")
     local g = E.Focused()
     if g then ns.Bus.Fire("StepChanged", g) end
     local s = u.guide:Current()

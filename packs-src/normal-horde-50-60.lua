@@ -68,8 +68,12 @@ return {
         cityTrain = {
             { id = "trn", type = "train", cond = "not class=DRUID",
               text = "Train the stronger versions of your spells at your class trainer in the city", src = "own" },
-            { id = "dru", type = "train", cond = "class=DRUID",
-              text = "Use Teleport: Moonglade to train at the druid trainer there, then come back", src = "own" },
+            -- (B10, the user on beta.6: "way is there no arrow for horde 1-20 step 61?": every step that sends you
+            -- somewhere carries a place) Loganaar, the druid trainer in Nighthaven, Moonglade
+            { id = "dru", type = "train", cond = "class=DRUID", npc = 12042, map = 1450, x = 52.5, y = 40.6,
+              why = "Druids train only in Moonglade on this side: the teleport there and back is the short way",
+              text = "Use Teleport: Moonglade to train at Loganaar, the druid trainer there, then come back",
+              src = "questie", seen = "2026-12", confirmed = false },
         },
     },
     routes = {
@@ -185,7 +189,7 @@ return {
             { include = "cityTrain", id = "az-trn", cond = "level>=52" },
             { id = "az-trn-next", type = "note", flags = { "optional" },
               text = "Next trainer stop: Orgrimmar again at about level 56, after Winterspring", src = "own" },
-                { id = "az-acc-4494", type = "accept", quest = 4494, cond = "level>=50", override = "not (done=32 or done=7732)", pre = { 32, 7732 }, npc = 7010, map = 1454, x = 56.3, y = 46.7, qname = "March of the Silithid", text = "Accept {quest} from Zilzibin Drumlore in the Cleft of Shadow (the hand-in is in Gadgetzan)", src = "questie", seen = "2026-11", confirmed = false },
+                { id = "az-acc-4494", type = "accept", quest = 4494, cond = "level>=50", override = "not (done=32 or done=7732)", pre = { 32, 7732 }, why = "Still in Orgrimmar (druids: back from the trainer in Moonglade)", npc = 7010, map = 1454, x = 56.3, y = 46.7, qname = "March of the Silithid", text = "Accept {quest} from Zilzibin Drumlore in the Cleft of Shadow (the hand-in is in Gadgetzan)", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "az-ti-91531", type = "turnin", quest = 91531, override = "not inlog=91531", npc = 4485, map = 1454, x = 75.2, y = 34.2, xp = 5650, qname = "Revenge Exacted", text = "Hand in {quest} to Belgrom Rockmaul in the Valley of Honor", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "az-ti-3541", type = "turnin", quest = 3541, override = "not inlog=3541", npc = 8659, map = 1454, x = 55.5, y = 34.1, xp = 2550, qname = "Delivery to Jes'rimon", text = "Hand in {quest} to Jes'rimon", src = "questie", seen = "2026-11", confirmed = false },
             { id = "az-wlk-fly-rat", type = "fly", cond = "class=WARLOCK", override = "not ready=1805", map = 1413, x = 63.1, y = 37.2, why = "Warlocks: Ratchet is on the way to Gadgetzan, and Strahad takes the rod", text = "Fly from Orgrimmar to Ratchet", src = "questie", seen = "2026-12", confirmed = false },
@@ -406,7 +410,7 @@ return {
                 { id = "uc2-fly", type = "fly", map = 1454, x = 45.2, y = 63.8, why = "Orgrimmar: the claw hand-in and the zeppelin", text = "Fly from Everlook to Orgrimmar", src = "questie", seen = "2026-11", confirmed = false },
                 { id = "uc2-ti-4300", type = "turnin", quest = 4300, override = "not inlog=4300", npc = 8659, map = 1454, x = 55.5, y = 34.1, xp = 5100, qname = "Bone-Bladed Weapons", text = "Hand in {quest} to Jes'rimon", src = "questie", seen = "2026-11", confirmed = false },
             { include = "cityTrain", id = "uc2-trn" },
-            { id = "uc2-war-acc-8417", type = "accept", quest = 8417, cond = "class=WARRIOR and level>=50", npc = 3354, map = 1454, x = 80.4, y = 32.4, text = "Accept {quest} from Sorek in the Valley of Honor (the Fallen Hero comes later)", src = "questie", seen = "2026-12", confirmed = false },
+            { id = "uc2-war-acc-8417", type = "accept", quest = 8417, cond = "class=WARRIOR and level>=50", why = "Still in Orgrimmar (druids: back from the trainer in Moonglade)", npc = 3354, map = 1454, x = 80.4, y = 32.4, text = "Accept {quest} from Sorek in the Valley of Honor (the Fallen Hero comes later)", src = "questie", seen = "2026-12", confirmed = false },
             { id = "uc2-rog-acc-8233", type = "accept", quest = 8233, cond = "class=ROGUE and level>=50", npc = 3328, map = 1454, x = 43.9, y = 54.6, text = "Accept {quest} from Ormok in the Cleft of Shadow (Ravenholdt is in Alterac, next)", src = "questie", seen = "2026-12", confirmed = false },
                 { id = "uc2-zep", type = "ride", leg = "orgrimmar>undercity", why = "Back to the Eastern Kingdoms: the Plaguelands quests fit 53-56, Mount Hyjal and Silithus need 54 and come last", text = "Ride the Orgrimmar zeppelin over to the Undercity", src = "own" },
                 { id = "uc2-ti-4293", type = "turnin", quest = 4293, override = "not inlog=4293", npc = 10136, map = 1458, x = 47.4, y = 73.4, xp = 5100, why = "The Undercity: the apothecaries' hand-ins", qname = "A Sample of Slime...", text = "Hand in {quest} to Chemist Fuely in the Apothecarium", src = "questie", seen = "2026-11", confirmed = false },

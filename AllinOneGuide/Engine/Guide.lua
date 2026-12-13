@@ -974,10 +974,20 @@ function Guide:CheckQuest()
     end
 end
 
--- Re-evaluates; returns true when the current step changed.
+-- Re-evaluates; returns true when the current step changed. The bookkeeping (goals, level / item waits) is here; what
+-- comes next is decided by the live brain (Engine\Brain.lua Brain.Decide, today's rules unchanged).
 function Guide:Refresh()
-    if self.needsLoad then self:Load() end
+    local loaded = self.needsLoad
+    if loaded then self:Load() end
     local before = self:CurrentId()
+    local Brain = ns.Brain
+    if loaded then
+        if before then Brain.Note(self, nil, before, "load") end
+    elseif self.brainShown ~= before then
+        -- (decision log) the shown step changed since the last note without a move: Current() is live, so a
+        -- background goal done or come due shows another step at once
+        Brain.Note(self, self.brainShown, before, "goal")
+    end
     -- drop finished background goals
     for k = #self.bg, 1, -1 do
         local s = self:Step(self.bg[k])
@@ -1052,29 +1062,22 @@ function Guide:Refresh()
         end
         if not next(self.backQuests) then self.backQuests = nil end
     end
+    local wasPinned = self.pinned
     if self.pinned then
         local s = self:Step(self.pos)
         if not s or (not self.pinDone and self:Done(s)) then self.pinned = false end
     end
-    -- 2026-12-06: the player did a step ahead while the guide waited on the way there: on to it (a pick lets go too)
-    local ahead = self:DoneAhead()
-    if ahead then self.pos, self.pinned = ahead, false end
-    -- (2026-12-11 arrival plan part 3) a goto left behind on the way to the next place: reached (Advance moves on)
-    self:PassedIt()
-    if not self.pinned then
-        self:CheckQuest()
-        self:Advance()
-        self:CheckQuest()
-        if self.levelBack then self:LevelLeave() end   -- Advance may have moved far away: drop it at once
-    end
-    -- what the steps ahead look like at the (new) position: a change from here on moves the guide on
-    local again = self:DoneAhead()
-    if again then
-        self.pos, self.pinned = again, false
-        self:Advance()
-    end
+    -- what's next (the live brain; until 2026-12-12 these rules were written out here, in the same order):
+    -- a step ahead done while waiting on the way there (DoneAhead), a goto passed on the way (PassedIt), the quest
+    -- gone (CheckQuest), on to the next stop (Advance), a step ahead done seen from the new position (DoneAhead again)
+    local why = Brain.Decide(self)
     self:Store()
-    return before ~= self:CurrentId()
+    local after = self:CurrentId()
+    if before ~= after then
+        Brain.Note(self, before, after, why or (wasPinned and not self.pinned and "unpin") or "goal")
+    end
+    self.brainShown = after
+    return before ~= after
 end
 
 -- ------------------------------------------------------------------ the player's actions
@@ -1201,6 +1204,11 @@ end
 -- the filled values (the window colours quest names); plain text without it.
 function Guide:Text(step, wrap)
     local L = ns.L
+    -- (live brain S2) a class train step names what is waiting and what the money pays for, live
+    if step.type == "train" and ns.Training then
+        local live = ns.Training.Text(step)
+        if live then return live end
+    end
     local text = (ns.Locale.code == "daDK" and step.da) or step.text
     if not text then text = L[ST.Get(step.type).text] end
     if text:find("{", 1, true) then

@@ -1701,18 +1701,22 @@ end
 function SR.Plan(t, map, x, y, indoors, fromRoom, minK)
     SR.stats.plans = SR.stats.plans + 1
     if not (type(t) == "table" and Num(t.map) and Num(t.x) and Num(t.y)) then return nil, "notarget" end
-    local job, args
-    -- (2026-12-11, corpse run) a ghost's own trail: the trail walk first (PlanBase), kept when it is a "walk"
-    if t.trail then
-        local route, how = PlanBase(t, map, x, y, indoors, fromRoom, minK)
-        if route and how == "walk" then return SR.RampFix(route, map, x, y), how end
-    end
+    local job, args, live
+    -- (2026-12-11, arrow-live-fix; the user: the arrow "wants me to go far back, even though there's plenty of open
+    -- field") the live walk from where you stand leads on every leg; a ghost's own trail (corpse run) is only a hint:
+    -- taken when the live walk can't get to the corpse (it ends short of it) or there is no live walk
     if t.via == nil and SR.On() then
         local startRoom = fromRoom or (Ready() and SR.RoomAt(map, x, y, indoors)) or nil
         local goalRoom = type(t.room) == "string" and SR.rooms[t.room] and t.room or SR.RoomAt(t.map, t.x, t.y, nil)
         local route
         route, job, args = LivePlan(t, map, x, y, startRoom, goalRoom)
-        if route then return route, "live", job, args end
+        if route and not (t.trail and job and job.partial) then return route, "live", job, args end
+        live = route
+    end
+    if t.trail then
+        local route, how = PlanBase(t, map, x, y, indoors, fromRoom, minK)
+        if route and how == "walk" then return SR.RampFix(route, map, x, y), how, job, args end
+        if live then return live, "live", job, args end
     end
     local route, how = PlanBase(t, map, x, y, indoors, fromRoom, minK)
     return SR.RampFix(route, map, x, y), how, job, args

@@ -28,7 +28,9 @@ local LW = {
     ADDON = "AllinOneGuide_WalkMap",
     FORMAT = 3,          -- the data format read (tools\import\walkmap.lua WM.FORMAT)
     TILE_MAX = 160,      -- unpacked tiles kept (4 KB each)
-    OFF_ROAD = 1.25,     -- a yard off the road
+    -- a yard off the road (2026-12-11, the user's pick "Road if only a bit longer (Recommended)": the road when it is at
+    -- most about 15 % longer than the open-field way - safer, fewer mobs; the open field when clearly shorter; was 1.25)
+    OFF_ROAD = 1.15,
     WATER = 3.75,        -- a yard swum (round 12: 3 x OFF_ROAD, so water is 3 x dearer than the land beside it, as the
                          -- walking grid's own rule; at 3 the walk swam along a Silverpine shore past a dry strip)
     ROOF = 6,            -- a yard under a roof (inside a house; not the building you start in or go into)

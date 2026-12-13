@@ -74,6 +74,29 @@ local ST = {
     -- every way into the cell ahead is blocked (LW.BlockAround), and after STILL_AGAIN_MAX re-routes there no more
     -- (the next one waits until you moved off)
     STILL_AGAIN = true, STILL_AGAIN_YD = 3, STILL_AGAIN_MAX = 4,
+    -- (2026-12-12, stuck rows 165 / 168-170: Felwood fer-obj-2970 - pinned in a pocket a few yards wide, every stuck
+    -- re-route led to another point of the same pocket (3 first points in turn, ~75 re-routes in 6 min, each a new long
+    -- walk search: the search ran without a break) within STILL_AREA_YD of the first stuck re-route for one target, a
+    -- re-route that leads to a point an earlier one there already led to is a repeat; each repeat doubles the pinned
+    -- time before the next stuck re-route (STILL_S x 2, 4, 8 - at most 2^STILL_AREA_MAX), so the search rests. Reset
+    -- when you are that far from it or a new target. (A hard stop after 6 re-routes, or after 3 repeats, cost wish_walk
+    -- 30-40 "goal not reached" - test runs 20261212-083722-46a5 / 084430-7aa3: repeated re-routes do help in the end.)
+    STILL_AREA = true, STILL_AREA_YD = 15, STILL_AREA_MAX = 3,
+    -- (2026-12-12, B03 "it still wants me to go inside a wall") the walk's first point: never one you can't walk to
+    -- straight from where you stand when the one before it can be (FIRST_SEES, Chain); a first point diagonally next to
+    -- your cell across a corner the walking map marks blocked: the open side cell's middle first (FIRST_SIDE, SidePoint)
+    -- (FIRST_SIDE measured in test run 20261212-074554-347e: wander 148 -> 157 FAIL walks, jumps 2 -> 8 - the side
+    -- point comes and goes between the quick and the found walk; off until that is solved)
+    -- (FIRST_SEES alone: wander 144 -> 148, dk-obj-376 not fixed - test run 20261212-075926-39f6)
+    FIRST_SEES = false, FIRST_SIDE = true,
+    -- (2026-12-12, B03 dk-obj-376 "fights" / "skip ahead": the stage held was worked out where you could walk to it
+    -- straight; then you went another way - chasing a mob, your own way round - and from where you stand now the
+    -- walking map has a wall in that straight line, but nothing re-planned until you were pinned 4 s) SEE_AGAIN: once
+    -- you moved SEE_AGAIN_YD from where the held stage was last looked at, it is looked at again; a stage you could
+    -- walk to straight before and can't now = the chain built again from here (only on that change, so a stage that
+    -- was never in view - no walking map, a K1 point - never re-plans on every few yards). Turning points and the goal
+    -- within SEE_AGAIN_FAR yd; not doors / ramps / rides (their own rules).
+    SEE_AGAIN = true, SEE_AGAIN_YD = 3, SEE_AGAIN_FAR = 120, SEE_AGAIN_SHARE = 0.5,
     -- (2026-12-11, routing E; the user: "Yes, only when pinned (Recommended)") a stuck or floor turn that starts while
     -- you are pinned against a wall (running, moving under PIN_SHARE of your speed since the last read) never sweeps
     -- the arrow into that wall: when the short way round shows the wall, it turns the other way round (if that way
@@ -256,6 +279,50 @@ local function AroundRoom(player, p, roomId)
 end
 ST.AroundRoom = AroundRoom
 
+-- (2026-12-12, B03 FIRST_SIDE: dk-obj-376 "at the step" / "from the last step" - the walk's first point is the cell
+-- diagonally next to yours and the straight line from where you stand to it is not walkable on the walking map (it
+-- cuts the corner of a cell with a wall), so the arrow aimed into that wall) first the middle of the side cell the
+-- line can be walked through: straight from you to it, and straight on from it to the walk's point. nil = none needed
+-- or none found (the walk's own point leads, as before).
+local function SidePoint(job, player, cp, px, py, p, InView)
+    local LW, SR = ns.LiveWalk, ns.SmartRoute
+    if not (job and job.D and job.V and LW and LW.Sees and LW.Clear and LW.Cell and LW.Mid and LW.NL and SR and SR.ToMap
+        and p and cp and cp == job.cont) then return nil end
+    if InView(p) then return nil end
+    local cq, qx, qy = ns.Geo.World(p.map, p.x, p.y)
+    if cq ~= cp then return nil end
+    local D = job.D
+    local gx, gy = LW.Cell(D, px, py)
+    local tx, ty = LW.Cell(D, qx, qy)
+    local dx, dy = tx - gx, ty - gy
+    if math.abs(dx) ~= 1 or math.abs(dy) ~= 1 then return nil end
+    local set = job.cellSet
+    if not set then return nil end
+    local lb = job.cellLayer and job.cellLayer[tx * job.GY + ty]
+    local tfx, tfy = (qx - D.x0) / D.cs, (qy - D.y0) / D.cs
+    local best, bestL
+    for _, o in ipairs({ { gx + dx, gy }, { gx, gy + dy } }) do
+        local sx, sy = LW.Mid(D, o[1], o[2])
+        -- (from you: your own level, as InView; on from the side cell: any surface of it)
+        local ok1, v1 = pcall(LW.Sees, job, px, py, sx, sy)
+        if ok1 and v1 then
+            local on = false
+            for l = 0, LW.NL(job.V, o[1], o[2]) - 1 do
+                local ok2, v2 = pcall(LW.Clear, job, o[1] + 0.5, o[2] + 0.5, tfx, tfy, set, 0, l, lb)
+                if ok2 and v2 then on = true break end
+            end
+            if on then
+                local l = math.sqrt((sx - px) ^ 2 + (sy - py) ^ 2) + math.sqrt((qx - sx) ^ 2 + (qy - sy) ^ 2)
+                if not bestL or l < bestL then best, bestL = { sx, sy }, l end
+            end
+        end
+    end
+    if not best then return nil end
+    local mx, my = SR.ToMap(player.map, cp, best[1], best[2])
+    if not mx then return nil end
+    return { map = player.map, x = mx, y = my, r = 3, walk = true, detour = true, lw = job, tight = true, side = true }
+end
+
 -- strict (2026-12-11, routing B: after a stuck re-route 27-29 of ~50 aims were a later walk point you can't walk to
 -- straight - the first one was within LEAD_MIN or "passed" - so the arrow pointed back into the wall): a walk point is
 -- skipped only when the one after it can be walked to straight from here (ST.STUCK_STRICT)
@@ -290,16 +357,23 @@ local function Chain(route, player, room, strict)
         -- (the nearest one behind a wall: back along the walk to one you can walk to; Org 40-50: never arrive 30 -> 27,
         -- wander 295 -> 291 FAIL lines. Also checking the "past it" step below made wander worse: +12 jumps)
         while first > 1 and not InView(lead[first]) do first = first - 1 end
+        -- (2026-12-12, B03 FIRST_SEES: dk-obj-376 "fights" - the walk's first point was your own cell's middle 4 yd
+        -- off, you stood "past it", so the arrow aimed at the next point across a wall the walking map marks) a point
+        -- you can walk to straight is never left for one you can't
+        local keepSeen = strict or ST.FIRST_SEES
+        local function Hidden(q)
+            return keepSeen and not InView(q) and (strict or InView(lead[first]))
+        end
         if best and first < #lead then
             -- the nearest point: on to the next one when you are already past it (nearer the next than it is)
             local dn, pn = Yards(player, lead[first + 1]), Yards(lead[first], lead[first + 1])
-            if dn and pn and dn < pn and not (strict and not InView(lead[first + 1])) then first = first + 1 end
+            if dn and pn and dn < pn and not Hidden(lead[first + 1]) then first = first + 1 end
         end
         while first and lead[first] do
             local d = Yards(player, lead[first])
             if d and d > ST.LEAD_MIN then break end
             -- (strict: a near point stays when the one after it is behind a wall from here)
-            if strict and not InView(lead[first + 1] or nextStage) then break end
+            if Hidden(lead[first + 1] or nextStage) then break end
             first = first + 1
         end
         if first and not lead[first] then first = nil end
@@ -320,6 +394,12 @@ local function Chain(route, player, room, strict)
             if cp and cp == cn and cp == job.cont and LW.Sees(job, px, py, nx, ny) then first = nil end
         end
         if first then
+            local side = ST.FIRST_SIDE and SidePoint(job, player, cp, px, py, lead[first], InView)
+            if side then
+                side.after = lead[first]
+                out[#out + 1] = side
+                ST.stats.firstSide = (ST.stats.firstSide or 0) + 1
+            end
             for j = first, #lead do
                 local p = lead[j]
                 -- (the last one right by the next stage is no turn of its own)
@@ -426,9 +506,22 @@ local function SkipRamps(n, passed, player)
     end
 end
 
+-- (2026-12-12, FIRST_SIDE: wander jumps 2 -> 8 - a side point came in one chain and not the next) the side point and
+-- the walk point after it count as one stage: a new chain that agrees but for the side point keeps the held stage.
+-- chain from index i, cur = the stage held; changes the chain in place
+local function SideAgree(chain, i, cur)
+    if not (ST.FIRST_SIDE and cur and chain and chain[i]) then return end
+    if chain[i].side and not cur.side and chain[i + 1] and Same(chain[i + 1], cur) then
+        table.remove(chain, i)
+    elseif cur.side and not chain[i].side and cur.after and Same(chain[i], cur.after) then
+        table.insert(chain, i, cur)
+    end
+end
+
 -- A new chain from here; the stage held now is kept when the new chain starts with it.
 local function Rebuild(old, t, player, indoors, room, why)
     local st = Build(t, player, indoors, room, why)
+    if why ~= "stuck" then SideAgree(st.route, st.i, old.route and old.route[old.i]) end
     -- never back to a stage passed on the way to this target
     while st.route[st.i + 1] and old.passed and st.route[st.i].id and old.passed[st.route[st.i].id] do st.i = st.i + 1 end
     SkipRamps(st, old.passed, player)
@@ -525,6 +618,26 @@ local function Reached(p, player)
     return d <= r
 end
 
+-- (SEE_AGAIN) the stage p walkable straight from where you stand on the walking map: true / false, nil = not known
+-- (no walking map here, another continent, a door / ramp / ride, too far)
+local function StageSees(st, p, player, pc, pwx, pwy)
+    local LW = ns.LiveWalk
+    if not (p and LW and LW.Sees) or p.id or p.ramp or p.gapFar or not (p.detour or p.goal) then return nil end
+    local d = Yards(player, p)
+    if not d or d > ST.SEE_AGAIN_FAR then return nil end
+    local job = p.lw or st.route.lw
+    if p.goal and not (job and job.cont == pc) and LW.Ctx then
+        local ok, j = pcall(LW.Ctx, pc)
+        job = ok and j or nil
+    end
+    if not (job and job.cont == pc) then return nil end
+    local cq, qx, qy = ns.Geo.World(p.map, p.x, p.y)
+    if cq ~= pc then return nil end
+    local ok, v = pcall(LW.Sees, job, pwx, pwy, qx, qy)
+    if not ok then return nil end
+    return v ~= false
+end
+
 -- Yards left along the chain (you -> the stage -> ... -> the goal)
 local function Left(st, player)
     local sum, prev = 0, player
@@ -545,7 +658,7 @@ function ST.Reset()
     if SR and SR.state and SR.state.steady then SR.state = nil end
     -- (2026-12-11, routing E) every piece of the steady arrow's session memory: the offline walks call it per walk
     -- (a STILL_AGAIN / STILL_GOAL count from the walk before at the same spot and target changed this walk's verdict)
-    ST.shown, ST.stillGoal, ST.stillAgain, ST.heldFor, ST.pinLast = nil, nil, nil, nil, nil
+    ST.shown, ST.stillGoal, ST.stillAgain, ST.heldFor, ST.pinLast, ST.stillArea = nil, nil, nil, nil, nil, nil
 end
 
 local function Bump(k, n) ST.stats[k] = (ST.stats[k] or 0) + (n or 1) end
@@ -788,6 +901,7 @@ function ST.Aim(t, map, x, y)
             if ok and route then
                 local chain = Chain(SR.RampFix(route, map, x, y), player, st.room, ST.STUCK_STRICT and st.why == "stuck")
                 Corner(chain, player, st.room)
+                SideAgree(chain, 1, st.route[st.i])
                 -- (phase 8) the found walk's first stage is the one just reached (you stepped off it while it was
                 -- found): already done, the walk goes on from its next one
                 local back = st.route[st.i - 1]
@@ -885,6 +999,35 @@ function ST.Aim(t, map, x, y)
         st.i = st.i + 1
         moved = true
     end
+    -- (SEE_AGAIN, B03) the stage held: still walkable straight from here? Lost from view since it was last looked at
+    -- (you went another way) = built again from here
+    if ST.SEE_AGAIN and not moved and not combat and not arrived then
+        local p = st.route[st.i]
+        local here = { map = player.map, x = player.x, y = player.y }
+        local walked = p and st.seeFor == p and Yards(player, st.seeP) or 0
+        if st.seeFor ~= p then
+            st.seeFor, st.seeP, st.seeOk, st.seeD = p, here, StageSees(st, p, player, pc, pwx, pwy), Yards(player, p)
+        elseif walked >= ST.SEE_AGAIN_YD then
+            local v = StageSees(st, p, player, pc, pwx, pwy)
+            local dNow, dWas = Yards(player, p), st.seeD
+            st.seeP, st.seeD = here, dNow
+            -- (only when you went another way - not nearer the stage by SEE_AGAIN_SHARE of what you walked: following
+            -- the arrow, a line the walking map loses for a moment (its floor tracker, a roof cell) re-planned and
+            -- flipped the hint text back and forth - test run 20261212-124539-42e5: wander text flicker 5 -> 19)
+            local off = not (dNow and dWas) or (dWas - dNow) < ST.SEE_AGAIN_SHARE * walked
+            if st.seeOk == true and v == false and off then
+                Bump("seeAgain")
+                st = Rebuild(st, t, player, indoors, RoomHere(map, x, y, indoors, st.room), "see")
+                local np = st.route[st.i]
+                st.seeFor, st.seeP, st.seeOk, st.seeD = np, here, StageSees(st, np, player, pc, pwx, pwy), Yards(player, np)
+                if np ~= p then ease = "see" end
+                SR.state = st
+            elseif not (st.seeOk == true and v == false) then
+                -- (lost while you head for it: still counted as seen, so going another way from here re-plans)
+                st.seeOk = v
+            end
+        end
+    end
     -- blocked (2026-12-07, Orgrimmar 40-50 step 1: a turning point the walking map takes for open ground behind a wall
     -- corner): trying to move for BLOCKED_S s without getting BLOCKED_GAIN yd nearer the stage, out of combat = the
     -- chain is built again from here (the same stage stays when the new walk agrees: no swap)
@@ -927,6 +1070,9 @@ function ST.Aim(t, map, x, y)
     -- (STILL_AGAIN: the same spot, re-routed STILL_AGAIN_MAX times already: no more until you moved off it)
     local sa = ST.STILL_AGAIN and ST.stillAgain
     if sa and not (sa.key == st.key and (Yards(player, sa.at) or 1e9) <= ST.STILL_AGAIN_YD) then sa = nil end
+    -- (STILL_AREA: repeats of stuck re-routes for this target round here: the next one waits longer)
+    local sar = ST.STILL_AREA and ST.stillArea
+    if sar and not (sar.key == st.key and (Yards(player, sar.at) or 1e9) <= ST.STILL_AREA_YD) then sar = nil end
     if ST.STILL and (dsp or gsp) and not combat and not moved and not arrived and st.stillFor ~= sp
         and not (sa and sa.n >= ST.STILL_AGAIN_MAX) then
         local _, cur = nil, nil
@@ -934,8 +1080,12 @@ function ST.Aim(t, map, x, y)
         local sp0 = st.stillP
         if not (cur and cur > 0) or not sp0 or (Yards(player, sp0) or 0) > ST.STILL_YD then
             st.stillP, st.stillAt = { map = player.map, x = player.x, y = player.y }, Now()
-        elseif Now() - (st.stillAt or Now()) >= ST.STILL_S then
+        elseif Now() - (st.stillAt or Now()) >= ST.STILL_S * (sar and 2 ^ math.min(sar.n, ST.STILL_AREA_MAX) or 1) then
             ST.stats.still = (ST.stats.still or 0) + 1
+            if ST.STILL_AREA and not sar then
+                sar = { key = st.key, n = 0, pts = {}, at = { map = player.map, x = player.x, y = player.y } }
+                ST.stillArea = sar
+            end
             -- (2026-12-11) once per stage: the step you ran into is remembered (LW.Block, as the walking arrow's
             -- stuck rule) so the new walk goes round it
             st.stillFor = sp
@@ -973,6 +1123,18 @@ function ST.Aim(t, map, x, y)
             local old = st
             st = Rebuild(st, t, player, indoors, RoomHere(map, x, y, indoors, st.room), "stuck")
             DropStuck(st, old, sp, player)
+            -- (STILL_AREA) a re-route here that leads to a point one before already led to is a repeat
+            if sar then
+                local np = st.route[st.i]
+                local seen = false
+                for _, q in ipairs(sar.pts) do if np and Same(q, np) then seen = true break end end
+                if seen then
+                    sar.n = sar.n + 1
+                    Bump("stillArea")
+                elseif np then
+                    sar.pts[#sar.pts + 1] = np
+                end
+            end
             -- (the doubt moved the floor tracker: this chain is already built from the new level - no second re-route)
             local g2 = LW and LW.here and LW.here.cont == pc and LW.here.gen or nil
             if g2 and ST.STUCK_STRICT then st.levelGen = g2 end
