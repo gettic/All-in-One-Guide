@@ -21,7 +21,8 @@ return {
         -- normal-start-dunmorogh dm-acc-98321: a building (22 covered cells)
         { id = "dm-g456-522-in", map = 1426, x = 45.56, y = 52.24, r = 3, kind = "door", inside = "dm-g456-522",
           link = { "dm-g456-522-out" }, src = "spf", confirmed = false },
-        { id = "dm-g456-522-out", map = 1426, x = 45.40, y = 52.48, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 45.40,52.48: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dm-g456-522-out", map = 1426, x = 45.56, y = 52.48, r = 3, kind = "door",
           link = { "dm-g456-522-in" }, src = "spf", confirmed = false },
         -- normal-start-dunmorogh dm-obj-98321: a building (43 covered cells) - left out (round 13): the straight way from its door to the spot inside isn't walkable (walk_all)
         -- normal-start-dunmorogh dm-obj-312: a building (13 covered cells)
@@ -37,8 +38,12 @@ return {
         -- (2026-12-07, phase 9) normal-start-dunmorogh cv-trn-av4 (Anvilmar's class trainers): a building (50
         -- covered cells); same G18 rule (round 13 tool, arrow work phase 9); its north hall
         -- (priest / mage trainers, roofed z393-400 at 28.4-29.06, 66.08-66.9) added by hand from the same grid
+        -- (routing round 4, 2026-12-13, measured) a 2nd outside point at SPF's south step 28.75,69.70 made the bake
+        -- worse (normal-start-dunmorogh: no walk 1 -> 2, walks over themselves 0 -> 2): one outside point kept
         { id = "dm-g287-695-in", map = 1426, x = 28.75, y = 69.46, r = 3, kind = "door", inside = "dm-g287-695",
           link = { "dm-g287-695-out" }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) kept at 28.91,69.70: SPF's straight step 28.75,69.70 left 7 Coldridge legs with no
+        -- walk out of Anvilmar
         { id = "dm-g287-695-out", map = 1426, x = 28.91, y = 69.70, r = 3, kind = "door",
           link = { "dm-g287-695-in" }, src = "spf", confirmed = false },
     },

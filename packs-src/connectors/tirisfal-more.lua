@@ -37,7 +37,8 @@ return {
         -- (round 14) its south door: SPF's own step in, the shortest way from the trainer's spot out
         { id = "tir-g327-657-s-in", map = 1420, x = 32.16, y = 65.94, r = 3, kind = "door", inside = "tir-g327-657",
           link = { "tir-g327-657-s-out" }, src = "spf", confirmed = false },
-        { id = "tir-g327-657-s-out", map = 1420, x = 32.16, y = 66.21, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 32.16,66.21: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "tir-g327-657-s-out", map = 1420, x = 31.98, y = 65.94, r = 3, kind = "door",
           link = { "tir-g327-657-s-in" }, src = "spf", confirmed = false },
         -- normal-start-tirisfal br-ti-365: a building (9 covered cells)
         { id = "tir-g595-525-in", map = 1420, x = 59.47, y = 52.47, r = 3, kind = "door", inside = "tir-g595-525",
@@ -45,9 +46,15 @@ return {
         { id = "tir-g595-525-out", map = 1420, x = 59.64, y = 52.20, r = 3, kind = "door",
           link = { "tir-g595-525-in" }, src = "spf", confirmed = false },
         -- normal-start-tirisfal br-acc-358: a building (18 covered cells)
+        -- (routing round 4, 2026-12-13) the doorway opens south AND west (SPF: the door cell steps straight out onto
+        -- 61.05,51.94 and 60.88,51.67, same floor, open): two outside points, the graph takes the one on your side (br-acc-398
+        -- / br-ti-398 came from the west and hooked round the south point)
         { id = "tir-g611-517-in", map = 1420, x = 61.05, y = 51.67, r = 3, kind = "door", inside = "tir-g611-517",
-          link = { "tir-g611-517-out" }, src = "spf", confirmed = false },
-        { id = "tir-g611-517-out", map = 1420, x = 61.23, y = 51.41, r = 3, kind = "door",
+          link = { "tir-g611-517-out", "tir-g611-517-w-out" }, src = "spf", confirmed = false },
+        { id = "tir-g611-517-w-out", map = 1420, x = 60.88, y = 51.67, r = 3, kind = "door",
+          link = { "tir-g611-517-in" }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) was 61.23,51.41: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "tir-g611-517-out", map = 1420, x = 61.05, y = 51.94, r = 3, kind = "door",
           link = { "tir-g611-517-in" }, src = "spf", confirmed = false },
     },
     rooms = {

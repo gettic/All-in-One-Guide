@@ -21,12 +21,14 @@ return {
         -- normal-alliance-40-50 dar-ti-3022: a building (24 covered cells)
         { id = "tel-g558-917-in", map = 1438, x = 55.77, y = 91.68, r = 3, kind = "door", inside = "tel-g558-917",
           link = { "tel-g558-917-out" }, src = "spf", confirmed = false },
-        { id = "tel-g558-917-out", map = 1438, x = 55.77, y = 91.91, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 55.77,91.91: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "tel-g558-917-out", map = 1438, x = 55.93, y = 91.68, r = 3, kind = "door",
           link = { "tel-g558-917-in" }, src = "spf", confirmed = false },
         -- normal-start-teldrassil learn: a building (25 covered cells)
         { id = "tel-g553-565-in", map = 1438, x = 55.30, y = 56.49, r = 3, kind = "door", inside = "tel-g553-565",
           link = { "tel-g553-565-out" }, src = "spf", confirmed = false },
-        { id = "tel-g553-565-out", map = 1438, x = 55.30, y = 56.25, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 55.30,56.25: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "tel-g553-565-out", map = 1438, x = 55.15, y = 56.49, r = 3, kind = "door",
           link = { "tel-g553-565-in" }, src = "spf", confirmed = false },
         -- normal-start-teldrassil sg-ti-920: a building (27 covered cells) - left out (round 13): the straight way from its door to the spot inside isn't walkable (walk_all)
         -- normal-start-teldrassil tel-obj-483: a building (48 covered cells)

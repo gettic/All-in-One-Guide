@@ -433,6 +433,6 @@ ns.Theme.Register("Dark", {
 
     -- flags (true / false): what the theme's art already has
     -- (2026-12-11 arrow extras look polish) the arrived art (arrived.tga) has its own tick in the middle: no centre
-    -- dot on top of it, and only a plain ring (slot.arrivedBreath) breathes so the tick stays still
+    -- dot on top of it, and the badge breathes with alpha only (no scale) so the tick stays still
     ["flag.arrivedHasTick"] = true,
 })

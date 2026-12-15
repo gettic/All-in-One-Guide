@@ -21,10 +21,17 @@ return {
         -- (round 15) the crypt under it (z 105, the Sepulcher's lower hall, sp-pal-ti-91858): its own way down from the
         -- open ground on the south-west (z 126), SPF's step down at 42.82,41.20 -> 43.01,40.91 (the building's door
         -- above leads to the upper floor only)
+        -- (routing round 4, 2026-12-13) the crypt door shares the building's room (2-D outlines can't hold the crypt
+        -- apart: its ramp runs under the inn's main hall, sp-acc-493's NPC stands over it), so the graph took it for a
+        -- way into the whole building: the walk to the innkeeper (spf-bind) went down into the crypt and back out. Its
+        -- link now costs 150 yd each way: every goal of the building is led in by the north / east doors; the crypt
+        -- way stays in the graph only as the last way in
         { id = "sp-g428-409-crypt-in", map = 1421, x = 43.01, y = 40.91, r = 3, kind = "door", hint = "VIA_CRYPT_IN",
-          inside = "sp-g428-409", link = { "sp-g428-409-crypt-out" }, src = "spf", confirmed = false },
-        { id = "sp-g428-409-crypt-out", map = 1421, x = 42.82, y = 41.25, r = 3, kind = "door",
-          link = { "sp-g428-409-crypt-in" }, src = "spf", confirmed = false },
+          inside = "sp-g428-409", link = { { "sp-g428-409-crypt-out", cost = 150 } }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) was 42.82,41.25, inside the building's outline (the arrow took you for inside
+        -- already); now SPF's next open cell south (z 126), just outside it
+        { id = "sp-g428-409-crypt-out", map = 1421, x = 42.82, y = 41.48, r = 3, kind = "door",
+          link = { { "sp-g428-409-crypt-in", cost = 150 } }, src = "spf", confirmed = false },
         -- (round 18) its open east side (spf-acc-443, NPC 1952 at 43.5,40.9 z126): SPF's step from the first open spot
         -- 43.76,40.91 (z126) to 43.57,40.91 (z126, in the outline, no roof); the ground floor runs on to the north door
         { id = "sp-g428-409-east-in", map = 1421, x = 43.57, y = 40.91, r = 3, kind = "door", inside = "sp-g428-409",

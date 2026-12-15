@@ -21,12 +21,14 @@ return {
         -- durotar dur-acc-792: a building (17 covered cells)
         { id = "drt-g429-692-in", map = 1411, x = 42.91, y = 69.24, r = 3, kind = "door", inside = "drt-g429-692",
           link = { "drt-g429-692-out" }, src = "spf", confirmed = false },
-        { id = "drt-g429-692-out", map = 1411, x = 42.91, y = 69.02, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 42.91,69.02: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "drt-g429-692-out", map = 1411, x = 43.06, y = 69.24, r = 3, kind = "door",
           link = { "drt-g429-692-in" }, src = "spf", confirmed = false },
         -- durotar dur-obj-5441: a building (14 covered cells)
         { id = "drt-g431-711-in", map = 1411, x = 43.06, y = 71.05, r = 3, kind = "door", inside = "drt-g431-711",
           link = { "drt-g431-711-out" }, src = "spf", confirmed = false },
-        { id = "drt-g431-711-out", map = 1411, x = 43.06, y = 71.28, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 43.06,71.28: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "drt-g431-711-out", map = 1411, x = 43.21, y = 71.05, r = 3, kind = "door",
           link = { "drt-g431-711-in" }, src = "spf", confirmed = false },
         -- normal-horde-1-20 learn: a building (26 covered cells)
         { id = "drt-g533-426-in", map = 1411, x = 53.29, y = 42.60, r = 3, kind = "door", inside = "drt-g533-426",
@@ -46,7 +48,8 @@ return {
         -- normal-horde-1-20 dur-acc-99123: a building (6 covered cells)
         { id = "drt-g465-790-in", map = 1411, x = 46.52, y = 78.95, r = 3, kind = "door", inside = "drt-g465-790",
           link = { "drt-g465-790-out" }, src = "spf", confirmed = false },
-        { id = "drt-g465-790-out", map = 1411, x = 46.37, y = 78.95, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 46.37,78.95: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "drt-g465-790-out", map = 1411, x = 46.52, y = 79.18, r = 3, kind = "door",
           link = { "drt-g465-790-in" }, src = "spf", confirmed = false },
     },
     rooms = {

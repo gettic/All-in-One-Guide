@@ -21,12 +21,15 @@ return {
         -- normal-horde-20-30 gl-acc-96259: a building (17 covered cells)
         { id = "mul-g334-227-in", map = 1412, x = 33.36, y = 22.71, r = 3, kind = "door", inside = "mul-g334-227",
           link = { "mul-g334-227-out" }, src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13) one outside point on purpose: a 2nd one west at SPF's straight step 33.23,22.71
+        -- (the surface 1 yd under the door cell) made the rebaked walks of normal-horde-20-30 start there, run to this
+        -- point and fold back west (33.23,22.71 -> 33.36,22.91 -> 33.10,22.71): door hooks 3 -> 9. Put back.
         { id = "mul-g334-227-out", map = 1412, x = 33.36, y = 22.91, r = 3, kind = "door",
           link = { "mul-g334-227-in" }, src = "spf", confirmed = false },
         -- normal-start-mulgore learn: a building (17 covered cells)
         { id = "mul-g462-637-in", map = 1412, x = 46.17, y = 63.66, r = 3, kind = "door", inside = "mul-g462-637",
           link = { "mul-g462-637-out" }, src = "spf", confirmed = false },
-        { id = "mul-g462-637-out", map = 1412, x = 46.30, y = 63.66, r = 3, kind = "door",
+        { id = "mul-g462-637-out", map = 1412, x = 46.17, y = 63.46, r = 3, kind = "door",
           link = { "mul-g462-637-in" }, src = "spf", confirmed = false },
         -- normal-start-mulgore nar-acc-96659: a building (12 covered cells)
         { id = "mul-g438-769-in", map = 1412, x = 43.84, y = 76.85, r = 3, kind = "door", inside = "mul-g438-769",

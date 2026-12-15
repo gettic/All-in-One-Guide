@@ -1,0 +1,21 @@
+# Known false alarms: packed walking-map data in AllinOneGuide_WalkMap/Danger.lua (19 findings, commits 1c5826d and c718753).
+# Only these exact findings are skipped; anything new still shows. Format: commit:file:rule:line
+1c5826dd4b70830f1d93a245c4c15b4a26eff873:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:1052
+1c5826dd4b70830f1d93a245c4c15b4a26eff873:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:17556
+1c5826dd4b70830f1d93a245c4c15b4a26eff873:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:3950
+1c5826dd4b70830f1d93a245c4c15b4a26eff873:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:638
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:1052
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:11821
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:17556
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:17579
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:17920
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:1986
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:2004
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:3950
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:4056
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:4086
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:4195
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:4712
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:638
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:663
+c7187534747b67f7024d04b6408f259a93e8cce2:AllinOneGuide_WalkMap/Danger.lua:generic-api-key:703

@@ -19,9 +19,14 @@ return {
         { id = "lch-g237-752-out", map = 1432, x = 23.96, y = 75.62, r = 3, kind = "door",
           link = { "lch-g237-752-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 lch-go-thelsamar: a building (6 covered cells)
+        -- (routing round 4, 2026-12-13) the doorway opens west AND north (SPF: the door cell z327 steps out onto
+        -- 36.66,47.05 z328 and 36.94,46.62 z326): two outside points, the graph takes the one on your side
         { id = "lch-g369-470-in", map = 1432, x = 36.94, y = 47.05, r = 3, kind = "door", inside = "lch-g369-470",
-          link = { "lch-g369-470-out" }, src = "spf", confirmed = false },
-        { id = "lch-g369-470-out", map = 1432, x = 36.94, y = 46.62, r = 3, kind = "door",
+          link = { "lch-g369-470-out", "lch-g369-470-n-out" }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) was 36.94,46.62: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "lch-g369-470-out", map = 1432, x = 36.66, y = 47.05, r = 3, kind = "door",
+          link = { "lch-g369-470-in" }, src = "spf", confirmed = false },
+        { id = "lch-g369-470-n-out", map = 1432, x = 36.94, y = 46.62, r = 3, kind = "door",
           link = { "lch-g369-470-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 lch-acc-385: a building (29 covered cells)
         { id = "lch-g817-635-in", map = 1432, x = 81.68, y = 63.50, r = 3, kind = "door", inside = "lch-g817-635",

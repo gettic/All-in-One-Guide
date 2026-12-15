@@ -215,11 +215,29 @@ local function SetActive(st, on)
     ns.Bus.Fire("HuntChanged", on and "start" or "stop")
 end
 
-function H.Reset()
+-- (2026-12-13, the user: "Only remember across /reload (Recommended, player's pick)") the loop's next point, kept over a
+-- /reload or a login (saved with the spot hunt's memory, Spots.lua SP.Save / SP.Load): H.lead { key, i, dir } - the
+-- loop goes on at that point when it starts again for the same step, instead of the nearest point (the one just
+-- walked past). Only the start point: the loop still starts only inside its area and hands back after LEAVE_POLLS.
+function H.Lead()
+    local st = H.state
+    if st and st.active and Num(st.i) then return { key = st.key, i = st.i, dir = st.dir } end
+    return H.lead
+end
+function H.SetLead(l)
+    if type(l) == "table" and type(l.key) == "string" and Num(l.i) and (l.dir == 1 or l.dir == -1) then
+        H.lead = { key = l.key, i = l.i, dir = l.dir }
+    else
+        H.lead = nil
+    end
+end
+
+-- pause: the arrow only looks elsewhere for a while (corpse / waypoint): a spot hunt's lead is kept (Spots.Reset)
+function H.Reset(pause)
     local st = H.state
     H.state = nil
     if st then SetActive(st, false) end
-    if ns.Spots then ns.Spots.Reset() end
+    if ns.Spots then ns.Spots.Reset(pause) end
 end
 
 -- "Point at the area centre" for this one target (arrow menu); a new target ends it.
@@ -257,6 +275,43 @@ local function Info(st)
         route = st.pts }
 end
 
+-- (2026-12-13, stuck rows 198 / 211-215, the same class as Spots.lua's off rule) the loop starts inside the step's
+-- radius, so it may stop only beyond the radius + LEAVE, and never while you walk to its point (that way got shorter
+-- than last read): a loop whose points lie more than LEAVE from the step's place flipped on and off at the circle
+H.FOLLOW_YD = 0.5
+-- (2026-12-13, round b13-198 MUST FIX 1; the user: "150 yd farther (Recommended, player's pick)") a hunt that leads
+-- you out lets go only once you are LETGO_YD farther from its target than the closest you got. Only reads where you
+-- moved count (standing, looting, mounting, a fight, CALM_S after a fight, dead or a ghost: never), and a read that
+-- walks the arrow's own way (the way's yards got shorter) never adds. Shared by Spots.lua (st = its state).
+--   H.Counts(st, moved, dt, inCombat, now) -> this read counts   H.Away(st, d, counted, following) -> yards away
+H.LETGO_YD, H.CALM_S, H.MOVED = 150, 5, 0.5
+function H.Counts(st, moved, dt, inCombat, now)
+    if inCombat then st.fightT = now return false end
+    if st.fightT and Num(now) and now - st.fightT < H.CALM_S then return false end
+    local Co = ns.Compat
+    if Co then
+        if type(Co.Dead) == "function" and Co.Dead() then return false end
+        if type(Co.Ghost) == "function" and Co.Ghost() then return false end
+    end
+    return Num(moved) and moved > 0 and moved >= H.MOVED * (Num(dt) and dt or 0) * 4 or false
+end
+function H.Away(st, d, counted, following)
+    if not Num(d) then return st.away or 0 end
+    if counted and not following and Num(st.awayD) then st.away = math.max(0, (st.away or 0) + d - st.awayD) end
+    st.awayD = d
+    return st.away or 0
+end
+-- (the loop keeps its own rule: no shipped loop step is in the row-198 class - every loop has a point within LEAVE of
+-- its step's place - and hunt_path's "leaving hands back after 2 reads" is its approved behaviour; round 3 measured)
+local function FollowOrNear(st, t, player)
+    local sd = st.spot and Yards(player, st.spot)
+    local r = Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS
+    local d = Yards(player, st.pts[st.i])
+    local following = d and st.offD and d < st.offD - H.FOLLOW_YD or false
+    st.offD = d
+    return (sd and sd <= r + H.LEAVE) or following
+end
+
 function H.Aim(t, map, x, y, source)
     local kind = t and (source == nil or source == "step") and H.On() and H.centreFor ~= t and H.Kind(t) or nil
     if kind == "spots" then
@@ -269,7 +324,7 @@ function H.Aim(t, map, x, y, source)
         return ns.Spots.Aim(t, map, x, y)
     end
     if kind ~= "loop" then
-        if H.state or (ns.Spots and ns.Spots.state) then H.Reset() end
+        if H.state or (ns.Spots and ns.Spots.state) then H.Reset(source ~= nil and source ~= "step") end
         return nil
     end
     if ns.Spots and ns.Spots.state then ns.Spots.Reset() end
@@ -282,6 +337,7 @@ function H.Aim(t, map, x, y, source)
         st = Load(t)
         H.state = st
         if not st then H.badFor = t return nil end
+        if H.lead and H.lead.key ~= st.key then H.lead = nil end   -- (another step's loop: forgotten)
     end
     st.target = t   -- the same step read again from the pack (a new frozen copy) keeps its place in the loop
     local player = { map = map, x = x, y = y }
@@ -301,14 +357,24 @@ function H.Aim(t, map, x, y, source)
         local spot = st.spot and Yards(player, st.spot)
         local r = Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS
         if (spot and spot <= r) or near <= st.r + H.ENTER then
-            Pick(st, player)
-            st.out = 0
+            local l = H.lead
+            H.lead = nil
+            if l and l.key == st.key and l.i >= 1 and l.i <= st.n then
+                -- (after a /reload: on at the point it led to, the way it went)
+                st.i, st.dir, st.off = l.i, l.dir, 0
+                local j = st.open and math.max(1, math.min(st.n, st.i - st.dir)) or (st.i - 1 - st.dir) % st.n + 1
+                st.prevPoint = j ~= st.i and st.pts[j] or nil
+                NewLap(st)
+            else
+                Pick(st, player)
+            end
+            st.out, st.offD = 0, nil
             SetActive(st, true)
         else
             st.prevPos = player
             return nil
         end
-    elseif near > H.LEAVE then
+    elseif not FollowOrNear(st, t, player) and near > H.LEAVE then
         st.out = st.out + 1
         if st.out >= H.LEAVE_POLLS then
             SetActive(st, false)
@@ -421,7 +487,7 @@ function H.Check()
     if not st then return end
     -- the same step read again from the pack (a new frozen copy, same key) keeps its place in the loop
     local same = A and A.target ~= nil and (A.target == st.target or Key(A.target) == st.key)
-    if st and not (same and (A.source == nil or A.source == "step")) then H.Reset() end
+    if st and not (same and (A.source == nil or A.source == "step")) then H.Reset(true) end
 end
 ns.Bus.On("StepChanged", H, function()
     H.centreFor = nil

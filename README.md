@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window and a waypoint arrow. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.10.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.11.
 
 ## What you get
 
@@ -185,7 +185,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 - Settings > Arrow > "Arrow shows": Distance and time (default), Distance, or Time.
 - Settings > Arrow > "Distance": yards (default, the game's own unit) or meters.
 
-**Arrival.** When you get there, the arrow becomes an arrival mark with a thin ring that gently breathes round it, one ripple goes out, and "You're there in 0:42" shows for 5 seconds, then "You're there". With General > "Stop flashing and pulsing" the ring stays still.
+**Arrival.** When you get there, the arrow becomes an arrival mark that gently fades in and out, one ripple goes out, and "You're there in 0:42" shows for 5 seconds, then "You're there". With General > "Stop flashing and pulsing" the mark stays still.
 
 **More on the arrow.**
 
@@ -215,7 +215,7 @@ Settings > Arrow > "Arrow" (also "Arrow: ..." in the arrow's right-click menu) p
 | Straight | Points straight at the goal. |
 
 - While it leads to a door, cave mouth, gate or a point on the way, the arrow has the same red-to-green colour as everywhere else (red when facing away, green when on course). Under it is a line like "Through the abbey door". "+2" at the end of that line means two more doors, lifts or caves follow.
-- The arrow always says where it leads under the distance, for example "To spawn spot 1 of 12" or the step's own text.
+- The arrow always says where it leads under the distance, for example "To the nearest spawn spot" or the step's own text.
 - The arrow turns smoothly: small changes ease in, a big turn shows at once. Your own turning is never slowed.
 - The arrow gives one short pulse when you pass a door (not with "Stop flashing and pulsing", and not when it points straight).
 - "Point straight at the goal" in the arrow's right-click menu turns it off for that one spot.
@@ -223,7 +223,7 @@ Settings > Arrow > "Arrow" (also "Arrow: ..." in the arrow's right-click menu) p
 
 **Walking map.** The arrow plans the walk from where you stand, every time you move. It never leads you back to where a walk started. The map is the `AllinOneGuide_WalkMap` addon (see [Install](#install); it loads while the loading screen is up). It knows several levels (a bridge and the road under it, a cave under a hill, a ledge), follows which level you are on, and leads into the building or cave a goal is in. If the folder is missing, turned off or doesn't match the guide's version, the guide says so once per login in chat (not again after a `/reload`) and the arrow points straight. `/aog selftest` shows the map's state.
 
-**Round obstacles.** The arrow leads round houses, fences, walls, cliffs and water. The line under it says what to do: "Go around", "Follow the path up", "Follow the path down" or "Swim across". It notices at once when you run into something or slide along it, and plans again. It never cuts a corner onto a ledge. While a long walk is still being worked out, it leads round a hut right beside you. While you follow a walk it keeps it: a new way takes over only when it is clearly shorter (at least 30 yd).
+**Round obstacles.** The arrow leads round houses, fences, walls, cliffs and water. The line under it says what to do: "Go around", "Follow the path up", "Follow the path down" or "Swim across". When you run into something and get stuck, it plans again after a second or two. It never cuts a corner onto a ledge. While a long walk is still being worked out, it leads round a hut right beside you. While you follow a walk it keeps it: a new way takes over only when it is clearly shorter (at least 30 yd).
 
 **Danger.** In every mode the arrow walks round towns and guard posts of the other faction and round camps of creatures well above your level and elites. It goes by your real standing with each faction and by how creatures react to you this session. It never shows an alert.
 
@@ -280,13 +280,15 @@ Setting: Settings > Arrow > "Smart travel" (on by default), also in the arrow's 
 
 ### Mob areas
 
-- On kill and collect steps the arrow leads you round the spots where the mobs spawn, in a fixed order. It says "Spawn spot 3 of 12". A spot is cleared when you get within 20 yd of it, and the arrow moves on to the next one at once. Spots under a roof (inside houses) are left out. A way between spots never runs through a house or wall: the arrow goes round, or points at the door first ("Spawn spot 3 of 12: Go around"). The path line follows it, and on the map and minimap the rest of the round shows as a dotted line ahead of the spot you are led to.
+- On kill and collect steps the arrow leads you round the spots where the mobs spawn, nearest first. The line under it shows your quest's own count, for example "Scavenger Paw: 3 of 6". A spot is cleared when you get within 20 yd of it, and the arrow moves on to the next one at once. Spots under a roof (inside houses) are left out. A way between spots never runs through a house or wall: the arrow goes round, or points at the door first ("Scavenger Paw: 3 of 6: Go around"). The path line follows it, and on the map and minimap the rest of the round shows as a dotted line ahead of the spot you are led to.
+- Spots the arrow finds no way to walk to are left out, unless that is all of them.
+- When the mobs are in the water, the arrow leads you to the shore next to them (up to 40 yd away) and says "Pull from the shore". When the next group of mobs is outside the step's circle, it says "To the next camp, outside the circle". In both cases your quest count shows on its own line below.
 - A cleared spot turns grey until its mobs respawn. The respawn time is an estimate, shown with "~".
 - Dots for the spots show on the world map and the minimap (Settings > Map pins: "Spawn spots on the world map" and "Spawn spots on the minimap", both on by default).
-- In combat the arrow keeps its spot.
-- Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spawn spots where it has none), Spawn spots (round the spawn spots in order, cleared ones skipped), or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
+- The arrow keeps its spot in combat, when you stop to loot, after a corpse run and after a `/reload`. It lets go once you walk about 150 yd farther away from it.
+- Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spawn spots where it has none), Spawn spots (round the spawn spots, nearest first, cleared ones skipped), or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
 - When every spot is cleared, the arrow says "All cleared: they respawn here in ~N min".
-- Loops so far: the Northshire kobolds (the camp and Echo Ridge), and the Valley of Trials boars and vile familiars.
+- Loops so far (only in the demo routes): the Northshire kobolds (the camp and Echo Ridge), and the Valley of Trials boars and vile familiars.
 - Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 686 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest, and "as you go" kill steps with no place of their own get an arrow to the spawn spots of the mobs you need. The rest are lone named mobs or zones without spawn data yet.
 - Spawn spots and respawn times come from CMaNGOS classic-db (GPL), and from Questie (GPL) for NPC positions, quest objectives and item drops, so WoW Forever's spawns may differ a little.
 

@@ -71,6 +71,17 @@ WM.DROP_WET = 7        -- ... into water only less than this many yd down (off a
 -- a layer, not a wall you slide along. false = no marks (the map as before)
 WM.CUT_MARK = true
 WM.CUT_BASE = 128
+-- (B13 option A, 2026-12-14: 116 of the surfaces at the 269 wall presses of bug_spots were pockets WM.LAND left out)
+-- a layer's step onto a next cell where the surface nearest in height (where a walker lands) is such a pocket is no
+-- step: the walk goes round it, never up onto a rock top / ledge with no way off (env AOG_WM_TRAP=0: off)
+WM.TRAP = os.getenv("AOG_WM_TRAP") ~= "0"
+-- (round 2) yd: a trap step is left out only where the floor the map's step lands on is this far above / below the
+-- pocket (env AOG_WM_TRAP_DZ; 0 = every trap step, as round 1); AOG_WM_TRAPLOG=<file>: one line per trap step found
+-- (map gx gy way z kept-z pocket-z), for picking the number. Measured (AOG_WM_TRAPLOG): gaps 2-30 yd, 46 % under 5 yd.
+-- Tried 5 yd (WM.SAME) in the offline tester: it gave back walls, while the A/B showed the cut was not what added the loops /
+-- detours (the camp changes were) - so every trap step stays cut (0)
+WM.TRAP_DZ = tonumber(os.getenv("AOG_WM_TRAP_DZ") or "") or 0
+WM.trapLog = os.getenv("AOG_WM_TRAPLOG") and io.open(os.getenv("AOG_WM_TRAPLOG"), "wb") or nil
 -- can node b (same cell) be walked to from node a within NEAR_STEPS steps, staying round the cell?
 local nearBuf = {}
 local function Near(W, st, k, a, b, gx, gy)
@@ -311,14 +322,17 @@ function WM.Extract(W, map, box, log)
         return v
     end
     WM.landCut = 0
+    -- (debug, WM.why = {}: node key -> why it has no layer of its own: island / buried / land / place / merge / cap)
+    local why = WM.why
     local function Kept(k, n)
         local c = comp[k] and comp[k][n] or 0
-        if not (c > 0 and keep[c] == true and not W:Buried(st, k, n)) then return false end
-        if WM.LAND > 0 and not Land(k, n) then WM.landCut = WM.landCut + 1 return false end
+        if not (c > 0 and keep[c] == true) then if why then why[key(k, n)] = "island" end return false end
+        if W:Buried(st, k, n) then if why then why[key(k, n)] = "buried" end return false end
+        if WM.LAND > 0 and not Land(k, n) then WM.landCut = WM.landCut + 1 if why then why[key(k, n)] = "land" end return false end
         if places[1] then
             local x, y = W:NodeWorld(st, k, n)
             for _, p in ipairs(places) do
-                if (x - p.x) ^ 2 + (y - p.y) ^ 2 <= p.r * p.r then return false end
+                if (x - p.x) ^ 2 + (y - p.y) ^ 2 <= p.r * p.r then if why then why[key(k, n)] = "place" end return false end
             end
         end
         return true
@@ -383,8 +397,9 @@ function WM.Extract(W, map, box, log)
                             into = gr break
                         end
                     end
-                    if into then into[#into + 1] = it.n into.g = into.g or it.g
-                    elseif #groups < WM.LAYERS then groups[#groups + 1] = { it.n, g = it.g, big = it.big, dm = it.dm } end
+                    if into then into[#into + 1] = it.n into.g = into.g or it.g if why then why[key(k, it.n)] = "merge" end
+                    elseif #groups < WM.LAYERS then groups[#groups + 1] = { it.n, g = it.g, big = it.big, dm = it.dm }
+                    elseif why then why[key(k, it.n)] = "cap" end
                 end
                 if #groups > 0 then
                     local idx = gx * GY + gy
@@ -506,12 +521,50 @@ function WM.Extract(W, map, box, log)
                                         end
                                     end
                                 end
-                                local mine
+                                local mine, mineZ
                                 if #cand > 0 then
                                     local p = W:PickStep(st, z, #cand, dx, dy, function(q)
                                         return floor(cand[q] / 100000), cand[q] % 100000
                                     end)
                                     mine = layerOf[cand[p]]
+                                    local mk, mn = floor(cand[p] / 100000), cand[p] % 100000
+                                    W.PG.grid(st, mk)
+                                    mineZ = st.z[mk][mn + 1]
+                                    W.PG.grid(st, k)
+                                end
+                                -- (B13 option A, WM.TRAP) where a walker stepping that way lands on the surface
+                                -- nearest in height and that one is a pocket the map left out (no way back to the
+                                -- land: WM.LAND / WM.ISLAND), the step is a trap, not a way: none (and a cut mark)
+                                if WM.TRAP and mine and c1 > 0 then
+                                    local wb, wd, wz
+                                    for q = 1, c1 do
+                                        local tk, tn = floor(out1[q] / 100000), out1[q] % 100000
+                                        W.PG.grid(st, tk)
+                                        local ox, oy = W:Global(st, tk, tn)
+                                        if ox == tx and oy == ty then
+                                            local dz = abs(st.z[tk][tn + 1] - z)
+                                            if not wd or dz < wd then wb, wd, wz = out1[q], dz, st.z[tk][tn + 1] end
+                                        end
+                                    end
+                                    if wb and not layerOf[wb] then
+                                        local tk, tn = floor(wb / 100000), wb % 100000
+                                        local cc = comp[tk] and tn <= maxN[tk] and comp[tk][tn] or 0
+                                        local lt = land[tk]
+                                        if (cc > 0 and keep[cc] ~= true) or (lt and tn <= maxN[tk] and lt[tn] == 2) then
+                                            -- (round 2, WM.TRAP_DZ) only where the floor the map steps onto is far
+                                            -- above / below the pocket: a pocket about level with it is the same
+                                            -- ground's edge, the step stays
+                                            local gap = abs((mineZ or wz) - wz)
+                                            if WM.trapLog then
+                                                WM.trapLog:write(("%d %d %d %d %.1f %.1f %.1f\n"):format(map, gx, gy, d, z, mineZ or -1, wz))
+                                            end
+                                            if gap >= WM.TRAP_DZ then
+                                                mine, anyCut = nil, true
+                                                WM.traps = (WM.traps or 0) + 1
+                                            end
+                                        end
+                                    end
+                                    W.PG.grid(st, k)
                                 end
                                 if i == 1 then best = mine
                                 elseif mine ~= best then best = false end
@@ -547,7 +600,8 @@ function WM.Extract(W, map, box, log)
         end
         if log and gx % 256 == 255 then log(("map %d links: %d/%d, %.0f s"):format(map, gx - gx0 + 1, gx1 - gx0 + 1, os.clock() - t0)) end
     end
-    if log then log(("map %d done: %d links, %d drop steps, %d cells dropped (islands), %.0f s"):format(map, links, drops2, dropped, os.clock() - t0)) end
+    if log then log(("map %d done: %d links, %d drop steps, %d cells dropped (islands), %d trap steps left out (WM.TRAP), %.0f s"):format(map, links, drops2, dropped, WM.traps or 0, os.clock() - t0)) end
+    WM.traps = 0
     -- (round 19) a drop is kept only where the layers' own steps don't already get you onto that surface within
     -- DROP_NEAR steps (most drops off a slope or a step edge are: 470 000 of them doubled the map's size)
     local kept, P8w = 0, {}
@@ -1034,6 +1088,63 @@ function WM.NpcPins(W, G, points)
     return n
 end
 
+-- (B13 option A, 2026-12-14: walls-needed-camps - the hunt camps in a cave under a hill or under a cliff top, Loch
+-- Modan 37.4,89.8, Feralas 55.0,32.3, Stranglethorn 48.9,4.5 ...: every one of their mobs stands on the LOWER surface,
+-- the live walk went for the land surface on top) G.pins["s:<mob>@<uiMap>:<x>,<y>"] (x, y: the spot data's own 0.1 %
+-- numbers, AllinOneGuide\Routes\Spots.lua) = the surface of that spot's CMaNGOS spawn (its height, within SPOT_NEAR yd),
+-- only where the spot's cell has several surfaces and the spawn is not on the cell's ground layer (there the walk's
+-- land goal is already right). Spots.lua hands it to the walk as the camp's pin: the walk ends on the mobs' floor.
+WM.SPOT_NEAR = 12      -- yd: the CMaNGOS spawn this close to the spot is the spot's own
+WM.SPOT_DZ = 6         -- yd: the surface found must be this close to the spawn's height
+function WM.SpotPins(W, G, path)
+    local fh = io.open(path, "rb")
+    if not (fh and W.db) then if fh then fh:close() end return 0 end
+    local src = fh:read("*a")
+    fh:close()
+    local st, n, seen = G.st, 0, {}
+    G.pins = G.pins or {}
+    for mob, map, list in src:gmatch("\n(%d+)@(%d+)\t([^\n]+)") do
+        mob, map = tonumber(mob), tonumber(map)
+        local spawns = nil
+        for xs, ys in list:gmatch("(%d+),(%d+),%d+") do
+            local pk = "s:" .. mob .. "@" .. map .. ":" .. xs .. "," .. ys
+            if not seen[pk] then
+                seen[pk] = true
+                local wx, wy, c = W:ToWorld(map, tonumber(xs) / 10, tonumber(ys) / 10)
+                if wx and c == G.map then
+                    spawns = spawns or (W.db.byId[c] and W.db.byId[c][mob]) or {}
+                    local sp, bd
+                    for _, q in ipairs(spawns) do
+                        local d = math.sqrt((q.x - wx) ^ 2 + (q.y - wy) ^ 2)
+                        if d <= WM.SPOT_NEAR and (not bd or d < bd) then sp, bd = q, d end
+                    end
+                    local k, lc
+                    if sp then k, lc = W.PG.locate(st, sp.x, sp.y) end
+                    if k and #W:CellNodes(st, k, lc) >= 2 then
+                        local s = W:Snap(st, sp.x, sp.y, sp.z)
+                        local l = s and G.layerOf[key(s.k, s.n)]
+                        -- (round 2, Feralas 54.1,32.5: the mobs' floor at z 142 is an SPF node with no way on at
+                        -- all - a walk ended there leaves you nowhere to go) only a floor with a way to the land
+                        if l and not W:Mainland(st, s.k, s.n) then l = nil end
+                        if l then
+                            W.PG.grid(st, s.k)
+                            if abs(st.z[s.k][s.n + 1] - sp.z) <= WM.SPOT_DZ then
+                                local gx, gy = W:Global(st, s.k, s.n)
+                                local idx = gx * G.GY + gy
+                                if l ~= G.ground[idx] then
+                                    G.pins[pk] = idx * 4 + l
+                                    n = n + 1
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return n
+end
+
 -- the connector points with a height, from packs-src\connectors (read with tools\connectors.lua)
 function WM.ConnectorPoints(dir, toolsDir)
     local CC = assert(loadfile(toolsDir .. "/connectors.lua"))("--lib", toolsDir)
@@ -1145,6 +1256,8 @@ local function Main(args)
             if W.db then
                 print(("map %d: %d NPC pins (the shipped routes' NPCs on a cell with several surfaces)"):format(map,
                     WM.NpcPins(W, G, WM.RouteNpcs(here .. "/../.."))))
+                print(("map %d: %d spot pins (hunt spawn spots off their cell's ground layer: a cave floor, under a cliff top)"):format(map,
+                    WM.SpotPins(W, G, here .. "/../../AllinOneGuide/Routes/Spots.lua")))
             end
             local tiles, bytes, uniform = WM.Encode(G)
             -- round trip

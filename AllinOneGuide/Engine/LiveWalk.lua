@@ -34,7 +34,9 @@ local LW = {
     WATER = 3.75,        -- a yard swum (round 12: 3 x OFF_ROAD, so water is 3 x dearer than the land beside it, as the
                          -- walking grid's own rule; at 3 the walk swam along a Silverpine shore past a dry strip)
     ROOF = 6,            -- a yard under a roof (inside a house; not the building you start in or go into)
-    MARGIN = 0.3,        -- cells: a straightened piece keeps this far off walls and houses on both sides
+    MARGIN = 0.3,        -- cells: a straightened piece keeps this far off walls and houses on both sides (spot hunts)
+    MARGIN_TRAVEL = 0.5, -- (round 4, the user: "Try mixed first") the same on every walk that isn't a spot hunt's
+                         -- (SmartRoute SR.Margin); A/B: AOG_LWSET=MARGIN_TRAVEL=0.3 = one gap for all as before
     EDGE = 1.5,          -- a yard beside a house, off the road
     SNAP = 4,            -- cells searched round a start / goal that falls on a blocked cell
     SLICE = 500,         -- cells per slice ...

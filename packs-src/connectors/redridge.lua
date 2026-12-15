@@ -16,7 +16,8 @@ return {
         -- normal-alliance-1-20 rr-ti-130: a building (4 covered cells)
         { id = "rr-g166-463-in", map = 1433, x = 16.62, y = 46.32, r = 3, kind = "door", inside = "rr-g166-463",
           link = { "rr-g166-463-out" }, src = "spf", confirmed = false },
-        { id = "rr-g166-463-out", map = 1433, x = 16.99, y = 46.32, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 16.99,46.32: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "rr-g166-463-out", map = 1433, x = 16.62, y = 46.87, r = 3, kind = "door",
           link = { "rr-g166-463-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 rr2-ti-121: a building (14 covered cells)
         { id = "rr-g243-458-in", map = 1433, x = 24.32, y = 45.77, r = 3, kind = "door", inside = "rr-g243-458",

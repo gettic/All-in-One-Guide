@@ -392,6 +392,10 @@ ns.Locale.Add("enUS", {
     SPOT_COUNT_PLAIN = "{have} of {need} done",
     SPOT_NEXT = "To the next spawn spot",
     SPOT_NEAR = "To the nearest spawn spot",
+    -- (2026-12-13, the user: "On the arrow line") the hunt leads to a camp outside the step's circle
+    SPOT_OUTSIDE = "To the next camp, outside the circle",
+    -- (B13, 2026-12-14, the user: "Shore, up to 40 yd") the camp is in the water: the arrow leads to the shore next to it
+    SPOT_SHORE = "Pull from the shore",
     MENU_ARROW_MODE = "Spawn spot order: {mode}",
     VIA_KIND_STAIRS = "Take the stairs",
     -- a stairwell with a turn (Deathknell crypt): one line per leg, shown under the arrow

@@ -1360,8 +1360,28 @@ SR.LIVE_REUSE_N, SR.LIVE_REUSE_S, SR.LIVE_REUSE_RUN = 4, 20, 60
 SR.LIVE_BUDGET_NODES, SR.LIVE_BUDGET_S = 2000000, 60
 SR.liveCache = {}
 -- (tests: each walk a session of its own) forget the kept searches and the budget window
-function SR.ForgetLive() SR.liveCache, SR.budgetAt, SR.budgetBase, SR.rampDown = {}, nil, nil, nil end
-local function LiveKey(cp, px, py, gx, gy, starts, pin, land)
+function SR.ForgetLive()
+    SR.liveCache, SR.budgetAt, SR.budgetBase, SR.rampDown = {}, nil, nil, nil
+    local LW = ns.LiveWalk
+    if LW and LW.ForgetWide then LW.ForgetWide() end   -- (B13: the kept danger stages, LiveSearch WIDE)
+end
+-- (round 4, 2026-12-13; the user: "Try mixed first (Recommended, player's pick)") the gap a straightened walk keeps off
+-- walls and houses, in cells: LiveWalk MARGIN (0.3) near camps - a spot hunt's way to its camp (Engine\Spots.lua sets
+-- SR.huntAim around its SR.Aim call) and the way to a kill / collect step that hunts (Hunt.Kind: spots or a loop; camps
+-- sit among trees and huts) - and MARGIN_TRAVEL (0.5) on every other walk (a step's NPC, a travel leg). t = the target
+-- (nil: by SR.huntAim only). nil = the walk map's own MARGIN.
+function SR.Margin(t)
+    local LW = ns.LiveWalk
+    if not LW then return nil end
+    if SR.huntAim then return LW.MARGIN end
+    local H = ns.Hunt
+    if type(t) == "table" and t.type == "objective" and H and H.Kind then
+        local ok, kind = pcall(H.Kind, t)
+        if ok and kind then return LW.MARGIN end
+    end
+    return LW.MARGIN_TRAVEL or LW.MARGIN
+end
+local function LiveKey(cp, px, py, gx, gy, starts, pin, land, margin)
     local LW = ns.LiveWalk
     local D = LW and LW.raw and LW.raw[cp]
     local cs = D and D.cs or 8
@@ -1372,8 +1392,10 @@ local function LiveKey(cp, px, py, gx, gy, starts, pin, land)
     -- (2026-12-11) ghost or alive in the key: a ghost's walk (no danger pricing) is never reused after revival
     local Co = ns.Compat
     local ghost = Co and Co.Ghost and Co.Ghost() and "g" or "a"
-    return ("%s:%d,%d:%s:%.0f,%.0f:%s:%s:%s:%s:%s:%s"):format(tostring(cp), sx, sy, table.concat(s, ","), gx, gy,
-        tostring(pin), tostring(land), tostring(LW and LW.doubtN), tostring(LW and LW.blockedN), tostring(SR.built), ghost)
+    -- (round 4) the wall gap the walk keeps (SR.Margin): a hunt's walk and a travel walk are never the same job
+    return ("%s:%d,%d:%s:%.0f,%.0f:%s:%s:%s:%s:%s:%s:%s"):format(tostring(cp), sx, sy, table.concat(s, ","), gx, gy,
+        tostring(pin), tostring(land), tostring(LW and LW.doubtN), tostring(LW and LW.blockedN), tostring(SR.built), ghost,
+        tostring(margin))
 end
 local function LiveReuse(key)
     if not SR.LIVE_REUSE then return nil end
@@ -1561,13 +1583,15 @@ local function LivePlan(t, map, x, y, startRoom, goalRoom)
         -- (2026-12-10, Azshara hang) the same walk asked for again (a chain rebuilt every read: the floor tracker
         -- flipping between two levels at a wall) is the search already made or running, not a new one; and a target
         -- that used up its search budget gets no new search for a while (the graph / straight line leads)
-        local key = LiveKey(cp, px, py, gx, gy, starts, first.pin or first.id, landArg)
+        local margin = SR.Margin(t)
+        local key = LiveKey(cp, px, py, gx, gy, starts, first.pin or first.id, landArg, margin)
         local reused
         job, reused = LiveReuse(key)
         if not job then
             if not LiveBudget() then return nil end
             job = LW.Start(cp, px, py, gx, gy, starts, CityBoxes(cp), first.pin or first.id, landArg)
             if not job then return nil end
+            job.margin = margin
             LiveRemember(key, job)
         end
         if not reused then
@@ -1837,6 +1861,7 @@ local function QuickLive(job, player, args)
     -- (round 15) the danger price is off round the long walk's end, not round this short walk's own end (that let
     -- the first steps cut into a camp on the straight line)
     q.free = job.free or { { job.bx, job.by } }
+    q.margin = job.margin
     q.cap = SR.LIVE_FIRST_NODES
     if not LW.Run(q, 2) or not q.points or #q.points == 0 then return nil end
     return LiveRoute(q, args.map, args.rest)
@@ -2449,12 +2474,17 @@ function SR.Aim(t, map, x, y)
                     st.blockN = 0
                     local lw = route.lw
                     -- (round 17) the step you ran into is remembered for the session: later walks go round it
+                    local hx, hy, hax, hay
                     if lw and ns.LiveWalk.Block then
                         local cp, px, py = World(player)
                         local ca, ax, ay = World(aim)
-                        if cp and cp == ca and cp == lw.cont then ns.LiveWalk.Block(lw, px, py, ax, ay) end
+                        if cp and cp == ca and cp == lw.cont then
+                            hx, hy, hax, hay = px, py, ax, ay
+                            ns.LiveWalk.Block(lw, px, py, ax, ay)
+                        end
                     end
-                    if lw and ns.LiveWalk.Doubt then ns.LiveWalk.Doubt(lw) end
+                    -- (B13) the way you were held back tells which surface you stand on (LiveWalk.DOUBT_DIR)
+                    if lw and ns.LiveWalk.Doubt then ns.LiveWalk.Doubt(lw, hx, hy, hax, hay) end
                     -- (not kept while the new walk is found: that route is the one you are stuck on; a quick
                     -- short walk from the surfaces left leads meanwhile)
                     st.how = "stuck"

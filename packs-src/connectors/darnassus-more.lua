@@ -19,9 +19,13 @@ return {
         { id = "dar-g456-832-out", map = 1457, x = 44.83, y = 82.03, r = 3, kind = "door",
           link = { "dar-g456-832-in" }, src = "spf", confirmed = false },
         -- normal-start-teldrassil jman: a building (9 covered cells)
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out east onto 53.11,12.02 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
         { id = "dar-g524-120-in", map = 1457, x = 52.36, y = 12.02, r = 3, kind = "door", inside = "dar-g524-120",
-          link = { "dar-g524-120-out" }, src = "spf", confirmed = false },
+          link = { "dar-g524-120-out", "dar-g524-120-e-out" }, src = "spf", confirmed = false },
         { id = "dar-g524-120-out", map = 1457, x = 52.36, y = 10.89, r = 3, kind = "door",
+          link = { "dar-g524-120-in" }, src = "spf", confirmed = false },
+        { id = "dar-g524-120-e-out", map = 1457, x = 53.11, y = 12.02, r = 3, kind = "door",
           link = { "dar-g524-120-in" }, src = "spf", confirmed = false },
         -- normal-start-teldrassil ti-741: a building (68 covered cells)
         { id = "dar-g328-843-in", map = 1457, x = 32.79, y = 84.29, r = 3, kind = "door", inside = "dar-g328-843",
@@ -31,7 +35,8 @@ return {
         -- normal-start-teldrassil ti-6103: a building (17 covered cells)
         { id = "dar-g411-98-in", map = 1457, x = 41.07, y = 9.77, r = 3, kind = "door", inside = "dar-g411-98",
           link = { "dar-g411-98-out" }, src = "spf", confirmed = false },
-        { id = "dar-g411-98-out", map = 1457, x = 40.32, y = 9.77, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 40.32,9.77: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dar-g411-98-out", map = 1457, x = 41.07, y = 10.89, r = 3, kind = "door",
           link = { "dar-g411-98-in" }, src = "spf", confirmed = false },
     },
     rooms = {

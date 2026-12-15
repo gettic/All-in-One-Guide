@@ -144,6 +144,17 @@ return {
           points = { { 51.692, 30.989, 106 }, { 51.613, 31.106, 103 }, { 51.535, 30.989, 122 }, { 51.613, 30.989, 122 }, { 51.692, 30.989, 126 }, { 51.613, 30.871, 128 } },
           down = { { 51.613, 30.871, 128 }, { 51.692, 30.989, 126 }, { 51.613, 30.989, 122 }, { 51.535, 30.989, 122 }, { 51.613, 31.106, 103 }, { 51.692, 30.989, 106 } },
           src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13, by hand from SPF's grid) bar-g453-284: npc:3389 (Regthar Deathgate) under the
+        -- hut's roof on a raised wooden platform (z100) with a crawl space under it (z91, roofed): the way up is the
+        -- ramp on its south-west side - from the ground 45.17,28.51 (z94) east onto the ramp 45.25,28.51 (z98), north
+        -- onto the platform at the hut's door 45.25,28.40 (z100), east into the hut (z97). Straight steps only: the
+        -- slant step 45.17,28.51 -> 45.25,28.40 brushed the platform's edge (routing_start_rooms bar-acc-850 from the
+        -- west, 7 reads into a wall)
+        { id = "bar-g453-284-stairs", map = 1413, r = 2, hint = "VIA_RAMP_UP", hintDown = "VIA_RAMP_DOWN",
+          pins = { "npc:3389" },
+          points = { { 45.170, 28.510, 94 }, { 45.250, 28.510, 98 }, { 45.250, 28.400, 100 }, { 45.330, 28.400, 97 } },
+          down = { { 45.330, 28.400, 97 }, { 45.250, 28.400, 100 }, { 45.250, 28.510, 98 }, { 45.170, 28.510, 94 } },
+          src = "spf", confirmed = false },
         -- stm-g713-948: npc:12816, floor z6 -> z10
         { id = "stm-g713-948-stairs", map = 1442, r = 3, hint = "VIA_WALK_UPSTAIRS", hintDown = "VIA_WALK_DOWNSTAIRS",
           pins = { "npc:12816" },

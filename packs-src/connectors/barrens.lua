@@ -25,8 +25,12 @@ return {
           link = { "bar-g520-300-in" }, src = "spf", confirmed = false },
         -- normal-horde-1-20 bar-acc-871: a building (14 covered cells)
         { id = "bar-g517-311-in", map = 1413, x = 51.69, y = 31.11, r = 3, kind = "door", inside = "bar-g517-311",
-          link = { "bar-g517-311-out" }, src = "spf", confirmed = false },
+          link = { "bar-g517-311-out", "bar-g517-311-e-out" }, src = "spf", confirmed = false },
         { id = "bar-g517-311-out", map = 1413, x = 51.77, y = 30.99, r = 3, kind = "door",
+          link = { "bar-g517-311-in" }, src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out east onto 51.77,31.11 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
+        { id = "bar-g517-311-e-out", map = 1413, x = 51.77, y = 31.11, r = 3, kind = "door",
           link = { "bar-g517-311-in" }, src = "spf", confirmed = false },
         -- normal-horde-1-20 bar-acc-865: a building (3 covered cells)
         { id = "bar-g623-375-in", map = 1413, x = 62.30, y = 37.47, r = 3, kind = "door", inside = "bar-g623-375",
@@ -47,7 +51,8 @@ return {
         -- normal-horde-20-30 bs-bind: a building (18 covered cells)
         { id = "bar-g457-591-in", map = 1413, x = 45.72, y = 59.15, r = 3, kind = "door", inside = "bar-g457-591",
           link = { "bar-g457-591-out" }, src = "spf", confirmed = false },
-        { id = "bar-g457-591-out", map = 1413, x = 45.80, y = 59.03, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 45.80,59.03: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "bar-g457-591-out", map = 1413, x = 45.72, y = 59.27, r = 3, kind = "door",
           link = { "bar-g457-591-in" }, src = "spf", confirmed = false },
         -- normal-horde-20-30 bs-obj-878: a building (3 covered cells)
         { id = "bar-g470-535-in", map = 1413, x = 46.98, y = 53.49, r = 3, kind = "door", inside = "bar-g470-535",
@@ -63,7 +68,8 @@ return {
         -- normal-horde-20-30 ms-rog-obj-2478: a building (28 covered cells)
         { id = "bar-g548-54-in", map = 1413, x = 54.83, y = 5.42, r = 3, kind = "door", inside = "bar-g548-54",
           link = { "bar-g548-54-out" }, src = "spf", confirmed = false },
-        { id = "bar-g548-54-out", map = 1413, x = 54.91, y = 5.42, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 54.91,5.42: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "bar-g548-54-out", map = 1413, x = 54.83, y = 5.30, r = 3, kind = "door",
           link = { "bar-g548-54-in" }, src = "spf", confirmed = false },
         -- normal-horde-30-40 rt3-ti-1178: a building (6 covered cells)
         { id = "bar-g628-363-in", map = 1413, x = 62.77, y = 36.29, r = 3, kind = "door", inside = "bar-g628-363",

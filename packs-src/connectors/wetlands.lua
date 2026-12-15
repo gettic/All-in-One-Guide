@@ -16,7 +16,8 @@ return {
         -- normal-alliance-20-30 wet2-acc-470: a building (8 covered cells)
         { id = "wet-g118-577-in", map = 1437, x = 11.84, y = 57.67, r = 3, kind = "door", inside = "wet-g118-577",
           link = { "wet-g118-577-out" }, src = "spf", confirmed = false },
-        { id = "wet-g118-577-out", map = 1437, x = 11.65, y = 57.96, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 11.65,57.96: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "wet-g118-577-out", map = 1437, x = 11.65, y = 57.67, r = 3, kind = "door",
           link = { "wet-g118-577-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 wet2-acc-279: a building (6 covered cells)
         { id = "wet-g82-588-in", map = 1437, x = 8.18, y = 58.82, r = 3, kind = "door", inside = "wet-g82-588",
@@ -36,7 +37,8 @@ return {
         -- normal-alliance-30-40 dm3-acc-87491: a building (20 covered cells)
         { id = "wet-g461-169-in", map = 1437, x = 46.11, y = 16.94, r = 3, kind = "door", inside = "wet-g461-169",
           link = { "wet-g461-169-out" }, src = "spf", confirmed = false },
-        { id = "wet-g461-169-out", map = 1437, x = 45.91, y = 17.23, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 45.91,17.23: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "wet-g461-169-out", map = 1437, x = 46.30, y = 16.94, r = 3, kind = "door",
           link = { "wet-g461-169-in" }, src = "spf", confirmed = false },
         -- normal-alliance-30-40 dm3-ti-631: a building (12 covered cells)
         { id = "wet-g511-80-in", map = 1437, x = 51.11, y = 7.99, r = 3, kind = "door", inside = "wet-g511-80",

@@ -21,7 +21,8 @@ return {
         -- normal-alliance-1-20 dw-acc-163: a building (14 covered cells)
         { id = "dw-g755-481-in", map = 1431, x = 75.52, y = 48.12, r = 3, kind = "door", inside = "dw-g755-481",
           link = { "dw-g755-481-out" }, src = "spf", confirmed = false },
-        { id = "dw-g755-481-out", map = 1431, x = 75.22, y = 47.67, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 75.22,47.67: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dw-g755-481-out", map = 1431, x = 75.52, y = 47.67, r = 3, kind = "door",
           link = { "dw-g755-481-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 dw3-ti-145: a building (14 covered cells)
         { id = "dw-g726-477-in", map = 1431, x = 72.57, y = 47.67, r = 3, kind = "door", inside = "dw-g726-477",
@@ -30,8 +31,13 @@ return {
           link = { "dw-g726-477-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 a2r8-acc-174: a building (4 covered cells)
         { id = "dw-g799-477-in", map = 1431, x = 79.94, y = 47.67, r = 3, kind = "door", inside = "dw-g799-477",
-          link = { "dw-g799-477-out" }, src = "spf", confirmed = false },
-        { id = "dw-g799-477-out", map = 1431, x = 80.23, y = 48.12, r = 3, kind = "door",
+          link = { "dw-g799-477-out", "dw-g799-477-e-out" }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) was 80.23,48.12: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dw-g799-477-out", map = 1431, x = 79.94, y = 47.23, r = 3, kind = "door",
+          link = { "dw-g799-477-in" }, src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out east onto 80.23,47.67 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
+        { id = "dw-g799-477-e-out", map = 1431, x = 80.23, y = 47.67, r = 3, kind = "door",
           link = { "dw-g799-477-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 a2r8-ti-175: a building (3 covered cells)
         { id = "dw-g817-592-in", map = 1431, x = 81.71, y = 59.17, r = 3, kind = "door", inside = "dw-g817-592",
@@ -41,12 +47,14 @@ return {
         -- normal-alliance-20-30 a2r8-obj-177: a building (12 covered cells)
         { id = "dw-g802-711-in", map = 1431, x = 80.23, y = 71.11, r = 3, kind = "door", inside = "dw-g802-711",
           link = { "dw-g802-711-out" }, src = "spf", confirmed = false },
-        { id = "dw-g802-711-out", map = 1431, x = 80.23, y = 71.55, r = 3, kind = "door",
+        -- (B13 door fix round 2, 2026-12-13) was 80.23,71.55: the walks hooked back; now SPF's straight step out of the door cell
+        { id = "dw-g802-711-out", map = 1431, x = 79.94, y = 71.11, r = 3, kind = "door",
           link = { "dw-g802-711-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 dw4-obj-96139: a building (3 covered cells)
         { id = "dw-g210-556-in", map = 1431, x = 20.98, y = 55.63, r = 3, kind = "door", inside = "dw-g210-556",
           link = { "dw-g210-556-out" }, src = "spf", confirmed = false },
-        { id = "dw-g210-556-out", map = 1431, x = 20.98, y = 56.08, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 20.98,56.08: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dw-g210-556-out", map = 1431, x = 20.68, y = 55.63, r = 3, kind = "door",
           link = { "dw-g210-556-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 dw4-ti-265: a building (3 covered cells)
         { id = "dw-g729-468-in", map = 1431, x = 72.86, y = 46.79, r = 3, kind = "door", inside = "dw-g729-468",

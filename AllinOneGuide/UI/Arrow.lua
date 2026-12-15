@@ -653,14 +653,15 @@ local function Scaler(ag, order)
     return a
 end
 -- (look polish, the user 2026-12-11 "Looks good, hide dot on tick") a theme whose ring art has its own tick
--- (flag.arrivedHasTick) shows no dot, and a plain ring (A.breath) breathes over the still badge instead of the badge
--- itself, so the tick never swims or doubles. Other themes keep the dot and breathe their ring art.
+-- (flag.arrivedHasTick) shows no dot, and its badge breathes with alpha only (no scale, no second ring: the user
+-- 2026-12-13 "dubble ring ... glitchy"), so the tick never swims or doubles. Other themes keep the dot and scale+fade.
 function A.HasTick() return Th.Raw("flag.arrivedHasTick") == true end
 function A.StopRing()
     if A.breathAnim then A.breathAnim:Stop() end
     if A.rippleAnim then A.rippleAnim:Stop() end
     if A.ripple then A.ripple:Hide() end
     if A.breath then A.breath:Hide() end
+    if A.arrived then A.arrived:SetAlpha(1) end
     A.breathing = false
 end
 function A.Ring(on, fresh)
@@ -670,26 +671,32 @@ function A.Ring(on, fresh)
     A.dot:SetShown((on and not tick) and true or false)
     if not on then A.StopRing() return end
     local d = Th.Motion("arrivedBreath")
-    local tex = tick and A.breath or A.arrived
-    -- the breathing texture changed (theme switch): start over on the new one
-    if A.breathAnim and A.breathTex ~= tex then
+    local tex = A.arrived
+    -- the animation changed (theme switch tick <-> no tick): start over with the right kind
+    if A.breathAnim and A.breathTick ~= tick then
         A.breathAnim:Stop()
-        A.breathAnim, A.breathing = nil, false
+        A.breathAnim, A.breathScale, A.breathing = nil, nil, false
+        tex:SetAlpha(1)
     end
-    A.breath:SetShown((tick and d > 0) and true or false)
+    -- (2026-12-13) no second ring any more: a tick badge itself fades, no scale
+    A.breath:Hide()
     if d > 0 and tex.CreateAnimationGroup then
         if not A.breathAnim then
-            A.breathTex = tex
+            A.breathTick = tick
             local ag = tex:CreateAnimationGroup()
             ag:SetLooping("BOUNCE")
-            A.breathAnim, A.breathScale, A.breathAlpha = ag, Scaler(ag, 1), ag:CreateAnimation("Alpha")
+            A.breathAnim, A.breathAlpha = ag, nil
+            if not tick then A.breathScale = Scaler(ag, 1) end
+            A.breathAlpha = ag:CreateAnimation("Alpha")
             A.breathAlpha:SetOrder(1)
         end
         if not A.breathing then
-            local s = Th.Size("arrivedBreathPct") / 100
-            A.breathScale:SetScaleFrom(1, 1)
-            A.breathScale:SetScaleTo(s, s)
-            A.breathScale:SetDuration(d)
+            if A.breathScale then
+                local s = Th.Size("arrivedBreathPct") / 100
+                A.breathScale:SetScaleFrom(1, 1)
+                A.breathScale:SetScaleTo(s, s)
+                A.breathScale:SetDuration(d)
+            end
             A.breathAlpha:SetFromAlpha(1)
             A.breathAlpha:SetToAlpha(Th.Alpha("arrivedBreathLow", 0.8))
             A.breathAlpha:SetDuration(d)
@@ -700,8 +707,6 @@ function A.Ring(on, fresh)
         A.breathAnim:Stop()
         A.breathing = false
     end
-    -- the plain ring only shows while it breathes (still = the badge alone)
-    if not A.breathing then A.breath:Hide() end
     local rd = Th.Motion("arrivedRipple")
     if fresh and rd > 0 and A.ripple.CreateAnimationGroup then
         if not A.rippleAnim then
@@ -1013,6 +1018,17 @@ local function Draw(elapsed)
     A.more = (line ~= "" and not (here or held)) and A.MoreStops(via) or 0
     -- (look polish) "+2" dim, and kept with the hint's last words on its last line (A.WayLine)
     if A.more > 0 then line = A.WayLine(line, A.more) end
+    -- (2026-12-14, the user: "Show both (Recommended)") a spot hunt's hint that takes the quest counter's place ("Pull
+    -- from the shore", "To the next camp, outside the circle"): the counter on its own line under it (Spots Info's
+    -- info.count); the box takes one line more then, so a wrapped hint never cuts the counter off
+    local count = line ~= "" and not aboard and via and via.hunt and type(via.count) == "string" and via.count ~= ""
+        and via.count or nil
+    if count then line = line .. "\n" .. count end
+    local lines = count and 3 or 2
+    if A.viaLines ~= lines then
+        A.viaLines = lines
+        A.viaText:SetMaxLines(lines)
+    end
     A.viaText:SetShown(line ~= "")
     -- (look polish) the text keeps on screen when the arrow is parked at a screen edge: shifted sideways (A.EdgeShift)
     local shift = 0

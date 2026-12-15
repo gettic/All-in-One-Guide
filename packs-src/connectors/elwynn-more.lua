@@ -21,7 +21,9 @@ return {
         -- normal-alliance-1-20 rog: a building (8 covered cells)
         { id = "eln-g503-396-in", map = 1429, x = 50.32, y = 39.57, r = 3, kind = "door", inside = "eln-g503-396",
           link = { "eln-g503-396-out" }, src = "spf", confirmed = false },
-        { id = "eln-g503-396-out", map = 1429, x = 50.09, y = 39.92, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 50.09,39.92, inside Northshire Abbey's outline (nsh-abbey); now SPF's own
+        -- open step north out of the door cell, outside both buildings
+        { id = "eln-g503-396-out", map = 1429, x = 50.32, y = 39.23, r = 3, kind = "door",
           link = { "eln-g503-396-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 obj-1688: a building (2 covered cells)
         { id = "eln-g710-805-in", map = 1429, x = 70.96, y = 80.51, r = 3, kind = "door", inside = "eln-g710-805",
@@ -31,7 +33,8 @@ return {
         -- normal-alliance-1-20 eln-go-maclure: a building (4 covered cells)
         { id = "eln-g430-895-in", map = 1429, x = 42.97, y = 89.45, r = 3, kind = "door", inside = "eln-g430-895",
           link = { "eln-g430-895-out" }, src = "spf", confirmed = false },
-        { id = "eln-g430-895-out", map = 1429, x = 43.20, y = 89.11, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 43.20,89.11: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "eln-g430-895-out", map = 1429, x = 42.97, y = 89.11, r = 3, kind = "door",
           link = { "eln-g430-895-in" }, src = "spf", confirmed = false },
         -- normal-alliance-1-20 eln-ti-111: a building (4 covered cells)
         { id = "eln-g347-839-in", map = 1429, x = 34.72, y = 83.95, r = 3, kind = "door", inside = "eln-g347-839",

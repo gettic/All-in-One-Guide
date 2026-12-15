@@ -50,6 +50,51 @@ local function LinkTarget(l)
     return l, nil
 end
 
+-- (B13, 2026-12-13, W-23 "never into a wall ... or a building with no way in") a building's door: its outside point
+-- never lies inside a building (an indoor room's outline: the arrow takes you for inside already). Checked for every
+-- "door" pair whose inside point lies in an indoor room (not a city / grid / chain room). The other half, an outside
+-- point past its door (the line runs on past the door and hooks back in), needs the walking grid:
+-- tools\import\doorcheck.lua.
+local function InPoly(poly, x, y)
+    local inside, j = false, #poly
+    for i = 1, #poly do
+        local xi, yi, xj, yj = poly[i][1], poly[i][2], poly[j][1], poly[j][2]
+        if (yi > y) ~= (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi then inside = not inside end
+        j = i
+    end
+    return inside
+end
+function CC.DoorFaces(list)
+    local errs, nodes, rooms = {}, {}, {}
+    for _, data in ipairs(list) do
+        for _, r in ipairs(data.rooms or {}) do rooms[r.id] = r end
+        for _, c in ipairs(data.connectors or {}) do nodes[c.id] = c end
+    end
+    local ids = {}
+    for id in pairs(nodes) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local c = nodes[id]
+        local r = c.kind == "door" and c.inside and rooms[c.inside]
+        if r and r.indoor and not r.grid and not r.chain and type(r.poly) == "table" and #r.poly >= 3 then
+            for _, l in ipairs(c.link or {}) do
+                local o = nodes[(LinkTarget(l))]
+                if o and o.kind == "door" and o.inside == nil and o.map == c.map and Num(o.x) and Num(o.y) then
+                    for _, rr in pairs(rooms) do
+                        if rr.map == o.map and rr.indoor and not rr.grid and type(rr.poly) == "table" and #rr.poly >= 3
+                            and InPoly(rr.poly, o.x, o.y) then
+                            errs[#errs + 1] = Fmt("%s -> %s (room %s): the door's outside point %.2f,%.2f lies inside the building %s",
+                                id, o.id, r.id, o.x, o.y, rr.id)
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return errs
+end
+
 -- opts = { maps = set of uiMapIDs, keys = { enUS = {...}, daDK = {...} }, exploits = known-exploits list }
 function CC.Check(list, opts)
     opts = opts or {}
@@ -355,15 +400,7 @@ function CC.Compile(list)
 end
 
 -- ------------------------------------------------------------------ steps (used by build / packcheck)
-local function InPoly(poly, x, y)
-    local inside, j = false, #poly
-    for i = 1, #poly do
-        local xi, yi, xj, yj = poly[i][1], poly[i][2], poly[j][1], poly[j][2]
-        if (yi > y) ~= (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi then inside = not inside end
-        j = i
-    end
-    return inside
-end
+-- (InPoly: defined with the door checks above)
 
 local function Area(poly)
     local a = 0
@@ -581,6 +618,31 @@ function CC.LoadAll(dir)
     return list, errs
 end
 
+-- The baked walks (packs-src\walks\*.lua) as point lists (tools\import\doorcheck.lua): leg start, walk points, leg
+-- end (one map).
+function CC.LoadWalks(dir)
+    local out = {}
+    for _, f in ipairs(ListDir(dir)) do
+        local data = LoadData(dir .. "/" .. f)
+        local ids = {}
+        for sid in pairs(type(data) == "table" and type(data.steps) == "table" and data.steps or {}) do ids[#ids + 1] = sid end
+        table.sort(ids)
+        for _, sid in ipairs(ids) do
+            local e = data.steps[sid]
+            local m = type(e) == "table" and type(e.a) == "table" and e.a[1]
+            if m and Num(e.a[2]) and Num(e.a[3]) then
+                local pts = { { e.a[2], e.a[3] } }
+                for _, q in ipairs(type(e.points) == "table" and e.points or {}) do
+                    if type(q) == "table" and q[1] == m and Num(q[2]) and Num(q[3]) then pts[#pts + 1] = { q[2], q[3] } end
+                end
+                if type(e.b) == "table" and e.b[1] == m and Num(e.b[2]) and Num(e.b[3]) then pts[#pts + 1] = { e.b[2], e.b[3] } end
+                out[#out + 1] = { map = m, pts = pts, id = tostring(data.pack) .. " " .. sid }
+            end
+        end
+    end
+    return out
+end
+
 -- Locale keys of enUS / daDK (the files call ns.Locale.Add(code, table)).
 function CC.LoadKeys(addon)
     local keys = {}
@@ -615,6 +677,8 @@ function CC.Run(opts)
     local errs, warns = CC.Check(list, { maps = type(maps) == "table" and maps or nil, keys = CC.LoadKeys(opts.addon),
         exploits = LoadData(opts.exploits) })
     for _, e in ipairs(lerrs) do errs[#errs + 1] = e end
+    -- (B13) doors: the outside point never inside a building (past its door: tools\import\doorcheck.lua)
+    for _, e in ipairs(CC.DoorFaces(list)) do errs[#errs + 1] = e end
     for _, w in ipairs(warns) do print("WARN " .. w) end
     for _, e in ipairs(errs) do print("ERROR " .. e) end
     if #errs > 0 then

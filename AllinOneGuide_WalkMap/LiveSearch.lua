@@ -502,6 +502,27 @@ function LW.NpcPin(cont, npc, wx, wy)
     return nil
 end
 
+-- (B13) the node an NPC is pinned on in cell (gx, gy) (walk map pins "npc:<id>"; nil = none, or NPCs of that cell on
+-- different surfaces)
+-- (off: offline tester 20261213-193654-1afc, arrow set 378 off vs 380 on, spot walls 489 vs 487 - no gain; kept for a later look)
+LW.NPC_COLD = false
+function LW.NpcCell(D, gx, gy)
+    if type(D.pins) ~= "table" then return nil end
+    local idx = D.npcCells
+    if not idx then
+        idx = {}
+        for id, node in pairs(D.pins) do
+            if type(id) == "string" and id:sub(1, 4) == "npc:" and type(node) == "number" then
+                local c = floor(node / 4)
+                if idx[c] == nil then idx[c] = node elseif idx[c] ~= node then idx[c] = false end
+            end
+        end
+        for c, node in pairs(idx) do if node == false then idx[c] = nil end end
+        D.npcCells = idx
+    end
+    return idx[gx * D.GY + gy]
+end
+
 -- (round 13) the node of a ride's platform pinned in cell (gx, gy) (walk map pins "dock:<leg>"), or nil
 function LW.DockPin(D, gx, gy)
     if type(D.pins) ~= "table" then return nil end
@@ -758,6 +779,21 @@ function LW.Here(cont, wx, wy, indoors, under)
             for l = 0, NL(V, gx, gy) - 1 do nodes[#nodes + 1] = Id(GY, gx, gy, l) end
         end
     end
+    -- (B13, 2026-12-13: a reload / a fresh start upstairs in the Goldshire inn beside Priestess Josetta, in Northshire
+    -- Abbey's upper rooms - the cold start took the land floor and led through the wall below) NPC_COLD: a cold start
+    -- (nothing followed near) in a cell where an NPC of the guide stands on another surface than the land (walk map pin
+    -- "npc:<id>", one surface only) starts on that NPC's surface: you most likely just talked to them. Every surface
+    -- of the cell stays followed, so the stuck doubt can still take the land.
+    local npcCold
+    if LW.NPC_COLD and LW.LEVEL and not near and #nodes > 1 then
+        local pin = LW.NpcCell(D, gx, gy)
+        if pin then
+            local _, _, pl = Split(GY, pin)
+            if pl ~= Ground(V, gx, gy) then
+                for _, id in ipairs(nodes) do if id == pin then npcCold = pin break end end
+            end
+        end
+    end
     if under then nodes = NoGround(V, GY, nodes) end
     local nh = { cont = cont, gx = gx, gy = gy, nodes = nodes, fx = fx, fy = fy, under = under,
         gen = h and h.gen or 0, flagN = h and h.flagN or 0, flagAt = h and h.flagAt,
@@ -780,7 +816,8 @@ function LW.Here(cont, wx, wy, indoors, under)
                 -- on): the same two surfaces, no correction
                 LW.stats.levelBack = (LW.stats.levelBack or 0) + 1
             else
-                level = Likely(V, GY, nodes, indoors)
+                level = npcCold or Likely(V, GY, nodes, indoors)
+                if npcCold then LW.stats.npcCold = (LW.stats.npcCold or 0) + 1 end
                 -- (the level you were on has no step along the line you walked: it wasn't yours - corrected;
                 -- 2026-12-11: unless it is the level you stood on in this same cell a read ago - bouncing to and
                 -- fro over a wall corner is no proof)
@@ -814,9 +851,52 @@ function LW.Ctx(cont)
     if not V then V = Reader(cont) LW.readers[cont] = V end
     return { cont = cont, V = V, D = D, GY = D.GY, cells = {} }
 end
-function LW.Doubt(job)
+-- (B13, 2026-12-13: a cold start upstairs in the Goldshire inn - the tracker took the land floor, the doubt the upper
+-- one, the next doubt the land again: 4 walks pressed the same wall) DOUBT_DIR: you ran toward (ax, ay) and didn't get
+-- into the cell ahead, so the surface you stand on has no step into it. A level with no step there fits that and is
+-- kept (the wall is on your own floor: LW.Block's blocked step steers the next walk); else the new level is one that
+-- fits first. The cell ahead: the first one the line from (wx, wy) enters (within 1.5 cells); nil = can't tell.
+LW.DOUBT_DIR = true
+local function AheadCell(job, wx, wy, ax, ay)
+    local h = LW.here
+    if not (h and Num(wx) and Num(wy) and Num(ax) and Num(ay) and job.D) then return nil end
+    local D = job.D
+    local fx, fy = (wx - D.x0) / D.cs, (wy - D.y0) / D.cs
+    local gx, gy = floor(fx), floor(fy)
+    if gx ~= h.gx or gy ~= h.gy then return nil end
+    local dx, dy = ax - wx, ay - wy
+    local len = sqrt(dx * dx + dy * dy)
+    if len < 0.5 then return nil end
+    dx, dy = dx / len / D.cs, dy / len / D.cs
+    for k = 1, 12 do
+        local cx, cy = floor(fx + dx * k * 0.125), floor(fy + dy * k * 0.125)
+        if cx ~= gx or cy ~= gy then return cx, cy end
+    end
+    return nil
+end
+-- the surfaces of `nodes` (in your cell) with no step into cell (tx, ty); nil when none or all of them
+local function DirFits(job, nodes, tx, ty)
+    local h = LW.here
+    local out = {}
+    for _, id in ipairs(nodes) do
+        local x, y, l = Split(job.GY, id)
+        if x == h.gx and y == h.gy and LinkTo(job.V, x, y, l, tx, ty) == 0 then out[#out + 1] = id end
+    end
+    if #out == 0 or #out == #nodes then return nil end
+    return out
+end
+function LW.Doubt(job, wx, wy, ax, ay)
     local h = LW.here
     if type(job) ~= "table" or not job.cells or not job.V or not h or h.cont ~= job.cont then return false end
+    local tx, ty
+    if LW.DOUBT_DIR then tx, ty = AheadCell(job, wx, wy, ax, ay) end
+    if tx and LW.LEVEL and h.level then
+        local x, y, l = Split(job.GY, h.level)
+        if x == h.gx and y == h.gy and LinkTo(job.V, x, y, l, tx, ty) == 0 then
+            LW.stats.doubtKept = (LW.stats.doubtKept or 0) + 1
+            return false
+        end
+    end
     local mine, any = {}, false
     if LW.DOUBT_LEVEL and LW.LEVEL and h.level then
         mine[h.level], any = true, true
@@ -852,7 +932,12 @@ function LW.Doubt(job)
     if h.level then
         local has = false
         for _, id in ipairs(keep) do if id == h.level then has = true break end end
-        if not has then h.level = Likely(job.V, job.GY, keep, nil) h.gen = (h.gen or 0) + 1 h.src = "doubt" end
+        if not has then
+            -- (B13, DOUBT_DIR above: a surface with no step into the cell ahead first)
+            local fits = tx and DirFits(job, keep, tx, ty) or nil
+            h.level = Likely(job.V, job.GY, fits or keep, nil) h.gen = (h.gen or 0) + 1 h.src = "doubt"
+            if fits then LW.stats.doubtDir = (LW.stats.doubtDir or 0) + 1 end
+        end
     end
     return true
 end
@@ -1779,6 +1864,47 @@ end
 -- br-ti-360 / br-ti-361 / br-trn-br6.war, Silverpine spf-ti-479: the way round meets walk-map steps the walker can't
 -- make). 0 = always the full price
 LW.CORNER_STUCK_NEAR = 5
+-- (B13) a diagonal past a wall corner with a clean way round the other corner: this many yd more (Run's Visit)
+-- (off: offline tester 20261213-193654-1afc, arrow set 373 off vs 380 on; spots 20261213-192541-e325 walls 547 off vs 525 on)
+LW.WALL_DIAG, LW.WALL_DIAG_COST = false, 5
+
+-- (B13, 2026-12-13, stuck rows 216 / 217: Feralas fer-obj-2970, the arrow to the step's place 67.5,43.0 from the
+-- ledge at 66.0,45.6) a walk whose danger-priced search ran out of nodes is searched again without it (Run, MAX_NODES
+-- below); every stuck re-route there started over with danger on and paid the same two full searches before the plain
+-- one (about 150 000 cells a re-route, 25 re-routes in 4 minutes: 90-120 s of test CPU, a steady load in game). WIDE:
+-- the stage a search for that goal cell had to go to is kept WIDE_S s; a new search for the same goal from within
+-- WIDE_R cells starts at that stage. At most WIDE_N goals kept. Never for a capped quick walk.
+LW.WIDE, LW.WIDE_S, LW.WIDE_R, LW.WIDE_N = true, 60, 4, 8
+LW.wide, LW.wideOrder = {}, {}
+local function WideNow()
+    local Co = ns.Compat
+    local ok, v = pcall(function() return Co and Co.Now and Co.Now() end)
+    return ok and Num(v) and v or 0
+end
+local function WideKeep(job)
+    local key = job.cont .. ":" .. job.goalCell
+    if not LW.wide[key] then
+        local order = LW.wideOrder
+        order[#order + 1] = key
+        if #order > LW.WIDE_N then LW.wide[table.remove(order, 1)] = nil end
+    end
+    LW.wide[key] = { sx = job.sx, sy = job.sy, at = WideNow(), off = job.dangerOff == true }
+end
+local function WideSkip(job)
+    local w = LW.wide[job.cont .. ":" .. job.goalCell]
+    if not w then return end
+    local now = WideNow()
+    if now < w.at or now - w.at > LW.WIDE_S or math.max(abs(w.sx - job.sx), abs(w.sy - job.sy)) > LW.WIDE_R then return end
+    if w.off then
+        job.danger, job.dangerOff = nil, true
+    elseif LW.DANGER_ROOF_RETRY then
+        job.roofPlain = true
+        job.danger = LW.DangerCtx(job.cont)
+    end
+    w.at = now   -- (still here: kept on, the start cell stays the one it was first worked out from)
+    LW.stats.wideSkip = (LW.stats.wideSkip or 0) + 1
+end
+function LW.ForgetWide() LW.wide, LW.wideOrder = {}, {} end
 
 -- Runs the search for up to `slices` slices (default 1). Returns true when done (found or given up).
 -- first: the read that plans a new stage / target (SmartRoute planFirst) - its slices skip the HEAVY_CHECK clock read
@@ -1794,6 +1920,11 @@ function LW.Run(job, slices, first)
     local heavyOn = LW.HEAVY_CHECK and not (first and LW.FIRST_SKIP_HEAVY)
     local budget = LW.BUDGET_MS * (slices or 1)
     if job.pull then return LW.PullRun(job, t0, budget, slices) end
+    -- (WIDE) a search for a goal that had to drop its danger price from here a moment ago starts without it
+    if not job.wideSeen then
+        job.wideSeen = true
+        if LW.WIDE and job.danger and not job.cap and job.exp == 0 then WideSkip(job) end
+    end
     local V, GY, cs = job.V, job.GY, job.D.cs
     local g, prev = job.g, job.prev
     local goalCell, gx0, gy0 = job.goalCell, job.gx, job.gy
@@ -1816,6 +1947,19 @@ function LW.Run(job, slices, first)
             and SideSame(V, curX, curY, curL, curX, ny, nx, ny, nl)) then return end
         local d = curG + (diag and 1.41421356 or 1) * cs * Factor(job, nx, ny, Kind(V, nx, ny, nl), nid)
             + (drop and LW.DROP_COST or 0)
+        -- (B13, 2026-12-13: down the Goldshire inn's stairs, Tarren Mill's ledges) WALL_DIAG: a diagonal with a wall
+        -- on one side (no step from you onto that corner cell) and a clean way round on the other: the player walks a
+        -- line, not through the corner point, and a line a little off it runs into the wall. Priced WALL_DIAG_COST yd
+        -- more, so the two straight steps round the open corner win (the walk keeps a turning point there)
+        if diag and LW.WALL_DIAG then
+            local w1 = LinkTo(V, curX, curY, curL, nx, curY) == 0
+            local w2 = LinkTo(V, curX, curY, curL, curX, ny) == 0
+            if w1 ~= w2 then
+                local ox, oy = w1 and curX or nx, w1 and ny or curY
+                local ol = Land1(V, curX, curY, curL, ox, oy)
+                if ol and Bit(LinkTo(V, ox, oy, ol, nx, ny), nl) then d = d + LW.WALL_DIAG_COST end
+            end
+        end
         if diag and LW.CORNER_STUCK then
             local s1 = SideStuck(V, curX, curY, curL, nx, curY, nx, ny)
             local s2 = SideStuck(V, curX, curY, curL, curX, ny, nx, ny)
@@ -1894,6 +2038,7 @@ function LW.Run(job, slices, first)
                     else
                         job.danger, job.dangerOff = nil, true
                     end
+                    if LW.WIDE then WideKeep(job) end
                     job.g, job.prev, job.hid, job.hf, job.hs, job.exp = {}, {}, {}, {}, 0, 0
                     job.dropTo = nil
                     job.best, job.bestH, job.pocket = job.start, job.h0, nil
@@ -2087,7 +2232,9 @@ local function Clear(job, ax, ay, bx, by, set, road, la, lb)
     local px, py, pl = floor(ax), floor(ay), la or 0
     local onRoad = 0
     local edgeOn, edgeW = job.danger and LW.DANGER_EDGE, 0
-    local qx, qy = len > 0 and -dy / len * LW.MARGIN or 0, len > 0 and dx / len * LW.MARGIN or 0
+    -- (round 4) job.margin: the gap this walk keeps (SmartRoute SR.Margin: a hunt's walk / a travel walk)
+    local mg = job.margin or LW.MARGIN
+    local qx, qy = len > 0 and -dy / len * mg or 0, len > 0 and dx / len * mg or 0
     for i = 1, n do
         local u = i / n
         local fx, fy = ax + dx * u, ay + dy * u

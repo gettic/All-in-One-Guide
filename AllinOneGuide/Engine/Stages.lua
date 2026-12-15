@@ -45,7 +45,11 @@ local ST = {
     -- built again (the narrow part of BLOCKED: only when you truly can't move, never while you get on slowly)
     -- (2026-12-11, Azshara: bouncing to and fro 0.85 yd at a wall corner never counted as still; now on, once per
     -- stage, with LW.Block - was off: firing every 4 s cost Org jumps 39 -> 182)
-    STILL = true, STILL_S = 4, STILL_YD = 1.5,
+    -- (2026-12-13, B13 "puts me through trees and fences": a tree or fence the walking map doesn't know is only found by
+    -- running into it; 4 s of pressing it before the way round came was the bug the player sees) STILL_S 4 -> 2:
+    -- running and not 1.5 yd on in 2 s is pinned (a run covers ~14 yd in that time). bug_spots Tirisfal start, wall
+    -- presses 32 -> 8 (local, 2026-12-13)
+    STILL = true, STILL_S = 2, STILL_YD = 1.5,
     -- (2026-12-11, arrow hold best; the user: "Yes, build it") the stand-in shown while a stage's walk is still being
     -- found is the walk to the search's best cell so far (SmartRoute QuickLive, points `bestHold`); when the walk is
     -- found and the stand-in's point lies within HOLD_ON_YD of it, that point is kept until reached and the found walk
@@ -97,6 +101,38 @@ local ST = {
     -- was never in view - no walking map, a K1 point - never re-plans on every few yards). Turning points and the goal
     -- within SEE_AGAIN_FAR yd; not doors / ramps / rides (their own rules).
     SEE_AGAIN = true, SEE_AGAIN_YD = 3, SEE_AGAIN_FAR = 120, SEE_AGAIN_SHARE = 0.5,
+    -- (2026-12-13, wall presses at Deathknell 33.6,62.1: dk-obj-364 / dk-cls-wlk-imp1) a turning point counted as
+    -- reached DETOUR_AT yd early, then the straight line from there to the next one clipped a side cell the walking map
+    -- has no step into (a fence corner): the walk itself turns right at the point. AT_SEES: within DETOUR_AT the point is
+    -- passed early only when the way on can be walked straight from here (else at DETOUR_TIGHT). Outdoors only.
+    -- (measured 2026-12-13, tickets 20261213-072539-2e15 / -081630-2ba5: on = routing_wander 122 -> 137 FAIL walks,
+    -- "walked into a wall" 21 -> 31, start_rooms 234 -> 229; bug_spots walls hardly change. Off until it is solved)
+    AT_SEES = false, DETOUR_TIGHT = 1,
+    -- (2026-12-13, B15 "Bot wants me to go all the way back" / B13 fights: the line folded back past the player, or led
+    -- into a wall after a fight) the stage held was worked out where you stood when it started; you left that way (a
+    -- fight's chase, your own way round, wandering off) and the line went on from the old start: to a turning point
+    -- behind you, then back past you. OFF_LINE: out of combat, once you are OFF_LINE_YD from the straight way between
+    -- where the stage started and the stage (a turning point or the goal; doors / ramps / rides have their own rules),
+    -- the chain is built again from where you stand (the same stage kept when the new chain agrees: no swap), and that
+    -- spot is the new start (so the next look needs another OFF_LINE_YD off).
+    -- (measured 2026-12-13, ticket 20261213-084223-dbc9: on = routing_wander 117 -> 122 FAIL walks, bug_fold the same
+    -- 575 on or off. Off until it helps)
+    OFF_LINE = false, OFF_LINE_YD = 10,
+    -- (2026-12-13 round 2, B13 "puts me through trees and fences"; bug_spots wall presses 746, 199 of them on a turning
+    -- point the walking map itself says can't be walked to straight from where you stand: you were counted past the
+    -- point before it up to DETOUR_AT yd early, or a stuck re-route started from your cell's middle, and the line from
+    -- where you really stand clips a fence corner or a tree) PIN_BACK: pinned against it PIN_BACK_N reads in a row
+    -- while the walking map says that = back to the point before it (else your cell's middle) when that point is
+    -- within PIN_BACK_YD, in view, and the stage is in view from it; that point is reached only right at it (DETOUR_TIGHT)
+    -- or once the stage is in view. Once per stage; the STILL re-route stays the fallback.
+    -- (measured 2026-12-13, ticket 20261213-114020-b5b5: on = bug_spots walls 746 -> 743 only, routing_org_4050
+    -- 40 -> 42. Off until it helps)
+    PIN_BACK = false, PIN_BACK_N = 2, PIN_BACK_YD = 8,
+    -- (2026-12-13 round 2, B13) STILL_S_OPEN: pinned on open ground (no room: not in a city, a building or a cave)
+    -- the stuck re-route comes after this many s instead of STILL_S. Measured with STILL_S 1 everywhere (ticket
+    -- 20261213-114020-b5b5 r2spst1 / r2arst1): bug_spots walls 746 -> 579, wander 116, start_rooms 222, but Orgrimmar
+    -- (routing_org_4050) 40 -> 44 - so cities, buildings and caves keep STILL_S
+    STILL_S_OPEN = 1,
     -- (2026-12-11, routing E; the user: "Yes, only when pinned (Recommended)") a stuck or floor turn that starts while
     -- you are pinned against a wall (running, moving under PIN_SHARE of your speed since the last read) never sweeps
     -- the arrow into that wall: when the short way round shows the wall, it turns the other way round (if that way
@@ -593,7 +629,31 @@ local function Reached(p, player)
     local d = Yards(player, p)
     if not d then return false end
     if p.detour then
-        if d <= ST.DETOUR_AT then return true end
+        -- (PIN_BACK) the point you were taken back to: only right at it, or once the stage after it is in view
+        if p.back then
+            if d <= ST.DETOUR_TIGHT then return true end
+            local LW, job, a = ns.LiveWalk, p.lw, p.after
+            if not (job and LW and LW.Sees and a) then return d <= ST.DETOUR_AT end
+            local cp, px, py = ns.Geo.World(player.map, player.x, player.y)
+            local ca, ax, ay = ns.Geo.World(a.map, a.x, a.y)
+            if not (cp and cp == ca and cp == job.cont) then return d <= ST.DETOUR_AT end
+            local ok, v = pcall(LW.Sees, job, px, py, ax, ay)
+            return ok and v == true
+        end
+        if d <= ST.DETOUR_AT then
+            -- (AT_SEES) outdoors, a turning point whose way on is behind a wall corner from here: only right at it
+            if not ST.AT_SEES or d <= ST.DETOUR_TIGHT or p.around or Indoors() == true then return true end
+            local LW, job, a = ns.LiveWalk, p.lw, p.after
+            -- (the way on: the walk's next point or the goal; never a door / ramp / ride point - their own rules)
+            if not (job and LW and LW.Sees and a) or a.id or a.ramp or a.gapFar or not (a.walk or a.detour or a.goal) then return true end
+            local cp, px, py = ns.Geo.World(player.map, player.x, player.y)
+            local ca, ax, ay = ns.Geo.World(a.map, a.x, a.y)
+            if not (cp and cp == ca and cp == job.cont) then return true end
+            local ok, v = pcall(LW.Sees, job, px, py, ax, ay)
+            if not ok or v ~= false then return true end
+            ST.stats.atTight = (ST.stats.atTight or 0) + 1
+            return false
+        end
         local R = Mounted() and ST.DETOUR_MOUNT or ST.DETOUR_FOOT
         -- (a corner round a house: passed once the way on clears the house)
         if p.around then return d <= R and CrossedRoom(player, p.after, nil) ~= p.around end
@@ -636,6 +696,44 @@ local function StageSees(st, p, player, pc, pwx, pwy)
     local ok, v = pcall(LW.Sees, job, pwx, pwy, qx, qy)
     if not ok then return nil end
     return v ~= false
+end
+
+-- (PIN_BACK) a point near you the stage p can be walked to straight from, and you can walk to straight: the walk's
+-- point before p (you were counted past it a few yards early), else the middle of the walking map's cell you stand in.
+-- A turning point { back = true } (reached only right at it, or once p is in view), or nil.
+local function BackPoint(st, p, player, pc, pwx, pwy)
+    local LW = ns.LiveWalk
+    local job = p.lw or st.route.lw
+    if not (LW and LW.Sees and job and job.cont == pc) then return nil end
+    local cq, qx, qy = ns.Geo.World(p.map, p.x, p.y)
+    if cq ~= pc then return nil end
+    local cands = {}
+    local b = st.route[st.i - 1]
+    if b and Num(b.x) and Num(b.y) and b.map == player.map and not (b.id or b.ramp or b.gapFar) then
+        local cb, bx, by = ns.Geo.World(b.map, b.x, b.y)
+        if cb == pc then cands[#cands + 1] = { bx, by } end
+    end
+    local h, c = LW.here, LW.Ctx and LW.Ctx(pc)
+    local D = c and c.D
+    if h and h.cont == pc and D and Num(D.cs) and D.cs > 0 and Num(h.gx) and Num(h.gy) then
+        cands[#cands + 1] = { D.x0 + (h.gx + 0.5) * D.cs, D.y0 + (h.gy + 0.5) * D.cs }
+    end
+    for _, w in ipairs(cands) do
+        local d = math.sqrt((w[1] - pwx) ^ 2 + (w[2] - pwy) ^ 2)
+        if d > 0.5 and d <= ST.PIN_BACK_YD then
+            local ok1, v1 = pcall(LW.Sees, job, pwx, pwy, w[1], w[2])
+            local ok2, v2 = false, false
+            if ok1 and v1 then ok2, v2 = pcall(LW.Sees, job, w[1], w[2], qx, qy) end
+            if ok2 and v2 then
+                local SR = ns.SmartRoute
+                local mx, my = SR.ToMap(player.map, pc, w[1], w[2])
+                if mx then
+                    return { map = player.map, x = mx, y = my, detour = true, back = true, after = p, lw = job, r = ST.DETOUR_TIGHT }
+                end
+            end
+        end
+    end
+    return nil
 end
 
 -- Yards left along the chain (you -> the stage -> ... -> the goal)
@@ -1028,6 +1126,55 @@ function ST.Aim(t, map, x, y)
             end
         end
     end
+    -- (OFF_LINE, B15 / B13) off the way the held stage was started on: built again from here
+    if ST.OFF_LINE then
+        local p = st.route[st.i]
+        if st.legFor ~= p then
+            st.legFor, st.legFrom = p, { map = player.map, x = player.x, y = player.y }
+        elseif p and not moved and not combat and not arrived and not p.id and not p.ramp and not p.gapFar
+            and (p.detour or p.goal) and st.legFrom then
+            local cf, fx, fy = ns.Geo.World(st.legFrom.map, st.legFrom.x, st.legFrom.y)
+            local cq, qx, qy = ns.Geo.World(p.map, p.x, p.y)
+            if cf == pc and cq == pc then
+                local vx, vy = qx - fx, qy - fy
+                local l2 = vx * vx + vy * vy
+                local u = l2 > 0 and math.max(0, math.min(1, ((pwx - fx) * vx + (pwy - fy) * vy) / l2)) or 0
+                local off = math.sqrt((pwx - fx - u * vx) ^ 2 + (pwy - fy - u * vy) ^ 2)
+                if off >= ST.OFF_LINE_YD then
+                    Bump("offLine")
+                    st = Rebuild(st, t, player, indoors, RoomHere(map, x, y, indoors, st.room), "off")
+                    local np = st.route[st.i]
+                    st.legFor, st.legFrom = np, { map = player.map, x = player.x, y = player.y }
+                    st.seeFor, st.seeP, st.seeOk, st.seeD = np, st.legFrom, StageSees(st, np, player, pc, pwx, pwy), Yards(player, np)
+                    if np ~= p then ease = "see" end
+                    SR.state = st
+                end
+            end
+        end
+    end
+    -- (PIN_BACK, B13 round 2) pinned against something while the walking map itself says the stage held can't be walked
+    -- to straight from here: back to the point you came by, the one it can be walked to from
+    -- (counted once per read: a second ask in the same read - the spot arrow's own - sees no time passed, never pinned)
+    local nowPB = Now()
+    if ST.PIN_BACK and st.pinBackT ~= nowPB then
+        st.pinBackT = nowPB
+        local p = st.route[st.i]
+        local ok = pinned and not moved and not combat and not arrived and p and st.pinBackFor ~= p
+            and StageSees(st, p, player, pc, pwx, pwy) == false
+        st.pinBackN = ok and (st.pinBackN or 0) + 1 or 0
+        if ok and st.pinBackN >= ST.PIN_BACK_N then
+            st.pinBackN, st.pinBackFor = 0, p
+            local q = BackPoint(st, p, player, pc, pwx, pwy)
+            if q then
+                table.insert(st.route, st.i, q)
+                Bump("pinBack")
+                st.stillP, st.stillAt = nil, nil
+                ease = "stuck"
+            else
+                Bump("pinBackNone")
+            end
+        end
+    end
     -- blocked (2026-12-07, Orgrimmar 40-50 step 1: a turning point the walking map takes for open ground behind a wall
     -- corner): trying to move for BLOCKED_S s without getting BLOCKED_GAIN yd nearer the stage, out of combat = the
     -- chain is built again from here (the same stage stays when the new walk agrees: no swap)
@@ -1045,7 +1192,13 @@ function ST.Aim(t, map, x, y)
         if not st.bestD or dsp < st.bestD - ST.BLOCKED_GAIN then st.bestD, st.bestAt = dsp, Now()
         elseif Now() - (st.bestAt or Now()) >= ST.BLOCKED_S then
             ST.stats.blocked = (ST.stats.blocked or 0) + 1
-            if LW and LW.Doubt and sp.lw then pcall(LW.Doubt, sp.lw) end
+            if LW and LW.Doubt and sp.lw then
+                -- (B13) the way you were held back tells which surface you stand on (LW.DOUBT_DIR)
+                local cp, px, py = ns.Geo.World(player.map, player.x, player.y)
+                local ca, ax, ay = ns.Geo.World(sp.map, sp.x, sp.y)
+                if not (cp and cp == ca) then px, py, ax, ay = nil, nil, nil, nil end
+                pcall(LW.Doubt, sp.lw, px, py, ax, ay)
+            end
             local old = st
             st = Rebuild(st, t, player, indoors, RoomHere(map, x, y, indoors, st.room), "stuck")
             st.bestD, st.bestAt = nil, nil
@@ -1080,7 +1233,8 @@ function ST.Aim(t, map, x, y)
         local sp0 = st.stillP
         if not (cur and cur > 0) or not sp0 or (Yards(player, sp0) or 0) > ST.STILL_YD then
             st.stillP, st.stillAt = { map = player.map, x = player.x, y = player.y }, Now()
-        elseif Now() - (st.stillAt or Now()) >= ST.STILL_S * (sar and 2 ^ math.min(sar.n, ST.STILL_AREA_MAX) or 1) then
+        elseif Now() - (st.stillAt or Now()) >= ((st.room == nil and indoors ~= true) and (ST.STILL_S_OPEN or ST.STILL_S) or ST.STILL_S)
+            * (sar and 2 ^ math.min(sar.n, ST.STILL_AREA_MAX) or 1) then
             ST.stats.still = (ST.stats.still or 0) + 1
             if ST.STILL_AREA and not sar then
                 sar = { key = st.key, n = 0, pts = {}, at = { map = player.map, x = player.x, y = player.y } }
@@ -1108,10 +1262,12 @@ function ST.Aim(t, map, x, y)
                         sp = { map = sp.map, x = sp.x, y = sp.y, id = sp.id, goal = sp.goal } }
                 end
             end
+            local hx, hy, hax, hay
             if LW and LW.Block and lw then
                 local cp, px, py = ns.Geo.World(player.map, player.x, player.y)
                 local ca, ax, ay = ns.Geo.World(sp.map, sp.x, sp.y)
                 if cp and cp == ca and cp == lw.cont then
+                    hx, hy, hax, hay = px, py, ax, ay
                     pcall(LW.Block, lw, px, py, ax, ay)
                     if again and LW.BlockAround then
                         ST.stats.stillAgain = (ST.stats.stillAgain or 0) + 1
@@ -1119,7 +1275,8 @@ function ST.Aim(t, map, x, y)
                     end
                 end
             end
-            if LW and LW.Doubt and lw then pcall(LW.Doubt, lw) end
+            -- (B13) the way you were held back tells which surface you stand on (LW.DOUBT_DIR)
+            if LW and LW.Doubt and lw then pcall(LW.Doubt, lw, hx, hy, hax, hay) end
             local old = st
             st = Rebuild(st, t, player, indoors, RoomHere(map, x, y, indoors, st.room), "stuck")
             DropStuck(st, old, sp, player)

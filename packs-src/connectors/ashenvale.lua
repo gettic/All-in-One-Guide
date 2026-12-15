@@ -19,14 +19,20 @@ return {
         { id = "ash-g364-494-out", map = 1440, x = 36.59, y = 49.19, r = 3, kind = "door",
           link = { "ash-g364-494-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 ash2-ti-1020: a building (5 covered cells)
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out north onto 37.14,51.68 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
         { id = "ash-g371-519-in", map = 1440, x = 37.14, y = 51.88, r = 3, kind = "door", inside = "ash-g371-519",
-          link = { "ash-g371-519-out" }, src = "spf", confirmed = false },
-        { id = "ash-g371-519-out", map = 1440, x = 37.28, y = 52.09, r = 3, kind = "door",
+          link = { "ash-g371-519-out", "ash-g371-519-n-out" }, src = "spf", confirmed = false },
+        -- (B13 door fix, 2026-12-13) was 37.28,52.09: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "ash-g371-519-out", map = 1440, x = 37.00, y = 52.09, r = 3, kind = "door",
+          link = { "ash-g371-519-in" }, src = "spf", confirmed = false },
+        { id = "ash-g371-519-n-out", map = 1440, x = 37.14, y = 51.68, r = 3, kind = "door",
           link = { "ash-g371-519-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 ash2-acc-1016: a building (56 covered cells)
         { id = "ash-g498-676-in", map = 1440, x = 49.84, y = 67.62, r = 3, kind = "door", inside = "ash-g498-676",
           link = { "ash-g498-676-out" }, src = "spf", confirmed = false },
-        { id = "ash-g498-676-out", map = 1440, x = 49.70, y = 67.41, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 49.70,67.41: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "ash-g498-676-out", map = 1440, x = 49.70, y = 67.62, r = 3, kind = "door",
           link = { "ash-g498-676-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 stn-acc-1070: a building (21 covered cells)
         { id = "ash-g347-502-in", map = 1440, x = 34.65, y = 50.23, r = 3, kind = "door", inside = "ash-g347-502",
@@ -46,7 +52,7 @@ return {
         -- normal-horde-20-30 as-ti-824: a building (3 covered cells)
         { id = "ash-g117-343-in", map = 1440, x = 11.74, y = 34.28, r = 3, kind = "door", inside = "ash-g117-343",
           link = { "ash-g117-343-out" }, src = "spf", confirmed = false },
-        { id = "ash-g117-343-out", map = 1440, x = 11.60, y = 34.49, r = 3, kind = "door",
+        { id = "ash-g117-343-out", map = 1440, x = 11.88, y = 34.49, r = 3, kind = "door",
           link = { "ash-g117-343-in" }, src = "spf", confirmed = false },
         -- normal-horde-20-30 as-obj-6462: a building (22 covered cells)
         { id = "ash-g409-337-in", map = 1440, x = 40.87, y = 33.66, r = 3, kind = "door", inside = "ash-g409-337",

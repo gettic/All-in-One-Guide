@@ -21,8 +21,12 @@ return {
         -- (west wall x 48.13, the open strip south of the west part left out; its edge 2 yd inside the wall line, y 42.10,
         -- so standing in the doorway never flips in and out of the outline)
         { id = "nsh-abbey-door-in", map = 1429, x = 48.25, y = 41.98, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
-          inside = "nsh-abbey", link = { "nsh-abbey-door-out" }, src = "spf", confirmed = false },
+          inside = "nsh-abbey", link = { "nsh-abbey-door-out", "nsh-abbey-door-w-out" }, src = "spf", confirmed = false },
         { id = "nsh-abbey-door-out", map = 1429, x = 48.25, y = 42.33, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
+          link = { "nsh-abbey-door-in" }, src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out west onto 48.02,41.98 (SPF, same height,
+        -- open, in no outline): two outside points, the graph takes the one on your side
+        { id = "nsh-abbey-door-w-out", map = 1429, x = 48.02, y = 41.98, r = 3, kind = "door", hint = "VIA_ABBEY_DOOR",
           link = { "nsh-abbey-door-in" }, src = "spf", confirmed = false },
         -- Echo Ridge Mine (north of the abbey): the kobold laborers are inside.
         { id = "nsh-echo-mine-in", map = 1429, x = 47.6, y = 31.2, r = 5, kind = "cave", hint = "VIA_MINE_ENTRANCE",

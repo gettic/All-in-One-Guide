@@ -17,6 +17,8 @@
 --          [--out packs-src/walks] [pack ids ...]
 --   --cache: default %LOCALAPPDATA%\AllinOneGuide\spf-cache\<SPF version>
 --   --check: write nothing, fail when a walks file would change
+--   WARNING: always pass --sql. Without it the bake has no creature spawn heights, and every walks file it bakes
+--   comes out different: it is rewritten without any warning (--check then says "would change").
 -- Without --spf (or with a missing SPF copy) it says so and stops without error: the build never needs SPF, it only
 -- merges the walks files that are already there.
 local args = { ... }

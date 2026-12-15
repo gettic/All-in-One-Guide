@@ -14,19 +14,30 @@ return {
     license = "GPL-3.0-or-later",
     connectors = {
         -- normal-alliance-20-30 dks2-fp: a building (18 covered cells)
+        -- (routing round 4, 2026-12-13) one outside point on purpose: a 2nd one south at SPF's straight step
+        -- 36.23,46.01 gave normal-start-teldrassil dks-ti-985 a baked piece 36.23,46.01 -> 36.47,46.37 that
+        -- routing_walk_all finds not walkable (offline tester ticket 20261213-181153-056d r8arrow, its only new FAIL). Put back.
         { id = "dks-g362-458-in", map = 1439, x = 36.23, y = 45.82, r = 3, kind = "door", inside = "dks-g362-458",
           link = { "dks-g362-458-out" }, src = "spf", confirmed = false },
         { id = "dks-g362-458-out", map = 1439, x = 36.11, y = 45.64, r = 3, kind = "door",
           link = { "dks-g362-458-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 dks2-acc-4740: a building (43 covered cells)
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out east onto 37.32,44.18 (SPF, 2 yd under
+        -- the door cell): two outside points, the graph takes the one on your side
         { id = "dks-g372-442-in", map = 1439, x = 37.20, y = 44.18, r = 3, kind = "door", inside = "dks-g372-442",
-          link = { "dks-g372-442-out" }, src = "spf", confirmed = false },
+          link = { "dks-g372-442-out", "dks-g372-442-e-out" }, src = "spf", confirmed = false },
         { id = "dks-g372-442-out", map = 1439, x = 37.20, y = 44.37, r = 3, kind = "door",
           link = { "dks-g372-442-in" }, src = "spf", confirmed = false },
+        { id = "dks-g372-442-e-out", map = 1439, x = 37.32, y = 44.18, r = 3, kind = "door",
+          link = { "dks-g372-442-in" }, src = "spf", confirmed = false },
         -- normal-alliance-20-30 dks2-acc-965: a building (22 covered cells)
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out south onto 39.26,44.00 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
         { id = "dks-g393-438-in", map = 1439, x = 39.26, y = 43.82, r = 3, kind = "door", inside = "dks-g393-438",
-          link = { "dks-g393-438-out" }, src = "spf", confirmed = false },
+          link = { "dks-g393-438-out", "dks-g393-438-s-out" }, src = "spf", confirmed = false },
         { id = "dks-g393-438-out", map = 1439, x = 39.14, y = 43.82, r = 3, kind = "door",
+          link = { "dks-g393-438-in" }, src = "spf", confirmed = false },
+        { id = "dks-g393-438-s-out", map = 1439, x = 39.26, y = 44.00, r = 3, kind = "door",
           link = { "dks-g393-438-in" }, src = "spf", confirmed = false },
         -- normal-start-teldrassil ti-6122: a building (60 covered cells)
         { id = "dks-g379-405-in", map = 1439, x = 37.93, y = 40.54, r = 3, kind = "door", inside = "dks-g379-405",
@@ -41,7 +52,8 @@ return {
         -- normal-start-teldrassil dks-acc-963: a building (27 covered cells)
         { id = "dks-g359-436-in", map = 1439, x = 35.86, y = 43.64, r = 3, kind = "door", inside = "dks-g359-436",
           link = { "dks-g359-436-out" }, src = "spf", confirmed = false },
-        { id = "dks-g359-436-out", map = 1439, x = 35.74, y = 43.82, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 35.74,43.82: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "dks-g359-436-out", map = 1439, x = 35.86, y = 43.82, r = 3, kind = "door",
           link = { "dks-g359-436-in" }, src = "spf", confirmed = false },
     },
     rooms = {

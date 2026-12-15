@@ -31,13 +31,18 @@ return {
         -- normal-horde-1-20 stm-ti-1060: a building (15 covered cells)
         { id = "stm-g744-973-in", map = 1442, x = 74.38, y = 97.26, r = 3, kind = "door", inside = "stm-g744-973",
           link = { "stm-g744-973-out" }, src = "spf", confirmed = false },
-        { id = "stm-g744-973-out", map = 1442, x = 74.22, y = 97.50, r = 3, kind = "door",
+        -- (B13 door fix, 2026-12-13) was 74.22,97.50: the walks reached it past the door and hooked back; now SPF's own step out of the door cell the walks reach straight
+        { id = "stm-g744-973-out", map = 1442, x = 74.22, y = 97.26, r = 3, kind = "door",
           link = { "stm-g744-973-in" }, src = "spf", confirmed = false },
         -- (phase 10, by hand from SPF's grid) normal-horde-1-20 stm-acc-6461: the hut at Malaka'jin (3 covered cells,
         -- floor z8-10 about the ground's height; the step's spot is on Xen'Zilla, 71.25,95.02, inside it)
         { id = "stm-g713-948-in", map = 1442, x = 71.28, y = 94.82, r = 3, kind = "door", inside = "stm-g713-948",
-          link = { "stm-g713-948-out" }, src = "spf", confirmed = false },
+          link = { "stm-g713-948-out", "stm-g713-948-n-out" }, src = "spf", confirmed = false },
         { id = "stm-g713-948-out", map = 1442, x = 71.45, y = 94.82, r = 3, kind = "door",
+          link = { "stm-g713-948-in" }, src = "spf", confirmed = false },
+        -- (routing round 4, 2026-12-13) the door cell also steps straight out north onto 71.28,94.57 (SPF, same
+        -- height): two outside points, the graph takes the one on your side
+        { id = "stm-g713-948-n-out", map = 1442, x = 71.28, y = 94.57, r = 3, kind = "door",
           link = { "stm-g713-948-in" }, src = "spf", confirmed = false },
     },
     rooms = {
