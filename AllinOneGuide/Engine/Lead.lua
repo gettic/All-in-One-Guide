@@ -27,7 +27,7 @@ local L = {
     STUCK_S = 1, STUCK_PART = 0.35,    -- running, but this slow for this long = stuck
     NEAR_OK = 20,       -- a way that ends this near the goal counts as a way
     RETRY = { 3, 6, 15, 30 },  -- seconds until it looks again when there is no way (also after each search to its limit)
-    FIRST_MS = 8,       -- ms spent at once on a new goal, so a short way is there in the same read
+    FIRST_MS = 40,      -- ms spent at once on a new goal, so the way is there in the same read (2026-12-18: 8 -> 40, the first jump)
     HOLD_S = 1,         -- a new goal: the arrow stays where it was this long while its way is being found
     LOG = 40,
     log = {}, force = nil,

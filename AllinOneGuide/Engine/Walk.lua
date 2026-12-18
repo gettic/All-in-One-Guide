@@ -73,6 +73,89 @@ local function StepShut(t, to)
     return at ~= nil and Now() <= at
 end
 
+-- ------------------------------------------------------------------ near creatures that attack you on sight
+-- (2026-12-18, c5) the walking map's danger list (WM.danger, handed over by AllinOneGuide.RegisterDanger; in the
+-- tests by livewalk_lib): per continent, records of 11 characters (x, y: 3 each, level, flags, creature id: 3).
+-- A yard within DANGER_YD of a creature hostile to your side costs up to DANGER times more (elites count twice).
+W.DANGER, W.DANGER_YD, W.DANGER_ELITE_YD, W.DANGER_GREY = 1.5, 22, 28, 6
+-- (c6) no price this near the goal: you have to go there anyway, and a price there only makes the search look wider
+W.DANGER_FREE = 40
+local B64 = {}
+do
+    local a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    for i = 1, 64 do B64[a:byte(i)] = i - 1 end
+end
+local dz = { key = nil }
+local function Side()
+    local p = ns.Compat.Player and ns.Compat.Player()
+    local f, lv = type(p) == "table" and p.faction, type(p) == "table" and p.level
+    if not f and UnitFactionGroup then f = UnitFactionGroup("player") end
+    if not lv and UnitLevel then lv = UnitLevel("player") end
+    return f == "Alliance" and 1 or f == "Horde" and 2 or nil, tonumber(lv) or 0
+end
+-- the creatures of this continent hostile to your side, in 64-yd buckets: b[bx * 4096 + by] = { x, y, r, ... }
+local function Buckets(M)
+    local data = W.dangerData or (ns.LiveWalk and ns.LiveWalk.dangerData)
+    local side, lv = Side()
+    if not (data and side and data[M.cont]) then return nil end
+    local key = M.cont .. ":" .. side .. ":" .. lv
+    if dz.key == key then return dz.b end
+    local off, b = data.off or 20000, {}
+    for _, line in pairs(data[M.cont]) do
+        local recs = type(line) == "string" and line:match("^([^|]*)") or ""
+        for i = 1, #recs - 10, 11 do
+            local x = B64[recs:byte(i)] + B64[recs:byte(i + 1)] * 64 + B64[recs:byte(i + 2)] * 4096 - off
+            local y = B64[recs:byte(i + 3)] + B64[recs:byte(i + 4)] * 64 + B64[recs:byte(i + 5)] * 4096 - off
+            local level, flags = B64[recs:byte(i + 6)], B64[recs:byte(i + 7)]
+            if flags % (side * 2) >= side and level + W.DANGER_GREY >= lv then
+                local r = flags % 8 >= 4 and W.DANGER_ELITE_YD or W.DANGER_YD
+                local k = floor(x / 64) * 4096 + floor(y / 64)
+                local t = b[k] or {}
+                b[k] = t
+                t[#t + 1], t[#t + 2], t[#t + 3] = x, y, r
+            end
+        end
+    end
+    dz.key, dz.b, dz.memo, dz.n = key, b, {}, 0
+    return b
+end
+-- how much more a yard costs in this surface's cell (1 = nobody near)
+-- (c7) once per search (and per straight-line check of the arrow): the side and level are read here, not per cell
+function W.DangerFor(M)
+    local ok, b = pcall(Buckets, M)
+    dz.cur, dz.curCont = ok and b or nil, M.cont
+end
+local function Danger(M, spot)
+    local b = dz.curCont == M.cont and dz.cur
+    if not b then return 1 end
+    local cell = floor(spot / 4)
+    local gx, gy = floor(cell / M.GY), cell % M.GY
+    local wx, wy = M.x0 + (gx + 0.5) * M.cs, M.y0 + (gy + 0.5) * M.cs
+    if dz.goalX then
+        local fx, fy = wx - dz.goalX, wy - dz.goalY
+        if fx * fx + fy * fy <= W.DANGER_FREE * W.DANGER_FREE then return 1 end
+    end
+    local v = dz.memo[cell]
+    if v then return v end
+    local bx, by, n = floor(wx / 64), floor(wy / 64), 0
+    for i = bx - 1, bx + 1 do
+        for j = by - 1, by + 1 do
+            local t = b[i * 4096 + j]
+            if t then
+                for k = 1, #t, 3 do
+                    local dx, dy = t[k] - wx, t[k + 1] - wy
+                    if dx * dx + dy * dy <= t[k + 2] * t[k + 2] then n = n + (t[k + 2] > W.DANGER_YD and 2 or 1) end
+                end
+            end
+        end
+    end
+    v = 1 + W.DANGER * min(n, 4) / 4
+    if dz.n > 200000 then dz.memo, dz.n = {}, 0 end
+    dz.memo[cell], dz.n = v, dz.n + 1
+    return v
+end
+W.DangerAt = Danger
+
 -- ------------------------------------------------------------------ a straight line
 local function Factor(kind)
     return kind == 2 and W.ROAD or kind == 3 and W.WATER or kind == 4 and W.ROOF or W.GROUND
@@ -109,8 +192,8 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
     if here and gap and not Room(min(tx, ty, len) / 2) then return nil end
     while true do
         local tn = min(tx, ty)
-        if tn >= len then return spot, cost + (len - t) * Factor(kind) end
-        cost = cost + (tn - t) * Factor(kind)
+        if tn >= len then return spot, cost + (len - t) * Factor(kind) * Danger(M, spot) end
+        cost = cost + (tn - t) * Factor(kind) * Danger(M, spot)
         t = tn
         local to
         -- (close by a corner of cells: with a gap asked for, all three cells round it must be open)
@@ -294,6 +377,8 @@ end
 local function Search(job, list, dead)
     local G, M, goal = ns.Ground, job.D, job.goal
     local cs, spots = M.cs, goal.spots
+    dz.goalX, dz.goalY = goal.wx, goal.wy
+    W.DangerFor(M)
     local tgx, tgy = G.Split(M, (next(spots)))
     -- dead: surfaces an earlier search of this job went through without coming to the goal (none of them leads there)
     local g, from, how, closed = {}, {}, {}, dead or {}
@@ -348,7 +433,7 @@ local function Search(job, list, dead)
                     local drop = d > 8
                     if drop then d = d - 8 end
                     local slant = SIDE1[d]
-                    local cost = cs * (slant and DIAG or 1) * (Factor(kind) + Factor(k)) / 2 * edge
+                    local cost = cs * (slant and DIAG or 1) * (Factor(kind) + Factor(k)) / 2 * edge * Danger(M, to)
                     if k == 4 and kind ~= 4 then cost = cost + W.ENTER end
                     if drop then cost = cost + W.DROP
                     elseif slant then
@@ -408,7 +493,7 @@ local function Straighten(job, path)
     for i = 2, n do
         local a, b = path[i - 1], path[i]
         local d = sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2)
-        b.c = a.c + d * (Factor(a.kind) + Factor(b.kind)) / 2 + (b.kind == 4 and a.kind ~= 4 and W.ENTER or 0)
+        b.c = a.c + d * (Factor(a.kind) + Factor(b.kind)) / 2 * Danger(M, b.spot) + (b.kind == 4 and a.kind ~= 4 and W.ENTER or 0)
     end
     -- a slanted step past a shut corner goes exactly from middle to middle: both its ends stay bends
     for i = 1, n - 1 do

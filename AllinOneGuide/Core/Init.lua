@@ -36,6 +36,12 @@ function AllinOneGuide.RegisterWalkMap(continent, data)
     local ok, res = pcall(ns.LiveWalk.Register, continent, data)
     return ok and res or false
 end
+-- (2026-12-18) the walking map's danger list (where creatures that attack on sight stand): the walk search's price
+function AllinOneGuide.RegisterDanger(data)
+    if not (ns.LiveWalk and type(data) == "table") then return false end
+    ns.LiveWalk.dangerData = data
+    return true
+end
 function AllinOneGuide.RegisterSpots(packId, targets)
     if not (ns.Spots and ns.Spots.Register) then return false end
     local ok, res = pcall(ns.Spots.Register, packId, targets)
