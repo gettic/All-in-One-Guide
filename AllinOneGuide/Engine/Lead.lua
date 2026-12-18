@@ -265,7 +265,8 @@ local function Wrong(st, me)
         if was and was ~= me.list[1] then return "floor" end
     end
     -- running into something
-    if st.slow and now - st.slow >= L.STUCK_S then
+    -- (2026-12-18, the jumping aim: a new way gets PLAN_S, as for every other reason, before "stuck" may replace it)
+    if st.slow and now - st.slow >= L.STUCK_S and now - (st.planAt or 0) >= L.PLAN_S then
         st.slow = nil
         local d = Yd(me.wx, me.wy, p.wx, p.wy)
         local G, cs = ns.Ground, me.M.cs

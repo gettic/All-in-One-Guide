@@ -240,18 +240,11 @@ end
 function F.Bump(dx, dy)
     local G, M, top = ns.Ground, F.M, F.list[1]
     if not (M and top) or G.Split(M, top) ~= F.gx then return false end
-    local open, inList = G.Toward(M, top, dx, dy) ~= nil, {}
     for _, spot in ipairs(F.list) do
-        inList[spot] = true
         if G.Toward(M, spot, dx, dy) then F.doubt[spot] = F.doubt[spot] + F.BUMP end
     end
-    for l = 0, open and G.Count(M, F.gx, F.gy) - 1 or -1 do
-        local spot = G.Spot(M, F.gx, F.gy, l)
-        if not inList[spot] and not G.Toward(M, spot, dx, dy) then
-            F.list[#F.list + 1] = spot
-            F.doubt[spot] = F.doubt[top] - F.BUMP / 2
-        end
-    end
+    -- (B26, 2026-12-18: a floor the walk already ruled out stays out; one bump against a wall doesn't put you on
+    -- the roof over you, where the next way would begin)
     Sort(F.list, F.doubt)
     F.sure = #F.list == 1
     return F.list[1] ~= top
