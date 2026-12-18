@@ -1,0 +1,260 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
+-- The map reader of the new arrow (2026-12-15). The only file that knows how the walking map is stored (packs-src\
+-- FORMAT.md section 11): another map later means another reader here, nothing else of the arrow changes.
+-- A "spot" is one surface of one cell, as a number: (gx * GY + gy) * 4 + layer.
+--   ns.Ground.Open(cont) -> M | nil        M.cs = cell size in yards
+--   .Cell(M, wx, wy) -> gx, gy   .Mid(M, spot) -> wx, wy   .Spot(M, gx, gy, l)   .Split(M, spot) -> gx, gy, l
+--   .Count(M, gx, gy) -> surfaces there   .Kind(M, spot) -> GROUND / ROAD / WATER / ROOF   .Main(M, gx, gy) -> layer
+--   .Ways(M, spot, out) -> n               out[i] = spot you can step to, out[-i] = its way 1..8 (+ 8: a drop down)
+--   .Toward(M, spot, dx, dy) -> spot | nil (one step that way, never a drop)
+--   .Near(M, wx, wy, cells) -> gx, gy      the nearest cell with ground
+--   .Pin(M, id) -> spot | nil              the surface a known place or person stands on
+local _, ns = ...
+local G = { GROUND = 1, ROAD = 2, WATER = 3, ROOF = 4, KEEP = 160, maps = {} }
+ns.Ground = G
+
+local floor, byte, char, concat = math.floor, string.byte, string.char, table.concat
+
+-- ways 1..8 as the map's builder numbers them
+local DX = { 1, 0, 1, -1, -1, 0, -1, 1 }
+local DY = { 0, 1, 1, 1, 0, -1, -1, -1 }
+G.DX, G.DY = DX, DY
+local WAY = {}
+for d = 1, 8 do WAY[DX[d] * 3 + DY[d]] = d end
+
+-- the 88 letters: '#' to '~' without '[', '\' and ']'
+local VAL, ESC = {}, 87
+do
+    local n = 0
+    for c = 35, 126 do
+        if (c < 91 or c > 93) and n < 88 then VAL[c], n = n, n + 1 end
+    end
+end
+local function Num(s, pos, len)
+    local v = 0
+    for i = pos, pos + len - 1 do v = v * 88 + (VAL[byte(s, i)] or 0) end
+    return v
+end
+
+-- ------------------------------------------------------------------ tiles
+-- the open-air layer of one tile: text (1 or 2 bytes a cell into pal), or one number for the whole tile, or false
+local function Decode(s, C)
+    if type(s) == "number" then return s end
+    local head = type(s) == "string" and VAL[byte(s, 1)]
+    if not head then return false end
+    local pal, out, n, len = {}, {}, 0, #s
+    if head == ESC then
+        local count = Num(s, 2, 2)
+        for i = 1, count do pal[i - 1] = Num(s, 2 + 2 * i, 2) end
+        local wide = count > 256
+        for pos = 4 + 2 * count, len - 2, 3 do
+            local e = Num(s, pos, 2)
+            local one = wide and char(floor(e / 256), e % 256) or char(e)
+            n = n + 1
+            out[n] = one:rep((VAL[byte(s, pos + 2)] or 0) + 1)
+        end
+        local t = concat(out)
+        return #t == C * C * (wide and 2 or 1) and t or false, pal, wide
+    end
+    for i = 1, head do pal[i - 1] = Num(s, 2 * i, 2) end
+    local last, pos = char(0), 2 + 2 * head
+    while pos <= len do
+        local v = VAL[byte(s, pos)] or 0
+        n = n + 1
+        if v < head then
+            last = char(v)
+            out[n], pos = last, pos + 1
+        elseif v < ESC then
+            out[n], pos = last:rep(v - head + 1), pos + 1
+        else
+            out[n], pos = last:rep(Num(s, pos + 1, 2)), pos + 3
+        end
+    end
+    local t = concat(out)
+    return #t == C * C and t or false, pal, false
+end
+
+-- where each cell's record starts in the tile's text of cells with several surfaces
+local function Index(s)
+    if type(s) ~= "string" then return nil end
+    local at, pos, cell, len = {}, 1, -1, #s
+    while pos < len do
+        local gap = VAL[byte(s, pos)] or 0
+        if gap == ESC then cell, pos = Num(s, pos + 1, 2), pos + 3 else cell, pos = cell + 1 + gap, pos + 1 end
+        at[cell] = pos
+        local h = VAL[byte(s, pos)] or 0
+        local more = h % 4
+        pos = pos + 1 + (h % 8 >= 4 and 3 or 0) + 3 * more + (more > 0 and 1 or 0)
+        if h >= 32 then pos = pos + 1 + 2 * (VAL[byte(s, pos)] or 0) end
+    end
+    return at
+end
+
+local function Tile(M, k)
+    local t = M.tiles[k]
+    if not t then
+        if M.held >= G.KEEP then M.tiles, M.held = {}, 0 end   -- (cheap to unpack again)
+        local s = M.D.layers and M.D.layers[k]
+        local text, pal, wide = Decode(M.D.tiles[k], M.C)
+        t = { text = text, pal = pal, wide = wide, rec = s, at = Index(s) }
+        M.tiles[k], M.held = t, M.held + 1
+        M.read = M.read + 1
+    end
+    M.lastK, M.last = k, t
+    return t
+end
+
+-- a cell's open-air value, and its record (text, position) when it has several surfaces
+local function Read(M, gx, gy)
+    if gx < 0 or gy < 0 or gx >= M.GX or gy >= M.GY then return 0 end
+    local C = M.C
+    local k = floor(gx / C) * M.ny + floor(gy / C)
+    local t = k == M.lastK and M.last or Tile(M, k)
+    local text = t.text
+    if not text then return 0 end
+    local lc = (gx % C) * C + gy % C
+    local v
+    if type(text) == "number" then v = text
+    elseif t.wide then v = t.pal[byte(text, 2 * lc + 1) * 256 + byte(text, 2 * lc + 2)]
+    else v = t.pal[byte(text, lc + 1)] end
+    local pos = t.at and t.at[lc]
+    return v or 0, pos and t.rec, pos
+end
+
+function G.Open(cont)
+    local LW = ns.LiveWalk
+    if not (LW and LW.Ready and LW.Ready(cont)) then return nil end
+    local D = LW.raw[cont]
+    local M = G.maps[cont]
+    if not M or M.D ~= D then
+        M = { D = D, cont = cont, cs = D.cs, C = D.C, ny = D.ny, GX = D.GX, GY = D.GY, x0 = D.x0, y0 = D.y0,
+            tiles = {}, held = 0, read = 0 }
+        G.maps[cont] = M
+    end
+    return M
+end
+
+-- ------------------------------------------------------------------ cells and spots
+function G.Cell(M, wx, wy) return floor((wx - M.x0) / M.cs), floor((wy - M.y0) / M.cs) end
+function G.Spot(M, gx, gy, l) return (gx * M.GY + gy) * 4 + l end
+function G.Split(M, spot)
+    local c = floor(spot / 4)
+    return floor(c / M.GY), c % M.GY, spot % 4
+end
+function G.Mid(M, spot)
+    local c = floor(spot / 4)
+    return M.x0 + (floor(c / M.GY) + 0.5) * M.cs, M.y0 + (c % M.GY + 0.5) * M.cs
+end
+
+function G.Count(M, gx, gy)
+    local v, s, pos = Read(M, gx, gy)
+    if v < 256 then return 0 end
+    return s and (VAL[byte(s, pos)] or 0) % 4 + 1 or 1
+end
+
+-- the layer of the land itself
+function G.Main(M, gx, gy)
+    local _, s, pos = Read(M, gx, gy)
+    return s and floor((VAL[byte(s, pos)] or 0) / 8) % 4 or 0
+end
+
+-- the first letter of layer l's steps (l >= 1; l = layers: the letter after them, their kinds)
+local function LayerAt(h, pos, l) return pos + 1 + (h % 8 >= 4 and 3 or 0) + 3 * (l - 1) end
+
+function G.Kind(M, spot)
+    local gx, gy, l = G.Split(M, spot)
+    local v, s, pos = Read(M, gx, gy)
+    if l == 0 or not s then return floor(v / 256) end
+    local h = VAL[byte(s, pos)] or 0
+    return floor((VAL[byte(s, LayerAt(h, pos, h % 4 + 1))] or 0) / 4 ^ (l - 1)) % 4 + 1
+end
+
+local POW2, POW4, POW5 = {}, {}, {}
+for d = 1, 8 do POW2[d], POW4[d], POW5[d] = 2 ^ (d - 1), 4 ^ (d - 1), 5 ^ (d - 1) end
+
+function G.Ways(M, spot, out)
+    local gx, gy, l = G.Split(M, spot)
+    local v, s, pos = Read(M, gx, gy)
+    if v < 256 then return 0 end
+    local GY, n = M.GY, 0
+    local h = s and VAL[byte(s, pos)] or 0
+    local low = v % 256
+    local up = l == 0 and h % 8 >= 4 and Num(s, pos + 1, 3) or 0
+    local own = l > 0 and s and Num(s, LayerAt(h, pos, l), 3) or 0
+    for d = 1, 8 do
+        local to   -- the layer landed on
+        if l == 0 then
+            if floor(low / POW2[d]) % 2 == 1 then to = 0
+            else
+                local u = floor(up / POW4[d]) % 4
+                if u > 0 then to = u end
+            end
+        else
+            local t = floor(own / POW5[d]) % 5
+            if t > 0 then to = t - 1 end
+        end
+        if to then
+            n = n + 1
+            out[n], out[-n] = ((gx + DX[d]) * GY + gy + DY[d]) * 4 + to, d
+        end
+    end
+    -- one-way drops off an edge
+    if h >= 32 then
+        local layers = h % 4 + 1
+        local q = LayerAt(h, pos, layers) + (layers > 1 and 1 or 0)
+        for j = 0, (VAL[byte(s, q)] or 0) - 1 do
+            local e = Num(s, q + 1 + 2 * j, 2)
+            if floor(e / 32) == l then
+                local d = floor(e / 4) % 8 + 1
+                n = n + 1
+                out[n], out[-n] = ((gx + DX[d]) * GY + gy + DY[d]) * 4 + e % 4, d + 8
+            end
+        end
+    end
+    return n
+end
+
+function G.Toward(M, spot, dx, dy)
+    local d = WAY[dx * 3 + dy]
+    if not d then return nil end
+    local gx, gy, l = G.Split(M, spot)
+    local v, s, pos = Read(M, gx, gy)
+    if v < 256 then return nil end
+    local to
+    if l == 0 then
+        if floor(v % 256 / POW2[d]) % 2 == 1 then to = 0
+        elseif s then
+            local h = VAL[byte(s, pos)] or 0
+            local u = h % 8 >= 4 and floor(Num(s, pos + 1, 3) / POW4[d]) % 4 or 0
+            if u > 0 then to = u end
+        end
+    elseif s then
+        local h = VAL[byte(s, pos)] or 0
+        local t = floor(Num(s, LayerAt(h, pos, l), 3) / POW5[d]) % 5
+        if t > 0 then to = t - 1 end
+    end
+    return to and ((gx + dx) * M.GY + gy + dy) * 4 + to or nil
+end
+
+function G.Near(M, wx, wy, cells)
+    local cx, cy = G.Cell(M, wx, wy)
+    if G.Count(M, cx, cy) > 0 then return cx, cy end
+    local best, bx, by
+    for gx = cx - cells, cx + cells do
+        for gy = cy - cells, cy + cells do
+            if G.Count(M, gx, gy) > 0 then
+                local mx, my = M.x0 + (gx + 0.5) * M.cs, M.y0 + (gy + 0.5) * M.cs
+                local d = (mx - wx) ^ 2 + (my - wy) ^ 2
+                if not best or d < best then best, bx, by = d, gx, gy end
+            end
+        end
+    end
+    return bx, by
+end
+
+function G.Pin(M, id)
+    local pins = M.D.pins
+    local spot = id ~= nil and type(pins) == "table" and pins[id] or nil
+    return type(spot) == "number" and spot or nil
+end

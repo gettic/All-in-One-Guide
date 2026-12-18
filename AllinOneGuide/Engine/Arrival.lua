@@ -132,6 +132,10 @@ end
 -- your level differs from the goal's on the walking map (both known): true. Unknown = false (the room / radius /
 -- aim guards still hold).
 local function OtherLevel(t)
+    -- (2026-12-18) the new arrow leads: its floor counts. The old arrow's floor (ns.LiveWalk.here) isn't kept while
+    -- the new one leads, so it could be old and let "You're there" happen on another floor.
+    local Ld = ns.Lead
+    if Ld and Ld.On and Ld.On() and Ld.state and Ld.state() then return Ld.OtherFloor(t) == true end
     local LW = ns.LiveWalk
     local h = LW and LW.here
     if not (h and h.level and LW.Split and LW.Cell and LW.NL and LW.Ground and LW.Reader and type(LW.raw) == "table") then return false end

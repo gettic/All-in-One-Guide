@@ -2193,6 +2193,14 @@ end
 function SR.Aim(t, map, x, y)
     if not (t and SR.On()) or SR.straightFor == t then return t, nil end
     if not (Num(map) and Num(x) and Num(y)) then return t, nil end
+    -- (2026-12-15) the new arrow (Engine\Lead.lua); false = not for it (a ride, another continent, a city under a roof)
+    local Ld = ns.Lead
+    if Ld and Ld.On() then
+        local a, v = Ld.Aim(t, map, x, y)
+        if a then return a, v end
+    elseif SR.state and SR.state.lead then
+        SR.state = nil
+    end
     -- (2026-12-07) the steady arrow (the default mode): one fixed point per stage (Engine\Stages.lua)
     local Stg = ns.Stages
     -- (2026-12-11, corpse run) a ghost's own trail (t.trail) is led here by its walk, not by the steady stages

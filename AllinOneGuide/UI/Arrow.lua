@@ -940,6 +940,8 @@ local function Draw(elapsed)
     -- (2026-12-11 arrival) stuck next to the goal as close as the way gets: the same ring and "Arrived"
     -- (Engine\Arrival.lua; it goes again once you walk away from a target that doesn't tick)
     if not here and A.source ~= "corpse" and ns.Arrival and ns.Arrival.Here(A.target) then here = true end
+    -- the map knows the goal's floor and you may be on another one: not "You're there" yet
+    if here and A.source ~= "corpse" and ns.Lead and ns.Lead.OtherFloor and ns.Lead.OtherFloor(A.target) then here = false end
     -- (2026-12-11 corpse run) the game says you can revive here (CORPSE_IN_RANGE): the arrived ring + "Close enough to revive"
     local reach = A.source == "corpse" and ns.CorpseRun ~= nil and ns.CorpseRun.inRange == true
     if reach then here = true end
