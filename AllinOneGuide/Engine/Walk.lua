@@ -77,7 +77,10 @@ end
 -- (2026-12-18, c5) the walking map's danger list (WM.danger, handed over by AllinOneGuide.RegisterDanger; in the
 -- tests by livewalk_lib): per continent, records of 11 characters (x, y: 3 each, level, flags, creature id: 3).
 -- A yard within DANGER_YD of a creature hostile to your side costs up to DANGER times more (elites count twice).
-W.DANGER, W.DANGER_YD, W.DANGER_ELITE_YD, W.DANGER_GREY = 1.5, 22, 28, 6
+W.DANGER, W.DANGER_YD, W.DANGER_ELITE_YD, W.DANGER_GREY = 4, 20, 5, 6
+-- (c8) reach as the game's aggro: DANGER_YD + (its level - yours), from 10 to 40 yd, elites DANGER_ELITE_YD more;
+-- each creature in reach adds 1 (four or more: DANGER + 1 = 5x)
+W.DANGER_MIN, W.DANGER_MAX = 10, 40
 -- (c6) no price this near the goal: you have to go there anyway, and a price there only makes the search look wider
 W.DANGER_FREE = 40
 local B64 = {}
@@ -108,7 +111,8 @@ local function Buckets(M)
             local y = B64[recs:byte(i + 3)] + B64[recs:byte(i + 4)] * 64 + B64[recs:byte(i + 5)] * 4096 - off
             local level, flags = B64[recs:byte(i + 6)], B64[recs:byte(i + 7)]
             if flags % (side * 2) >= side and level + W.DANGER_GREY >= lv then
-                local r = flags % 8 >= 4 and W.DANGER_ELITE_YD or W.DANGER_YD
+                local r = max(W.DANGER_MIN, min(W.DANGER_MAX, W.DANGER_YD + level - lv))
+                if flags % 8 >= 4 then r = r + W.DANGER_ELITE_YD end
                 local k = floor(x / 64) * 4096 + floor(y / 64)
                 local t = b[k] or {}
                 b[k] = t
@@ -144,12 +148,12 @@ local function Danger(M, spot)
             if t then
                 for k = 1, #t, 3 do
                     local dx, dy = t[k] - wx, t[k + 1] - wy
-                    if dx * dx + dy * dy <= t[k + 2] * t[k + 2] then n = n + (t[k + 2] > W.DANGER_YD and 2 or 1) end
+                    if dx * dx + dy * dy <= t[k + 2] * t[k + 2] then n = n + 1 end
                 end
             end
         end
     end
-    v = 1 + W.DANGER * min(n, 4) / 4
+    v = 1 + min(n, W.DANGER)
     if dz.n > 200000 then dz.memo, dz.n = {}, 0 end
     dz.memo[cell], dz.n = v, dz.n + 1
     return v
