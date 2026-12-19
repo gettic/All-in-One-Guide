@@ -17,6 +17,7 @@ local F = {
     FLAG = 100, STEP_FLAG = 8,   -- doubt when the indoors flag says otherwise: at the start, and per cell on the way
     ROUND = 10,    -- doubt for each step more than the cells you moved
     BACK = 5,      -- doubt for a floor only its own step back to yours tells of (a stair beside the level floor)
+    UP = 5,        -- doubt for a floor above the land reached over a map stair step the arrow didn't lead you over
     BUMP = 40,     -- doubt when something holds you where this surface goes on
     list = {}, doubt = {}, back = {}, sure = false, turn = 0,
 }
@@ -62,10 +63,10 @@ end
 
 -- the surfaces of cell (gx, gy) that can be walked to from one surface within `steps` steps. The straightest way
 -- there decides: a longer one round to another floor counts only when there is none.
-local ways = {}
+local ways = { up = {} }
 local function Walked(M, from, gx, gy, steps)
     local G = ns.Ground
-    local seen, edge, hit = { [from] = true }, { from }, {}
+    local seen, edge, hit, up = { [from] = true }, { from }, {}, {}
     for n = 1, steps do
         local on = {}
         for _, spot in ipairs(edge) do
@@ -73,16 +74,19 @@ local function Walked(M, from, gx, gy, steps)
                 local to = ways[i]
                 if not seen[to] then
                     seen[to] = true
+                    -- (up = got there over a map stair step (>= 256) onto a floor above the land)
+                    local tx, ty, tl = G.Split(M, to)
+                    up[to] = up[spot] or (ways.up[i] and tl ~= G.Main(M, tx, ty)) or nil
                     local x, y = G.Split(M, to)
                     if x == gx and y == gy then hit[#hit + 1] = to end
                     on[#on + 1] = to
                 end
             end
         end
-        if #hit > 0 then return hit, n end
+        if #hit > 0 then return hit, n, up end
         edge = on
     end
-    return hit, steps
+    return hit, steps, up
 end
 
 -- are these two surfaces one floor: a few straight steps from one to the other
@@ -190,9 +194,10 @@ function F.See(M, wx, wy, indoors)
         local need = max(abs(gx - F.gx), abs(gy - F.gy))
         local now, doubt, by, back = {}, {}, {}, {}
         for _, spot in ipairs(F.list) do
-            local hits, took = Walked(M, spot, gx, gy, need + F.SLACK)
+            local hits, took, up = Walked(M, spot, gx, gy, need + F.SLACK)
             for _, to in ipairs(hits) do
                 local d = F.doubt[spot] + (took - need) * F.ROUND
+                if up[to] and not (F.way and F.way[gx * M.GY + gy] == to) then d = d + F.UP end
                 if indoors ~= nil and (G.Kind(M, to) == G.ROOF) ~= indoors then d = d + F.STEP_FLAG end
                 if not doubt[to] then now[#now + 1], back[to] = to, F.back[spot]
                 elseif not F.back[spot] then back[to] = nil end

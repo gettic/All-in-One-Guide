@@ -139,8 +139,11 @@ end
 -- (all: also when another floor is only about as likely)
 local function OtherFloor(st, all)
     local F, r = ns.Footing, st.route
-    if not (st.goal and st.goal.how == "pin") then return false end
     local last = r and r[#r]
+    if not (st.goal and st.goal.how == "pin") then
+        -- (a place goal: only when the floor guess is sure and the way ends on another floor than yours)
+        return (F.sure and last and last.spot and F.M and F.list[1] and not F.Beside(F.M, F.list[1], last.spot)) and true or false
+    end
     if not (last and last.spot and F.M and F.list[1]) then return true end
     for i, spot in ipairs(F.list) do
         if i > 1 and (not all or F.doubt[spot] - F.doubt[F.list[1]] >= L.HARDLY) then break end

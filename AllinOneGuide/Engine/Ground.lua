@@ -316,6 +316,7 @@ function G.Ways(M, spot, out)
     local v, s, pos = Read(M, gx, gy)
     if v < 256 then return 0 end
     local GY, n = M.GY, 0
+    local U = out.up   -- (when the caller keeps one: true for a stair step >= 256, false for the others)
     local h = s and VAL[byte(s, pos)] or 0
     local low = v % 256
     local up = l == 0 and h % 8 >= 4 and Num(s, pos + 1, 3) or 0
@@ -335,22 +336,43 @@ function G.Ways(M, spot, out)
         if to then
             n = n + 1
             out[n], out[-n] = ((gx + DX[d]) * GY + gy + DY[d]) * 4 + to, d
+            if U then U[n] = false end
         end
     end
-    -- one-way drops off an edge
+    -- the cell's extra steps: one-way drops off an edge (< 128), and (2026-12-19, the map's stairs into houses) steps
+    -- onto a surface as high or higher (>= 256: 256 + layer * 32 + (way - 1) * 4 + target layer), plain steps like the
+    -- others: no drop price, no "down", the line goes on through them. (128-159: cut marks, not steps.)
     if h >= 32 then
         local layers = h % 4 + 1
         local q = LayerAt(h, pos, layers) + (layers > 1 and 1 or 0)
         for j = 0, (VAL[byte(s, q)] or 0) - 1 do
             local e = Num(s, q + 1 + 2 * j, 2)
-            if floor(e / 32) == l then
+            local up = e >= 256
+            if up then e = e - 256 end
+            if (up or e < 128) and floor(e / 32) == l then
                 local d = floor(e / 4) % 8 + 1
                 n = n + 1
-                out[n], out[-n] = ((gx + DX[d]) * GY + gy + DY[d]) * 4 + e % 4, d + 8
+                out[n], out[-n] = ((gx + DX[d]) * GY + gy + DY[d]) * 4 + e % 4, up and d or d + 8
+                if U then U[n] = up end
             end
         end
     end
     return n
+end
+
+-- the target layer of a stair step (an extra step >= 256) of layer l the way d, or nil
+local function Stair(s, pos, h, l, d)
+    if h < 32 then return nil end
+    local layers = h % 4 + 1
+    local q = LayerAt(h, pos, layers) + (layers > 1 and 1 or 0)
+    for j = 0, (VAL[byte(s, q)] or 0) - 1 do
+        local e = Num(s, q + 1 + 2 * j, 2)
+        if e >= 256 then
+            e = e - 256
+            if floor(e / 32) == l and floor(e / 4) % 8 + 1 == d then return e % 4 end
+        end
+    end
+    return nil
 end
 
 function G.Toward(M, spot, dx, dy)
@@ -372,6 +394,7 @@ function G.Toward(M, spot, dx, dy)
         local t = floor(Num(s, LayerAt(h, pos, l), 3) / POW5[d]) % 5
         if t > 0 then to = t - 1 end
     end
+    if not to and s then to = Stair(s, pos, VAL[byte(s, pos)] or 0, l, d) end
     return to and ((gx + dx) * M.GY + gy + dy) * 4 + to or nil
 end
 

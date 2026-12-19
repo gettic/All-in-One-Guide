@@ -69,6 +69,12 @@ WM.DROP_WET = 7        -- ... into water only less than this many yd down (off a
 -- (WM.CUT_BASE + la * 8 + (d - 1), after the drops; LiveSearch's Drops never reads 128+). The corner check (LiveSearch
 -- SideSame) then still sees that brushing the corner takes you onto another surface, as it did while the pocket was
 -- a layer, not a wall you slide along. false = no marks (the map as before)
+-- (mapdoors, 2026-12-19: 20 houses whose way in the map lacked) keep SPF's other steps onto the next cell as extra
+-- steps (the same list and DROP_NEAR filter as the drops); env AOG_WM_SIDE=0: off (the map as beta.6)
+WM.SIDE_STEPS = os.getenv("AOG_WM_SIDE") ~= "0"
+-- (mapdoors round 2, BOSS 2026-12-19) a side step level with you or up (target less than DROP_DZ under you) is written
+-- as WM.UP_BASE + la * 32 + (d - 1) * 4 + t (256-383): a normal step, not a drop; one 3-12 yd down stays a drop (< 128)
+WM.UP_BASE = 256
 WM.CUT_MARK = true
 WM.CUT_BASE = 128
 -- (B13 option A, 2026-12-14: 116 of the surfaces at the 269 wall presses of bug_spots were pockets WM.LAND left out)
@@ -480,6 +486,7 @@ function WM.Extract(W, map, box, log)
                             -- the surface you walk onto: of the steps that way, the one nearest in height; a layer of
                             -- several surfaces (merged) steps only where every one of them lands on the same layer
                             local best, drops
+                            local side, sideUp, trapped = {}, {}, {}
                             local anyCut = false
                             for i, ka in ipairs(keys) do
                                 local k, n = floor(ka / 100000), ka % 100000
@@ -501,6 +508,27 @@ function WM.Extract(W, map, box, log)
                                 end
                                 if i == 1 then drops = mine2
                                 else for tl in pairs(drops) do if not mine2[tl] then drops[tl] = nil end end end
+                                -- (mapdoors, 2026-12-19) WM.SIDE_STEPS: every other SPF step that way onto a kept
+                                -- surface of the next cell (level, up, down; any surface of a merged layer) is an
+                                -- extra step too, so a doorway step that is not the one nearest in height (a house
+                                -- floor beside the land under it) or that the merged surfaces disagree on is kept
+                                if WM.SIDE_STEPS and c1 > 0 then
+                                    for q = 1, c1 do
+                                        local tl = layerOf[out1[q]]
+                                        if tl then
+                                            local tk, tn = floor(out1[q] / 100000), out1[q] % 100000
+                                            W.PG.grid(st, tk)
+                                            local ox, oy = W:Global(st, tk, tn)
+                                            local tz = st.z[tk][tn + 1]
+                                            if ox == tx and oy == ty and tz > z - WM.DROP_MAX
+                                                and (tz > z - WM.DROP_WET or not W:Wet(st, tk, tn)) then
+                                                -- level or up (less than DROP_DZ down): WM.UP_BASE + ...; lower: a drop
+                                                if tz > z - WM.DROP_DZ then sideUp[tl] = true else side[tl] = true end
+                                            end
+                                        end
+                                    end
+                                    W.PG.grid(st, k)
+                                end
                                 -- (W:PickStep: the nearest in height unless that one is a dead end going on
                                 -- this way and another one is not - a bridge deck over a pocket under it)
                                 local cand = {}
@@ -559,6 +587,7 @@ function WM.Extract(W, map, box, log)
                                                 WM.trapLog:write(("%d %d %d %d %.1f %.1f %.1f\n"):format(map, gx, gy, d, z, mineZ or -1, wz))
                                             end
                                             if gap >= WM.TRAP_DZ then
+                                                trapped[mine] = true
                                                 mine, anyCut = nil, true
                                                 WM.traps = (WM.traps or 0) + 1
                                             end
@@ -577,6 +606,15 @@ function WM.Extract(W, map, box, log)
                                 local list = cutM[idx] or {}
                                 cutM[idx] = list
                                 list[#list + 1] = WM.CUT_BASE + la * 8 + (d - 1)
+                            end
+                            for tl in pairs(side) do if not trapped[tl] then drops = drops or {} drops[tl] = true end end
+                            for tl in pairs(sideUp) do
+                                if not trapped[tl] and tl ~= best then
+                                    if drops then drops[tl] = nil end
+                                    local list = ex[idx] or {}
+                                    ex[idx] = list
+                                    if #list < WM.ESC then list[#list + 1] = WM.UP_BASE + la * 32 + (d - 1) * 4 + tl drops2 = drops2 + 1 end
+                                end
                             end
                             for tl in pairs(drops or {}) do
                                 if tl ~= best then
@@ -611,7 +649,8 @@ function WM.Extract(W, map, box, log)
         local gx, gy = floor(idx / GY), idx % GY
         local keepD = {}
         for _, v in ipairs(list) do
-            local la, d, tl = floor(v / 32), floor(v / 4) % 8 + 1, v % 4
+            local w = v % WM.UP_BASE
+            local la, d, tl = floor(w / 32), floor(w / 4) % 8 + 1, w % 4
             local target = ((gx + WM.D8[d][1]) * GY + gy + WM.D8[d][2]) * 4 + tl
             local start = idx * 4 + la
             for k in pairs(seenB) do seenB[k] = nil end
