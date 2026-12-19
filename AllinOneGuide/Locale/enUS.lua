@@ -320,13 +320,11 @@ ns.Locale.Add("enUS", {
     -- smart arrow (leads through doors, gates and paths): the line under the distance names the way to take
     MENU_ARROW_SMART = "Smart arrow",
     MENU_ARROW_STRAIGHT = "Point straight at the goal",
-    -- (2026-12-07) the arrow mode (Engine\Stages.lua): one menu row that steps through them; {mode} = the mode's name
-    MENU_ARROW_KIND = "Arrow: {mode}",
-    ARROW_MODE_STEADY = "Steady",
-    ARROW_MODE_WALK = "Walking",
+    -- the arrow mode (settings): the arrow leads the way, or points straight at the goal
+    ARROW_MODE_STEADY = "Smart",
     ARROW_MODE_STRAIGHT = "Straight",
     SET_ARROWMODE = "Arrow",
-    SETTIP_ARROWMODE = "Steady: one place at a time (door, flight master, way round a hill, goal). Walking: the whole walk. Straight: goal only",
+    SETTIP_ARROWMODE = "Smart: leads you the way to walk (doors, stairs, round hills, to flight masters and boats). Straight: points right at the goal",
     -- the steady arrow's line under the distance: {text} = what to do there ("Through the door", the step), {turn} = a turn word
     STAGE_TURN_LINE = "{text} - {turn}",
     STAGE_TURN_AHEAD = "ahead",

@@ -98,7 +98,7 @@ local function Side()
 end
 -- the creatures of this continent hostile to your side, in 64-yd buckets: b[bx * 4096 + by] = { x, y, r, ... }
 local function Buckets(M)
-    local data = W.dangerData or (ns.LiveWalk and ns.LiveWalk.dangerData)
+    local data = W.dangerData
     local side, lv = Side()
     if not (data and side and data[M.cont]) then return nil end
     local key = M.cont .. ":" .. side .. ":" .. lv

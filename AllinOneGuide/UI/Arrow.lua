@@ -87,18 +87,8 @@ function A.MenuItems()
             if line and ns.Popups.Copy then ns.Popups.Copy(L.COPY_WAY, line) end
         end }
     end
-    -- the arrow mode (steady / walking / straight: one row that steps through them), and "point straight" for this one
-    -- target while it leads through a door first
-    local md = S.byKey and S.byKey.arrowMode
-    if md and S.ArrowMode then
-        local cur = S.ArrowMode()
-        items[#items + 1] = { text = ns.U.Fill(L.MENU_ARROW_KIND, { mode = L[md.choiceLabels[cur]] or cur }),
-            fn = function()
-                local mode = md.choices[1]
-                for i, v in ipairs(md.choices) do if v == cur then mode = md.choices[i % #md.choices + 1] end end
-                S.Set("arrowMode", mode)
-            end }
-    end
+    -- "point straight" for this one target while it leads through a door first (2026-12-19: one arrow, the arrow-kind
+    -- row is gone)
     if A.via and not A.via.hunt and A.target and ns.SmartRoute then
         local t = A.target
         items[#items + 1] = { text = L.MENU_ARROW_STRAIGHT, fn = function()
@@ -928,6 +918,31 @@ local function Paint(rot, elapsed, alpha)
     A.tex:SetVertexColor(cr, cg, cb, alpha)
 end
 
+-- The arrow holds still (the arrived ring + the action line, no turning) at a flight master, a dock or a lift:
+-- inside its HOLD radius, and until you walk HOLD_LEAVE yd out of it. (2026-12-19: moved here from the old arrow)
+A.HOLD = { fly = 8, boat = 15, zeppelin = 15, tram = 15, gossip = 8, lift = 15 }   -- held-still radius by kind
+A.HOLD_LEAVE = 5                                                                   -- yards past it before it lets go
+function A.Held(via, yards)
+    if not (via and type(yards) == "number") then A.heldFor = nil return false end
+    local kind = via.travel and via.travel.kind or (via.held and "lift") or nil
+    local r = kind and A.HOLD[kind]
+    if not r then A.heldFor = nil return false end
+    local key = via.travel or via.point
+    if yards <= r or (A.heldFor == key and yards <= r + A.HOLD_LEAVE) then
+        A.heldFor = key
+        return true
+    end
+    A.heldFor = nil
+    return false
+end
+-- the arrow leads the way: the arrow mode "steady" (the default; an old save's "walk" reads as it too)
+local function Smart()
+    local S = ns.Settings
+    if not (S and S.ArrowMode) then return false end
+    local ok, m = pcall(S.ArrowMode)
+    return ok and m == "steady"
+end
+
 local function Draw(elapsed)
     local facing = Co.Facing()
     -- (phase 6, ride_step "no-facing": on a boat / zeppelin only the text shows, which needs no facing)
@@ -946,9 +961,9 @@ local function Draw(elapsed)
     local reach = A.source == "corpse" and ns.CorpseRun ~= nil and ns.CorpseRun.inRange == true
     if reach then here = true end
     A.hereFor = here and A.target or nil
-    -- (steady arrow) held still at a flight master / dock / lift: the arrived ring and the action line, no turning
-    local Stg = ns.Stages
-    local held = not here and via ~= nil and Stg ~= nil and Stg.Steady() and Stg.Held(via, A.yards)
+    -- held still at a flight master / dock / lift: the arrived ring and the action line, no turning
+    local smart = Smart()
+    local held = not here and via ~= nil and smart and A.Held(via, A.yards)
     -- on a boat / zeppelin: the text only
     local aboard = A.aboard
     local still = here or held or aboard ~= nil
@@ -1014,7 +1029,7 @@ local function Draw(elapsed)
     local line = via and A.ViaHint(via) or ""
     if line == "" then line = A.NextLine() or "" end
     if aboard then line = "" end
-    if line ~= "" and not (here or held) and Stg and Stg.Steady() then
+    if line ~= "" and not (here or held) and smart then
         line = ns.U.Fill(ns.L.STAGE_TURN_LINE, { text = line, turn = ns.L["STAGE_TURN_" .. A.TurnWord(rot, line):upper()] })
     end
     A.more = (line ~= "" and not (here or held)) and A.MoreStops(via) or 0

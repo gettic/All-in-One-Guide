@@ -106,52 +106,56 @@ end
 --   * a mark on this 0.5 % cell from the last W.FL_AGE s: the floor of the NPC / flight master you just talked to
 --     (its pin on the walking map, within W.PIN_NEAR cells of you), or one floor under the one a fall started on.
 -- Own player only; no range or distance to any unit is read (tos part 3).
-W.ROOF = 4             -- the walking map's kind of a roofed surface (LiveSearch.lua: GROUND 1, ROAD 2, WATER 3, ROOF 4)
+W.ROOF = 4             -- the walking map's kind of a roofed surface (Engine\Ground.lua: GROUND 1, ROAD 2, WATER 3, ROOF 4)
 W.FL_AGE = 60
 W.PIN_NEAR = 3
--- the walking map at the spot p: LW, its reader, its data, the cell; nil when not loaded / not this continent / Helper
+W.NPC_YD = 20
+-- the walking map at the spot p: the map (ns.Ground), the cell; nil when not loaded / not this continent / Helper
 local function Walkmap(p)
     if ns.HELPER or not p then return nil end
-    local LW, Geo = ns.LiveWalk, ns.Geo
-    if not (LW and type(LW.raw) == "table" and LW.Reader and LW.NL and LW.Kind and LW.Ground and LW.Cell and Geo
-        and Geo.World) then return nil end
+    local GR, Geo = ns.Ground, ns.Geo
+    if not (GR and Geo and Geo.World) then return nil end
     local cont, wx, wy = Geo.World(p.m, p.x, p.y)
-    local D = cont and LW.raw[cont]
-    if not (type(D) == "table" and type(wx) == "number" and type(wy) == "number") then return nil end
-    local V = LW.Reader(cont)
-    if not V then return nil end
-    local gx, gy = LW.Cell(D, wx, wy)
-    return LW, V, D, gx, gy, cont, wx, wy
+    if not (cont and GR.raw[cont] and type(wx) == "number" and type(wy) == "number") then return nil end
+    local M = GR.Open(cont)
+    if not M then return nil end
+    local gx, gy = GR.Cell(M, wx, wy)
+    return M, gx, gy, cont, wx, wy
+end
+local function KindAt(M, gx, gy, l)
+    local GR = ns.Ground
+    return GR.Kind(M, GR.Spot(M, gx, gy, l))
 end
 -- the floor of surface l of a cell: 0 = the land's own surface (or the only one), 1 = the cell's only open surface
 -- over a roofed ground; nil = can't say
-local function FloorOf(LW, V, gx, gy, l)
-    local n = LW.NL(V, gx, gy)
+local function FloorOf(M, gx, gy, l)
+    local GR = ns.Ground
+    local n = GR.Count(M, gx, gy)
     if n == 1 then return 0 end
     if n < 2 or not l then return nil end
-    local g = LW.Ground(V, gx, gy)
+    local g = GR.Main(M, gx, gy)
     if l == g then return 0 end
-    if LW.Kind(V, gx, gy, g) ~= W.ROOF or LW.Kind(V, gx, gy, l) == W.ROOF then return nil end
+    if KindAt(M, gx, gy, g) ~= W.ROOF or KindAt(M, gx, gy, l) == W.ROOF then return nil end
     for o = 0, n - 1 do
-        if o ~= l and LW.Kind(V, gx, gy, o) ~= W.ROOF then return nil end
+        if o ~= l and KindAt(M, gx, gy, o) ~= W.ROOF then return nil end
     end
     return 1
 end
 W.FloorOf = FloorOf
 local function FloorAt(p, ind)
-    local LW, V, _, gx, gy = Walkmap(p)
-    if LW then
-        local n = LW.NL(V, gx, gy)
+    local M, gx, gy = Walkmap(p)
+    if M then
+        local n = ns.Ground.Count(M, gx, gy)
         -- one surface: 0, but only when the indoors flag fits it (outdoors on a spot whose only surface is roofed - a
         -- tower top the map lacks - is no evidence: unknown)
         if n == 1 then
-            if ind ~= nil and (LW.Kind(V, gx, gy, 0) == W.ROOF) == ind then return 0 end
+            if ind ~= nil and (KindAt(M, gx, gy, 0) == W.ROOF) == ind then return 0 end
         elseif n >= 2 and ind ~= nil then
             local fit, cnt = nil, 0
             for l = 0, n - 1 do
-                if (LW.Kind(V, gx, gy, l) == W.ROOF) == ind then fit, cnt = l, cnt + 1 end
+                if (KindAt(M, gx, gy, l) == W.ROOF) == ind then fit, cnt = l, cnt + 1 end
             end
-            local f = cnt == 1 and FloorOf(LW, V, gx, gy, fit) or nil
+            local f = cnt == 1 and FloorOf(M, gx, gy, fit) or nil
             if f then return f end
         end
     end
@@ -170,16 +174,20 @@ end
 -- is yours, marked on your cell
 local function AnchorAt(npc, node)
     local p = Read()
-    local LW, V, D, gx, gy, cont, wx, wy = Walkmap(p)
-    if not (LW and LW.Split and type(D.pins) == "table") then return end
-    local key
-    if npc and LW.NpcPin then key = LW.NpcPin(cont, npc, wx, wy) end
-    if not key and node then key = "fp:" .. node end
-    local pin = key and D.pins[key]
-    if type(pin) ~= "number" then return end
-    local px, py, l = LW.Split(D.GY, pin)
+    local M, gx, gy, _, wx, wy = Walkmap(p)
+    if not M then return end
+    local GR = ns.Ground
+    local pin = npc and GR.Pin(M, "npc:" .. tostring(npc)) or nil
+    -- (an NPC's pin counts only within W.NPC_YD of you: the same NPC id can stand elsewhere too)
+    if pin then
+        local mx, my = GR.Mid(M, pin)
+        if (mx - wx) ^ 2 + (my - wy) ^ 2 > W.NPC_YD ^ 2 then pin = nil end
+    end
+    if not pin and node then pin = GR.Pin(M, "fp:" .. node) end
+    if not pin then return end
+    local px, py, l = GR.Split(M, pin)
     if math.max(math.abs(px - gx), math.abs(py - gy)) > W.PIN_NEAR then return end
-    local fl = FloorOf(LW, V, px, py, l)
+    local fl = FloorOf(M, px, py, l)
     if fl then S.flMark = { m = p.m, pc = p.pc, fl = fl, t = Now() } end
 end
 function W.Anchor(npc, node)

@@ -122,10 +122,148 @@ local function Read(M, gx, gy)
     return v or 0, pos and t.rec, pos
 end
 
+-- ------------------------------------------------------------------ the map addon (2026-12-19: moved here from the
+-- old arrow's LiveWalk.lua, which is gone with the old arrow)
+--   ns.Ground.Register(cont, data) -> bool (AllinOneGuide.RegisterWalkMap)   ns.Ground.Ready(cont) -> bool
+G.raw, G.ADDON, G.FORMAT, G.TELL_AFTER = {}, "AllinOneGuide_WalkMap", 3, 30
+
+local function Ok(v) return type(v) == "number" and v == v end
+
+function G.Register(cont, data)
+    if not Ok(cont) or type(data) ~= "table" or type(data.tiles) ~= "table" then return false end
+    for _, f in ipairs({ "x0", "y0", "cs", "C", "ny", "GX", "GY" }) do
+        if not Ok(data[f]) then return false end
+    end
+    if data.layers ~= nil and type(data.layers) ~= "table" then return false end
+    -- (only the format this code reads: an older or newer data addon is left unused, the arrow points straight)
+    if data.v ~= G.FORMAT then G.oldFormat = tostring(data.v) return false end
+    G.raw[cont] = data
+    G.maps[cont] = nil
+    return true
+end
+
+-- G.status: nil (not tried yet), "loaded", "missing", "disabled", "old" (another data format / interface) or "failed";
+-- anything but "loaded" is said once a login in chat (G.Tell, TELL_AFTER s after the try) and shown by the self-test.
+local TELL = { missing = "WALKMAP_MISSING", disabled = "WALKMAP_DISABLED", old = "WALKMAP_OLD", failed = "WALKMAP_FAILED" }
+-- (once a LOGIN, the user 2026-12-05: "Once per login (Recommended)") kept over a /reload in the character's save
+-- (module "walkmap", told = true; cleared on a real login). Told() reads, Told(true / false) sets.
+local function Told(set)
+    local DB = ns.DB
+    if ns.safeMode or not (DB and type(DB.char) == "table" and DB.Module) or (DB.readOnly and DB.readOnly.char) then return nil end
+    local mods = DB.char.modules
+    local m = type(mods) == "table" and type(mods.walkmap) == "table" and mods.walkmap or nil
+    if set == nil then return m ~= nil and m.told == true end
+    if set == false then
+        if m then m.told = nil end
+        return
+    end
+    local mod, ro = DB.Module("walkmap", "char", 1)
+    if mod and not ro then mod.told = true end
+end
+G.Told = Told
+
+function G.Tell()
+    if G.told or not TELL[G.status or ""] then return end
+    G.told = true
+    Told(true)
+    local text = ns.L and ns.L[TELL[G.status]]
+    if text and ns.Print then ns.Print(text) end
+end
+
+-- The data addon: loaded once (LoadOnDemand). Not in combat (a big file: no hitch in a fight).
+function G.Load()
+    if G.tried then return next(G.raw) ~= nil end
+    local Co = ns.Compat
+    if not (Co and Co.LoadAddOn) then return false end
+    if Co.InCombat and Co.InCombat() then return false end
+    G.tried = true
+    G.triedAt = Co.Now and Co.Now() or 0
+    -- (the client answers "not loadable, DEMAND_LOADED" for every load-on-demand addon not loaded yet: that one is
+    -- loaded, as the pack loader does)
+    local PL = ns.PackLoader
+    if PL and PL.State then
+        local ok, state = pcall(PL.State, G.ADDON)
+        state = ok and state or nil
+        if state == "missing" or state == "disabled" or state == "old" or state == "broken" then
+            G.status = state == "broken" and "failed" or state
+            return false
+        end
+    end
+    local _, _, reason = pcall(Co.LoadAddOn, G.ADDON)
+    if next(G.raw) ~= nil then
+        G.status = "loaded"
+        return true
+    end
+    if G.oldFormat or reason == "INTERFACE_VERSION" then G.status = "old"
+    elseif reason == "MISSING" then G.status = "missing"
+    elseif reason == "DISABLED" then G.status = "disabled"
+    else G.status = "failed" end
+    return false
+end
+
+-- Self-test: the walking map's state (loaded with its data format and version, or why not).
+ns.SelfChecks = ns.SelfChecks or {}
+ns.SelfChecks[#ns.SelfChecks + 1] = { label = "walkmap", fn = function(h)
+    h.Count()
+    local Co = ns.Compat
+    local version = Co and Co.AddOnMeta and Co.AddOnMeta(G.ADDON, "Version") or nil
+    local conts = {}
+    for c in pairs(G.raw) do conts[#conts + 1] = tostring(c) end
+    table.sort(conts)
+    local s = G.status or (G.tried and "failed" or "not loaded yet")
+    if s == "loaded" then
+        h.Info(("walkmap: loaded, format %d, version %s, continents %s"):format(G.FORMAT, tostring(version),
+            table.concat(conts, ",")))
+    else
+        local extra = G.oldFormat and (", data format " .. G.oldFormat .. " (this guide reads " .. G.FORMAT .. ")") or ""
+        h.Info(("walkmap: %s%s, version %s - the arrow points straight"):format(s, extra, tostring(version)))
+        -- (not installed / turned off is the player's choice: told, not a fault)
+        if s == "old" or s == "failed" then
+            h.Problem("walkmap: " .. s .. extra .. " (arrow falls back to the straight line)")
+        end
+    end
+end }
+
+-- off only with the straight arrow (Settings S.ArrowMode; an old save's smart arrow off = straight)
+function G.On()
+    local S = ns.Settings
+    if S and S.ArrowMode then return S.ArrowMode() ~= "straight" end
+    if S and S.Get and S.Get("smartArrow") == false then return false end
+    return true
+end
+
+function G.Ready(cont)
+    if not G.On() then return false end
+    if G.raw[cont] then return true end
+    G.Load()
+    -- (said when the arrow wants the map, TELL_AFTER s after the load was tried: never among the login lines)
+    if G.status and G.status ~= "loaded" and not G.told then
+        local Co = ns.Compat
+        local now = Co and Co.Now and Co.Now()
+        if type(now) == "number" and G.triedAt and now - G.triedAt >= G.TELL_AFTER then G.Tell() end
+    end
+    return G.raw[cont] ~= nil
+end
+
+-- Load the data while the loading screen is up (no hitch later).
+if ns.Events and ns.Events.On then
+    ns.Events.On("PLAYER_ENTERING_WORLD", G, function(_, isInitialLogin)
+        -- (the user, 2026-12-05: "Once per login (Recommended)") the map note is said once a LOGIN: the first
+        -- PLAYER_ENTERING_WORLD of a /reload (isInitialLogin false, or unknown / a secret value) keeps it quiet
+        if not G.pewSeen then
+            G.pewSeen = true
+            local Co = ns.Compat
+            local secret = Co and Co.IsSecret and Co.IsSecret(isInitialLogin)
+            if not secret and isInitialLogin == true then Told(false)
+            elseif Told() then G.told = true end
+        end
+        if G.On() and not G.tried then G.Load() end
+    end, "smartarrow")
+end
+
 function G.Open(cont)
-    local LW = ns.LiveWalk
-    if not (LW and LW.Ready and LW.Ready(cont)) then return nil end
-    local D = LW.raw[cont]
+    if not G.Ready(cont) then return nil end
+    local D = G.raw[cont]
     local M = G.maps[cont]
     if not M or M.D ~= D then
         M = { D = D, cont = cont, cs = D.cs, C = D.C, ny = D.ny, GX = D.GX, GY = D.GY, x0 = D.x0, y0 = D.y0,

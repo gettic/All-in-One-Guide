@@ -142,11 +142,11 @@ S.schema = {
         page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
     -- smart arrow: lead through doors, gates and paths (Engine\SmartRoute.lua); off = the straight arrow
-    -- (2026-12-07) the arrow mode (Engine\Stages.lua): steady = one fixed point per stage (door, cave, flight master,
-    -- the way round a hill, the goal), walk = the walking arrow along the whole walk, straight = the goal only.
+    -- (2026-12-07) the arrow mode: steady = the arrow leads the way, straight = the goal only. (2026-12-19: one arrow; an
+    -- old save's "walk" isn't a choice any more and reads as the default, the same arrow.)
     -- smartArrow stays for older saves only: smartArrow off and no arrowMode saved reads straight (S.ArrowMode).
-    { key = "arrowMode", scope = "account", kind = "choice", default = "steady", choices = { "steady", "walk", "straight" },
-        export = true, page = "arrow", choiceLabels = { steady = "ARROW_MODE_STEADY", walk = "ARROW_MODE_WALK", straight = "ARROW_MODE_STRAIGHT" } },
+    { key = "arrowMode", scope = "account", kind = "choice", default = "steady", choices = { "steady", "straight" },
+        export = true, page = "arrow", choiceLabels = { steady = "ARROW_MODE_STEADY", straight = "ARROW_MODE_STRAIGHT" } },
     { key = "smartArrow", scope = "account", kind = "bool", default = true, export = true },
     -- v0.3.1 P3 smart travel pick (Engine\TravelPick.lua): flights, boats, hearth / class teleport; off = no picks
     { key = "smartTravel", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },

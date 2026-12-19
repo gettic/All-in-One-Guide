@@ -487,7 +487,8 @@ function H.Check()
     if not st then return end
     -- the same step read again from the pack (a new frozen copy, same key) keeps its place in the loop
     local same = A and A.target ~= nil and (A.target == st.target or Key(A.target) == st.key)
-    if st and not (same and (A.source == nil or A.source == "step")) then H.Reset(true) end
+    if st and not (same and (A.source == nil or A.source == "step")) then H.Reset(true) return end
+    st.target = A.target   -- (2026-12-19) the same step read again: follow the arrow's new copy at once
 end
 ns.Bus.On("StepChanged", H, function()
     H.centreFor = nil

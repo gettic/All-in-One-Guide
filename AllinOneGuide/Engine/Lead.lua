@@ -7,7 +7,7 @@
 --   ns.Lead.On()   .state() = the way being led, or nil   .log = { { at, why, what } ... } the last reasons
 local _, ns = ...
 local L = {
-    USE = true,         -- the switch: the new arrow leads (2026-12-18: on for the next beta; tests set .force)
+    USE = true,         -- the new arrow leads (2026-12-19: always; the old arrow is gone. Tests may set .force)
     -- every number a player could feel, in one place
     BEND = 25,          -- yards to a bend: the arrow may go on to the next one
     BEND_IN = 8,        -- ... under a roof or at a doorway
@@ -42,7 +42,7 @@ local function InCombat() return ns.Compat.InCombat and ns.Compat.InCombat() == 
 
 function L.On()
     if L.force ~= nil then return L.force end
-    return L.USE
+    return true
 end
 function L.state()
     local s = ns.SmartRoute and ns.SmartRoute.state
@@ -161,7 +161,10 @@ local function Take(st, me, job, why)
     local old = st.route and st.route[st.i]
     local r = {}
     local far = job.partial and job.bestH > L.NEAR_OK
-    if not far then
+    -- (no way to a corpse: your own trail back, Engine\LeadGhost.lua)
+    local trail = far and ns.LeadGhost and ns.LeadGhost.Trail(t, me, r)
+    far = far and not trail
+    if not far and not trail then
         for i = 2, #job.points do
             local q = job.points[i]
             local mx, my = SR.ToMap(t.map, me.M.cont, q.wx, q.wy)
@@ -344,14 +347,6 @@ local function Slow(st, me, now)
 end
 
 -- ------------------------------------------------------------------ the arrow asks
--- a whole city under a roof (its lifts and rooms are the old arrow's, until the new one knows them)
-local function City(map, x, y, indoors)
-    local SR = ns.SmartRoute
-    local id = SR.RoomAt(map, x, y, indoors)
-    local r = id and SR.rooms[id]
-    return r and r.indoor and r.grid or false
-end
-
 local function Leave()
     local st = L.state()
     if st then
@@ -360,16 +355,34 @@ local function Leave()
     end
     return false
 end
+L.Leave = Leave
 
-function L.Aim(t, map, x, y)
+local function Aim(t, map, x, y)
     local SR, Co, G = ns.SmartRoute, ns.Compat, ns.Ground
     if not (t and Num(map) and Num(x) and Num(y) and Num(t.map) and Num(t.x) and Num(t.y)) then return Leave() end
-    if t.trail or (Co.OnTaxi and Co.OnTaxi()) then return Leave() end
+    -- (2026-12-19) a flight, on board a ride: Engine\LeadRide.lua
+    -- (a test loader with only the four files has no ns.LeadRide)
+    local ra, rv = nil, nil
+    if ns.LeadRide then ra, rv = ns.LeadRide.Aim(t, map, x, y) end
+    if ra then return ra, rv end
+    if Co.OnTaxi and Co.OnTaxi() then return Leave() end
+    -- (2026-12-19: a ghost's own trail is led here too, Engine\LeadGhost.lua)
+    if t.trail and not ns.LeadGhost then return Leave() end
     local c, wx, wy = ns.Geo.World(map, x, y)
     local tc = ns.Geo.World(t.map, t.x, t.y)
+    -- (2026-12-19) a goal across the sea: the next boat / zeppelin / tram on this land is led (Engine\LeadCross.lua)
+    if c and tc and c ~= tc and ns.LeadCross and not L.crossing then
+        L.crossing = true
+        local ok, a, v = pcall(ns.LeadCross.Aim, t, map, x, y)
+        L.crossing = nil
+        if not ok then error(a, 0) end
+        if a then return a, v end
+        return Leave()
+    end
     local M = c and c == tc and G.Open(c)
     local indoors = Co.Indoors and Co.Indoors()
-    if not M or City(map, x, y, indoors) or City(t.map, t.x, t.y, nil) then return Leave() end
+    -- (2026-12-19) Ironforge and the Undercity too: no longer handed to the old arrow (Engine\LeadCity.lua)
+    if not M then return Leave() end
 
     local me = { M = M, wx = wx, wy = wy }
     local led = L.state()
@@ -392,7 +405,7 @@ function L.Aim(t, map, x, y)
         local held = st and st.route and st.route[st.i]
         if st and st.job then ns.Walk.Stop(st.job) end
         st = { lead = true, target = t, key = key, i = 1, why = "target", how = "live", c = c,
-            goal = ns.Walk.Goal(M, t), last = st and st.last, held = held and not held.goal and held or nil, startAt = now }
+            goal = ns.LeadGhost and ns.LeadGhost.Goal(M, t) or ns.Walk.Goal(M, t), last = st and st.last, held = held and not held.goal and held or nil, startAt = now }
         SR.state = st
         Go(st, me, "goal")
     end
@@ -440,4 +453,14 @@ function L.Aim(t, map, x, y)
     if p.goal then return t, nil end
     return p, { via = true, point = p, hint = SR.Hint(p, st.route[st.i + 1]), kind = "path", left = #st.route - st.i,
         goalYards = Left(st, me), route = st.route, index = st.i }
+end
+
+-- (2026-12-19) a city behind a lift (the Undercity, Thunder Bluff): to the lift first (Engine\LeadCity.lua)
+function L.Aim(t, map, x, y)
+    local LC = ns.LeadCity
+    if LC and type(t) == "table" then
+        local a, v = LC.Aim(t, map, x, y, Aim)
+        if a ~= nil then return a, v end
+    end
+    return Aim(t, map, x, y)
 end

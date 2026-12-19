@@ -32,16 +32,18 @@ function AllinOneGuide.RegisterPack(header, routes)
 end
 -- (smart walk live) the walking map addon AllinOneGuide_WalkMap (LoadOnDemand, data only) registers each continent
 function AllinOneGuide.RegisterWalkMap(continent, data)
-    if not (ns.LiveWalk and ns.LiveWalk.Register) then return false end
-    local ok, res = pcall(ns.LiveWalk.Register, continent, data)
+    if not (ns.Ground and ns.Ground.Register) then return false end
+    local ok, res = pcall(ns.Ground.Register, continent, data)
     return ok and res or false
 end
--- (2026-12-18) the walking map's danger list (where creatures that attack on sight stand): the walk search's price
+-- (2026-12-18) the walking map's danger list (where creatures that attack on sight stand): the walk's price
 function AllinOneGuide.RegisterDanger(data)
-    if not (ns.LiveWalk and type(data) == "table") then return false end
-    ns.LiveWalk.dangerData = data
+    if not (ns.Walk and type(data) == "table") then return false end
+    ns.Walk.dangerData = data
     return true
 end
+-- (2026-12-19) an older walking-map addon may still hand over search code: not used any more
+AllinOneGuide.RegisterWalkSearch = function() end
 function AllinOneGuide.RegisterSpots(packId, targets)
     if not (ns.Spots and ns.Spots.Register) then return false end
     local ok, res = pcall(ns.Spots.Register, packId, targets)

@@ -485,19 +485,18 @@ end
 -- map is loaded for that continent (else every camp counts as walkable); worked out once per camp.
 local function Walkable(camp)
     if camp.ground ~= nil then return camp.ground end
-    local LW = ns.LiveWalk
-    if not (LW and LW.Ctx and LW.Cell and LW.NL) then return true end
+    local G = ns.Ground
     local c = World(camp)
-    local ctx = c and LW.Ctx(c)
-    if not (ctx and ctx.V and ctx.D) then return true end
+    local M = c and G and G.Open(c)
+    if not M then return true end
     local ok, any = pcall(function()
         for _, s in ipairs(camp.spots) do
             local sc, wx, wy = World(s)
             if sc == c then
-                local gx, gy = LW.Cell(ctx.D, wx, wy)
+                local gx, gy = G.Cell(M, wx, wy)
                 for dx = -1, 1 do
                     for dy = -1, 1 do
-                        if LW.NL(ctx.V, gx + dx, gy + dy) > 0 then return true end
+                        if G.Count(M, gx + dx, gy + dy) > 0 then return true end
                     end
                 end
             end
@@ -523,9 +522,8 @@ SP.REACH_MAX = 1600      -- yards: the search goes no farther
 SP.REACH_NODES = 30000   -- surfaces at most per search
 SP.REACH_MOVE = 80       -- yards walked from where it was worked out: worked out again
 -- (2026-12-14, beta.11 player review MUST FIX 2: one search took 106 ms (median) to 279 ms in ONE frame, JIT off - a
--- hitch on every step start and every 80 yd) the search runs a slice a frame, like the walk search (LiveWalk SLICE /
--- BUDGET_MS): at most REACH_MS ms (the clock read every REACH_CHECK surfaces) or REACH_SLICE surfaces a frame. While
--- it runs the last result on this continent stays (else every camp is "not known: kept", the old rule); the result
+-- hitch on every step start and every 80 yd) the search runs a slice a frame, like the walk search: at most REACH_MS
+-- ms (the clock read every REACH_CHECK surfaces) or REACH_SLICE surfaces a frame. While it runs the last result on this continent stays (else every camp is "not known: kept", the old rule); the result
 -- (and its stand-ins) is put in once, at its end. No search at all while every camp spot is farther than
 -- (REACH_MAX - REACH_YD) / REACH_X yd: it could decide nothing there (every camp's bound past its limit).
 SP.REACH_MS = 2
@@ -534,19 +532,18 @@ SP.REACH_CHECK = 32
 SP.REACH_LOST = 1        -- s with no slice while the search waits: its frame call was lost, kicked again
 local ReachOk
 -- the heap's two arrays, kept from search to search (one search runs at a time: a new one drops the one before)
-local heapId, heapF = {}, {}
+local heapId, heapF, reachOut = {}, {}, {}
 local reachJob
 -- a new search from world (wx, wy) on continent cont up to `limit` yd: its job, or nil (no walking map there, no
 -- ground round you)
 local function ReachStart(cont, wx, wy, limit)
-    local LW = ns.LiveWalk
-    local ctx = LW and LW.Ctx and LW.Each and LW.Id and LW.Split and LW.Ctx(cont)
-    if not (ctx and ctx.V and ctx.D) then return nil end
+    local G = ns.Ground
+    local M = G and G.Open(cont)
+    if not M then return nil end
     if reachJob then reachJob.dead = true reachJob = nil end
-    local V, D, GY = ctx.V, ctx.D, ctx.GY
-    local job = { cont = cont, wx = wx, wy = wy, limit = limit, V = V, D = D, GY = GY, cs = D.cs, g = {}, cell = {},
+    local job = { cont = cont, wx = wx, wy = wy, limit = limit, M = M, cs = M.cs, g = {}, cell = {},
         hs = 0, n = 0, capped = false, slices = 0 }
-    local gx, gy = LW.Cell(D, wx, wy)
+    local gx, gy = G.Cell(M, wx, wy)
     local g, hid, hf = job.g, heapId, heapF
     -- (the start: every surface of your cell, or of the nearest cell round it with ground; all at 0, so the heap is
     -- just a list of them)
@@ -555,8 +552,8 @@ local function ReachStart(cont, wx, wy, limit)
         for dx = -r, r do
             for dy = -r, r do
                 if math.max(math.abs(dx), math.abs(dy)) == r then
-                    for l = 0, LW.NL(V, gx + dx, gy + dy) - 1 do
-                        local id = LW.Id(GY, gx + dx, gy + dy, l)
+                    for l = 0, G.Count(M, gx + dx, gy + dy) - 1 do
+                        local id = G.Spot(M, gx + dx, gy + dy, l)
                         g[id] = 0
                         hs = hs + 1
                         hid[hs], hf[hs] = id, 0
@@ -575,19 +572,18 @@ end
 local function ReachStep(job, ms, maxN)
     if job.dead then return true end
     if job.done then return true end
-    local LW = ns.LiveWalk
+    local G = ns.Ground
     local Ms = ms and Co and Co.Ms or nil
     local t0 = Ms and Ms() or nil
-    local Id, Split, Each = LW.Id, LW.Split, LW.Each
-    local V, GY, cs, limit, g, cell = job.V, job.GY, job.cs, job.limit, job.g, job.cell
+    local M, cs, limit, g, cell = job.M, job.cs, job.limit, job.g, job.cell
     local hid, hf, hs, n = heapId, heapF, job.hs, job.n
     local nodes, check = SP.REACH_NODES, SP.REACH_CHECK
-    local stats = LW.stats
-    local dec = stats and stats.decoded
+    local dec = M.read
+    local DX, DY, out = G.DX, G.DY, reachOut
     local curG
-    local function Visit(nx, ny, nl, diag)
-        local id = Id(GY, nx, ny, nl)
-        local d = curG + (diag and 1.41421356 or 1) * cs
+    local function Visit(id, way)
+        if way > 8 then way = way - 8 end   -- (a drop down: one way only, priced as a step)
+        local d = curG + (DX[way] ~= 0 and DY[way] ~= 0 and 1.41421356 or 1) * cs
         local old = g[id]
         if d <= limit and (not old or d < old) then
             g[id] = d
@@ -624,17 +620,16 @@ local function ReachStep(job, ms, maxN)
         if f <= g[id] then
             n = n + 1
             if n > nodes then job.capped = true break end
-            local x, y, l = Split(GY, id)
-            local ck = x * GY + y
+            local ck = floor(id / 4)
             if not cell[ck] or f < cell[ck] then cell[ck] = f end
             curG = f
-            Each(V, x, y, l, Visit)
+            for i = 1, G.Ways(M, id, out) do Visit(out[i], out[-i]) end
             k = k + 1
             if maxN and k >= maxN then break end
             -- (the clock also right after a walking-map tile was unpacked: that alone can take a frame's budget)
-            if t0 and (k % check == 0 or (stats and stats.decoded ~= dec)) then
+            if t0 and (k % check == 0 or M.read ~= dec) then
                 if Ms() - t0 >= ms then break end
-                dec = stats and stats.decoded
+                dec = M.read
             end
         end
     end
@@ -647,7 +642,7 @@ local function ReachStep(job, ms, maxN)
     return job.done
 end
 local function ReachResult(job)
-    return { cont = job.cont, D = job.D, V = job.V, GY = job.GY, cell = job.cell, capped = job.capped, limit = job.limit,
+    return { cont = job.cont, M = job.M, cell = job.cell, capped = job.capped, limit = job.limit,
         wx = job.wx, wy = job.wy, on = true }
 end
 -- the whole search at once (no frame driver: tools, tests, a namespace without Compat.After)
@@ -690,25 +685,26 @@ local function MapPoint(map, wx, wy)
     return (dx * by - dy * bx) / det, (ax * dy - ay * dx) / det
 end
 local function StandIn(R, camp, radius)
-    local LW = ns.LiveWalk
-    if not (R.V and LW.Mid and LW.NL and LW.Kind) then return nil end
-    local cs = R.D.cs
+    local G, M = ns.Ground, R.M
+    if not M then return nil end
+    local cs = M.cs
     local rc = math.ceil(radius / cs) + 1
     local best, bs, bwx, bwy
     for _, s in ipairs(camp.spots) do
         local sc, wx, wy = World(s)
         if sc == R.cont then
             local bound = SP.REACH_X * sqrt((wx - R.wx) ^ 2 + (wy - R.wy) ^ 2) + SP.REACH_YD
-            local gx, gy = LW.Cell(R.D, wx, wy)
+            local gx, gy = G.Cell(M, wx, wy)
             for dx = -rc, rc do
                 for dy = -rc, rc do
-                    local v = R.cell[(gx + dx) * R.GY + gy + dy]
+                    local v = R.cell[(gx + dx) * M.GY + gy + dy]
+                    local spot = G.Spot(M, gx + dx, gy + dy, 0)
                     -- (dry land only: a camp in the water is pulled from the shore)
-                    if v and v <= bound and LW.Kind(R.V, gx + dx, gy + dy, 0) ~= 3 then
-                        local mx, my = LW.Mid(R.D, gx + dx, gy + dy)
+                    if v and v <= bound and G.Kind(M, spot) ~= G.WATER then
+                        local mx, my = G.Mid(M, spot)
                         local d = sqrt((mx - wx) ^ 2 + (my - wy) ^ 2)
                         if d <= radius then
-                            local score = d + (LW.NL(R.V, gx + dx, gy + dy) == 1 and 0 or 1000)
+                            local score = d + (G.Count(M, gx + dx, gy + dy) == 1 and 0 or 1000)
                             if not bs or score < bs then best, bs, bwx, bwy = s, score, mx, my end
                         end
                     end
@@ -737,6 +733,12 @@ local function ReachDrop(st, job)
     if st.reachJob == job then st.reachJob = nil end
     if reachJob == job then reachJob = nil end
 end
+SP.REACH_WAIT = 30   -- frames a reach search gives way to the arrow's walk search at most
+local function LeadBusy()
+    local Ld = ns.Lead
+    local s = Ld and Ld.state and Ld.state()
+    return s ~= nil and type(s.job) == "table" and not s.job.done
+end
 -- the frame driver: one slice a frame (Compat.After(0)) while the step's state still owns the job; a new kick makes
 -- any older queued call a no-op (job.token)
 local function ReachKick(st, job)
@@ -745,6 +747,12 @@ local function ReachKick(st, job)
     local token = job.token
     Co.After(0, function()
         if job.token ~= token or job.dead or job.done or st.reachJob ~= job or SP.state ~= st then return end
+        -- (2026-12-19, Lead first) while the arrow's own walk search runs this frame is its: this one waits (a few
+        -- frames at most)
+        if LeadBusy() and (job.waits or 0) < SP.REACH_WAIT then
+            job.waits = (job.waits or 0) + 1
+            return ReachKick(st, job)
+        end
         local ok, done = pcall(ReachStep, job, SP.REACH_MS, SP.REACH_SLICE)
         if not ok then
             -- (an error: every camp "not known: kept", the old rule; searched again REACH_MOVE yd on)
@@ -812,15 +820,15 @@ end
 -- the camp against st.reach: true = a walk exists (or not known), false = none within the bound
 function ReachOk(st, camp)
     local R = st and st.reach
-    local LW = ns.LiveWalk
+    local G = ns.Ground
     if camp.reachAt ~= R and camp.ox then
         -- (a stand-in is kept while a new search still reaches it - the arrow's place doesn't flip to and fro - else
         -- the camp's own point is back first)
         local cc, cwx, cwy = World(camp)
         local v
-        if R and R.on and cc == R.cont then
-            local gx, gy = LW.Cell(R.D, cwx, cwy)
-            v = R.cell[gx * R.GY + gy]
+        if R and R.on and R.M and cc == R.cont then
+            local gx, gy = G.Cell(R.M, cwx, cwy)
+            v = R.cell[gx * R.M.GY + gy]
         end
         if v and v <= SP.REACH_X * sqrt((cwx - R.wx) ^ 2 + (cwy - R.wy) ^ 2) + SP.REACH_YD then
             camp.reachOk, camp.reachAt = true, R
@@ -840,10 +848,10 @@ function ReachOk(st, camp)
             local bound = SP.REACH_X * d + SP.REACH_YD
             -- (past the search's reach, or the search stopped at its cap: not known - kept)
             if R.capped or bound > R.limit then ok = true break end
-            local gx, gy = LW.Cell(R.D, wx, wy)
+            local gx, gy = G.Cell(R.M, wx, wy)
             for dx = -1, 1 do
                 for dy = -1, 1 do
-                    local v = R.cell[(gx + dx) * R.GY + gy + dy]
+                    local v = R.cell[(gx + dx) * R.M.GY + gy + dy]
                     if v and v <= bound then ok = true end
                 end
             end
@@ -854,11 +862,12 @@ function ReachOk(st, camp)
     if not any then ok = true end
     -- (Riverglades' murloc shore: a camp point in the water - the arrow led you swimming to it) its stand-in on the shore
     local wet = false
-    if any and SP.STAND and SP.STAND_WET and R.V and LW.Ground and LW.Kind then
+    if any and SP.STAND and SP.STAND_WET and R.M then
         local cc, cwx, cwy = World(camp)
         if cc == R.cont then
-            local gx, gy = LW.Cell(R.D, cwx, cwy)
-            wet = LW.NL(R.V, gx, gy) > 0 and LW.Kind(R.V, gx, gy, LW.Ground(R.V, gx, gy)) == 3
+            local M = R.M
+            local gx, gy = G.Cell(M, cwx, cwy)
+            wet = G.Count(M, gx, gy) > 0 and G.Kind(M, G.Spot(M, gx, gy, G.Main(M, gx, gy))) == G.WATER
         end
     end
     if (not ok or wet) and SP.STAND then
@@ -1251,10 +1260,10 @@ end
 -- layer), or nil (no pin, the map not loaded, or a stand-in point is led to instead)
 local function CampPin(c)
     if not SP.CAMP_PIN or c.stand or not c.spotPin then return nil end
-    local LW = ns.LiveWalk
+    local G = ns.Ground
     local cont = World(c)
-    local D = cont and LW and LW.raw and LW.raw[cont]
-    if not (D and type(D.pins) == "table" and D.pins[c.spotPin] ~= nil) then return nil end
+    local M = cont and G and G.raw[cont] and G.Open(cont)
+    if not (M and G.Pin(M, c.spotPin)) then return nil end
     return c.spotPin
 end
 
@@ -1275,10 +1284,7 @@ local function Info(st, map, x, y)
     -- (B13 option A) the camp's own spawn surface where its cell has several (a cave under a hill): the walk ends on it
     p.pin = CampPin(p)
     if SR and SR.Aim and SR.On() and Num(map) then
-        -- (round 4) a hunt's walk keeps the small wall gap (SmartRoute SR.Margin)
-        SR.huntAim = true
         local ok, a2, v = ns.Errors.Call("smartarrow", SR.Aim, p, map, x, y)
-        SR.huntAim = nil
         if ok and a2 and v then
             a = a2
             info.point, info.way, info.goalYards = a2, v, v.goalYards
@@ -1659,7 +1665,10 @@ function SP.Check()
     local st, A = SP.state, ns.Arrow
     if not st then return end
     local same = A and A.target ~= nil and (A.target == st.target or Key(A.target) == st.key)
-    if not (same and (A.source == nil or A.source == "step")) then SP.Reset(true) end
+    if not (same and (A.source == nil or A.source == "step")) then SP.Reset(true) return end
+    -- (2026-12-19) the same step read again (a new frozen copy): the hunt follows the arrow's copy at once, not at the
+    -- next poll (the old arrow's re-plan used to poll again right away)
+    st.target = A.target
 end
 
 -- ------------------------------------------------------------------ wiring

@@ -28,7 +28,7 @@ local AR = {
     CONFIRM = 2,       -- reads in a row
     MIN_GAP = 0.2,     -- two feeders (arrow 0.25 s, engine 0.25 s): one sample per 0.2 s
     UNDO = 20,         -- the ring of a target that doesn't latch goes this far past STUCK_R
-    ROOF = 4,          -- the walking map's kind of a roofed surface (LiveSearch: GROUND 1, ROAD 2, WATER 3, ROOF 4)
+    ROOF = 4,          -- the walking map's kind of a roofed surface (Ground.lua: GROUND 1, ROAD 2, WATER 3, ROOF 4)
     stats = { samples = 0, arrived = 0, casts = 0 },
 }
 ns.Arrival = AR
@@ -52,18 +52,15 @@ local tightCache = setmetatable({}, { __mode = "k" })
 
 -- the goal's walking-map cell has only roofed surfaces (a hut, an inn, a cave)
 local function Roofed(t)
-    local LW = ns.LiveWalk
-    if not (LW and type(LW.raw) == "table" and LW.Reader and LW.Cell and LW.NL and LW.Kind) then return false end
+    local G = ns.Ground
     local c, wx, wy = Geo.World(t.map, t.x, t.y)
-    local D = c and LW.raw[c]
-    if type(D) ~= "table" then return false end
-    local ok, V = pcall(LW.Reader, c)
-    if not (ok and V) then return false end
-    local gx, gy = LW.Cell(D, wx, wy)
-    local n = LW.NL(V, gx, gy)
+    local M = c and G and G.raw[c] and G.Open(c)
+    if not M then return false end
+    local gx, gy = G.Cell(M, wx, wy)
+    local n = G.Count(M, gx, gy)
     if not Num(n) or n < 1 then return false end
     for l = 0, n - 1 do
-        if LW.Kind(V, gx, gy, l) ~= AR.ROOF then return false end
+        if G.Kind(M, G.Spot(M, gx, gy, l)) ~= AR.ROOF then return false end
     end
     return true
 end
@@ -71,9 +68,9 @@ end
 -- the goal's room of ours (a step's `room`, else the room its spot is in) and whether the goal is "tight" (in a
 -- room that isn't a whole city, or roofed on the walking map). Cached per target table (a spot never moves).
 local function MapLoaded(t)
-    local LW = ns.LiveWalk
+    local G = ns.Ground
     local cw = Geo.World(t.map, t.x, t.y)
-    return LW ~= nil and type(LW.raw) == "table" and cw ~= nil and type(LW.raw[cw]) == "table"
+    return G ~= nil and cw ~= nil and type(G.raw[cw]) == "table"
 end
 function AR.GoalPlace(t)
     local c = tightCache[t]
@@ -129,56 +126,22 @@ function AR.Radius(t)
     return AR.STUCK_FOOT, false
 end
 
--- your level differs from the goal's on the walking map (both known): true. Unknown = false (the room / radius /
--- aim guards still hold).
+-- your floor differs from the goal's on the walking map (both known; the new arrow's own floor): true. Unknown =
+-- false (the room / radius / aim guards still hold).
 local function OtherLevel(t)
-    -- (2026-12-18) the new arrow leads: its floor counts. The old arrow's floor (ns.LiveWalk.here) isn't kept while
-    -- the new one leads, so it could be old and let "You're there" happen on another floor.
     local Ld = ns.Lead
     if Ld and Ld.On and Ld.On() and Ld.state and Ld.state() then return Ld.OtherFloor(t) == true end
-    local LW = ns.LiveWalk
-    local h = LW and LW.here
-    if not (h and h.level and LW.Split and LW.Cell and LW.NL and LW.Ground and LW.Reader and type(LW.raw) == "table") then return false end
-    local gc, gwx, gwy = Geo.World(t.map, t.x, t.y)
-    local pm, px0, py0 = Geo.Player()
-    if not pm then return false end
-    local pc, pwx, pwy = Geo.World(pm, px0, py0)
-    if not (gc and pc == gc and h.cont == gc) then return false end
-    local D = LW.raw[gc]
-    if type(D) ~= "table" then return false end
-    local V = LW.Reader(gc)
-    if not V then return false end
-    local px, py, pl = LW.Split(D.GY, h.level)
-    -- (the floor tracker's cell must be yours: a stale one says nothing)
-    local cx, cy = LW.Cell(D, pwx, pwy)
-    if math.max(math.abs(cx - px), math.abs(cy - py)) > 2 then return false end
-    local gx, gy = LW.Cell(D, gwx, gwy)
-    local gl
-    local pin = t.npc and LW.NpcPin and LW.NpcPin(gc, t.npc, gwx, gwy)
-    local node = pin and type(D.pins) == "table" and D.pins[pin]
-    if Num(node) then gx, gy, gl = LW.Split(D.GY, node)
-    elseif LW.NL(V, gx, gy) == 1 then gl = 0 end
-    if gl == nil then return false end
-    if px == gx and py == gy then return pl ~= gl end
-    local pGround = LW.NL(V, px, py) <= 1 or pl == LW.Ground(V, px, py)
-    local gGround = LW.NL(V, gx, gy) <= 1 or gl == LW.Ground(V, gx, gy)
-    return pGround ~= gGround
+    return false
 end
 AR.OtherLevel = OtherLevel
 
--- the arrow aims at the goal itself and the steady arrow's stuck re-routes at the goal are used up (or it isn't
--- leading this target: hidden, straight, another mode)
-local function AimDone(t, d)
+-- the arrow aims at the goal itself (or it isn't leading this target: hidden, straight, another mode)
+local function AimDone(t)
     local A = ns.Arrow
     if not (A and A.target and Key(A.target) == Key(t) and A.frame and A.frame:IsShown()) then return true end
     local v = A.via
     if v and not v.turnGoal then return false end
-    local SR, Stg = ns.SmartRoute, ns.Stages
-    if not (SR and SR.On and SR.On() and Stg and Stg.Steady and Stg.Steady() and Stg.STILL_GOAL) then return true end
-    if SR.straightFor == A.target then return true end
-    if d <= (Stg.STILL_GOAL_YD or 0) then return true end
-    local g, st = Stg.stillGoal, SR.state
-    return g ~= nil and st ~= nil and g.key == st.key and (g.n or 0) >= (Stg.STILL_GOAL_N or 0)
+    return true
 end
 
 -- ------------------------------------------------------------------ the tracker
@@ -271,7 +234,7 @@ function AR.Sample(t)
     if Co.RunSpeed then _, cur = Co.RunSpeed() end
     if Num(cur) and cur > 0 then c.runS = c.runS + dt end
     local ok = c.away and d <= R and now - c.bestAt >= AR.WINDOW and c.runS >= AR.RUN_S
-    if ok then ok = AimDone(t, d) end
+    if ok then ok = AimDone(t) end
     if ok then
         local goalRoom = AR.GoalPlace(t)
         ok = AR.PlayerRoom() == goalRoom

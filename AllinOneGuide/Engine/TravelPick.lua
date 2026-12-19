@@ -556,6 +556,9 @@ end
 TP.FOLLOW = true
 -- yards still to go along the arrow's walk to aim from map / x / y (nil: the arrow isn't leading there)
 local function FollowLeft(aim, map, x, y)
+    -- (2026-12-19) along the new arrow's way when it leads (Engine\LeadRide.lua)
+    local LRd = ns.LeadRide
+    if LRd and LRd.Leads() then return LRd.Left(aim, map, x, y) end
     local SR = ns.SmartRoute
     local st = SR and SR.state
     local tg = st and st.target
