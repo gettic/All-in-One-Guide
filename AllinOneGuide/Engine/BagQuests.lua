@@ -181,20 +181,37 @@ end
 -- ------------------------------------------------------------------ advice
 -- entry = { item, quest, active, questItem, starter }. Returns { kind, item, quest, reason (locale key),
 -- level, place, xp, route, starter }.
+-- (B19) another quest of the item (Data\QuestItems.lua lists it) that fits you and isn't done, or nil: such an item is
+-- never "Safe to delete" because one of its quests is done (also when the bag says it starts the done one)
+function BQ.OpenOther(itemID, q)
+    local d = BQ.Data(itemID)
+    local list = d and (d.q or d.quest)
+    if type(list) == "number" then list = { list } end
+    if type(list) ~= "table" then return nil end
+    for _, id in ipairs(list) do
+        if type(id) == "number" and id ~= q and BQ.Fits(id) and not GS.IsDone(id) then return id end
+    end
+    return nil
+end
+
 function BQ.Advise(e)
     local a = { item = e.item, quest = e.quest, starter = e.starter }
     local q = e.quest
     local again = BQ.Again(e.item)
     if q and GS.IsDone(q) then
-        a.kind, a.reason = "delete", "QI_WHY_DONE"
-        return a
+        local other = BQ.OpenOther(e.item, q)
+        if not other then
+            a.kind, a.reason = "delete", "QI_WHY_DONE"
+            return a
+        end
+        q, a.quest, a.starter = other, other, nil
     end
     if not q then
         a.kind, a.reason = "keep", "QI_WHY_UNKNOWN"
         return a
     end
     -- in the log: the bag API's isActive (starters), or the quest log for items known from ns.QuestItems
-    if e.active or BQ.InLog(q) then
+    if (e.active and q == e.quest) or BQ.InLog(q) then
         a.kind, a.reason = "keep", "QI_WHY_INLOG"
         return a
     end
@@ -285,8 +302,22 @@ local function Notify(text)
 end
 BQ.Notify = Notify
 
+-- (B19, the user on beta.10: "it should ignore items from the steps you already done. It should check if it's for a
+-- quest you're not on, but an item you need later"; rule 2026-12-13 "Yes, that rule")
+-- The notice line names a bag item only when you must act and the quest log doesn't say it: a drop that starts a
+-- quest, an item for a quest you're not on yet (now / later / bank), a leftover of finished quests (delete). An item
+-- of a quest in your log, or one we know nothing to do with, stays in the Hub's Quest items list only.
+function BQ.Loud(a)
+    if not a then return false end
+    if a.quest and BQ.InLog(a.quest) then return false end
+    -- a drop that starts a quest you're not on: always told (right-click it), whatever the advice
+    if a.starter then return true end
+    return a.kind ~= "keep"
+end
+
 -- Works out every item's advice; tells the player once about new quest-starting items (why = "bags")
--- and, after login or a level-up, about items whose advice changed.
+-- and, after login or a level-up, about items whose advice changed. Only BQ.Loud items are told; the notice goes
+-- as soon as none of the items it named is in the bags with that advice any more.
 function BQ.Evaluate(why)
     local m = Saved()
     local seen, said = Field(m, "seen"), Field(m, "said")
@@ -295,10 +326,11 @@ function BQ.Evaluate(why)
     for id, e in pairs(BQ.items) do
         local a = BQ.Advise(e)
         BQ.advice[id] = a
+        local loud = BQ.Loud(a)
         if e.starter and not seen[id] then
-            fresh[#fresh + 1] = a
+            if loud then fresh[#fresh + 1] = a end
             seen[id] = true
-        elseif said[id] ~= a.kind then
+        elseif said[id] ~= a.kind and loud then
             changed[#changed + 1] = a
         end
         said[id] = a.kind
@@ -307,6 +339,23 @@ function BQ.Evaluate(why)
     local function Best(list)
         table.sort(list, function(x, y) return BQ.ORDER[x.kind] < BQ.ORDER[y.kind] end)
         return list[1]
+    end
+    -- the notice shown now: gone once none of its items is still in the bags with advice worth telling
+    if BQ.noticeItems then
+        local still = false
+        for id, kind in pairs(BQ.noticeItems) do
+            local a = BQ.advice[id]
+            if a and a.kind == kind and BQ.Loud(a) then still = true end
+        end
+        if not still then
+            BQ.noticeItems = nil
+            ns.Notice.Remove("questitems")
+        end
+    end
+    if #fresh + #changed > 0 then
+        BQ.noticeItems = {}
+        for _, a in ipairs(fresh) do BQ.noticeItems[a.item] = a.kind end
+        for _, a in ipairs(changed) do BQ.noticeItems[a.item] = a.kind end
     end
     if #fresh == 1 and #changed == 0 then
         local a = fresh[1]
@@ -321,7 +370,7 @@ function BQ.Evaluate(why)
         local a = Best(list)
         Notify(ns.U.Fill(L().QI_NOTICE_MANY, { n = #list }) .. " " .. ItemName(a.item) .. ": " .. BQ.Text(a))
     end
-    if not next(BQ.items) then ns.Notice.Remove("questitems") end
+    if not next(BQ.items) then BQ.noticeItems = nil ns.Notice.Remove("questitems") end
     BQ.lastWhy = why
     ns.Bus.Fire("BagQuestsChanged")
 end
