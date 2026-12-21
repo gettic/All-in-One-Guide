@@ -143,6 +143,22 @@ function Co.LoadAddOn(name)
 end
 -- v0.2.5 pack loader: loadable (true / false / nil = unknown), reason token (MISSING, DISABLED, INTERFACE_VERSION,
 -- DEP_*, ...; nil when loadable). Secret / missing answers = unknown.
+-- The play recorder (Dev\PlayRec.lua): the folder names of every addon loaded now (sorted), or nil when it can't be
+-- read. Kept in the user's own save file only; no name is written into our code.
+function Co.LoadedAddOns()
+    local num, info = F.NumAddOns, F.AddOnInfo or F.AddOnInfoOld
+    if not (num and info) then return nil end
+    local ok, n = pcall(num)
+    if not ok or type(n) ~= "number" or Secret(n) then return nil end
+    local out = {}
+    for i = 1, math.min(n, 500) do
+        local ok2, name = pcall(info, i)
+        if ok2 and type(name) == "string" and not Secret(name) and Co.IsAddOnLoaded(name) then out[#out + 1] = name end
+    end
+    table.sort(out)
+    return out
+end
+
 function Co.AddOnInfo(name)
     local f = F.AddOnInfo or F.AddOnInfoOld
     if not f then return nil, "MISSING_API" end
@@ -253,6 +269,15 @@ end
 -- Only a hint next to our room outlines, never used alone.
 function Co.Indoors()
     local f = F.IsIndoors
+    if not f then return nil end
+    local v = f()
+    if Secret(v) or type(v) ~= "boolean" then return nil end
+    return v
+end
+
+-- The play recorder (Dev\PlayRec.lua): in an inn / a city (resting)? true / false, nil when unknown.
+function Co.Resting()
+    local f = F.IsResting
     if not f then return nil end
     local v = f()
     if Secret(v) or type(v) ~= "boolean" then return nil end

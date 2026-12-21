@@ -21,7 +21,7 @@ local args = { ... }
 local toolsDir = (args[1] == "--lib" and args[2])
     or (arg and arg[0] and arg[0]:match("^(.*)[/\\]import[/\\][^/\\]+$")) or "tools"
 local SP = { NEAR = 400, LINK = 20, SNAP = 5, MAX = 40, MIN = 2, MAX_FIT = 15, MIN_RESP = 120, MAX_RESP = 900,
-    DEFAULT_RESP = 300, AREA = 90, QUEST_MOBS = "AllinOneGuide/Data/QuestMobs.lua" }
+    KEEP_MIN = 1, DEFAULT_RESP = 300, AREA = 90, QUEST_MOBS = "AllinOneGuide/Data/QuestMobs.lua" }
 --   4. huge spawn areas: only the area nearest the step spot is kept (spots chained within AREA yd of a kept spot,
 --      starting at the nearest one), so a step never sends you across the zone
 --   5. a step that names no mob uses its quest's mobs from Data\QuestMobs.lua (quest id -> creature ids, also cmangos)
@@ -352,7 +352,7 @@ function SP.Compile(files, tours)
             for i, s in ipairs(d.targets[k]) do
                 parts[i] = ("%d,%d,%d"):format(floor(s[1] * 10 + 0.5), floor(s[2] * 10 + 0.5), floor(s[3] / 10 + 0.5))
             end
-            if not k:match("^%d+@%d+$") then error("spots: can't pack target key " .. tostring(k)) end
+            if not k:match("^%-?%d+@%d+$") then error("spots: can't pack target key " .. tostring(k)) end
             L[#L + 1] = k .. "\t" .. table.concat(parts, ";")
         end
     end
@@ -394,8 +394,8 @@ function SP.Check(d, name)
     local function E(msg) errs[#errs + 1] = name .. ": " .. msg end
     if type(d) ~= "table" or type(d.pack) ~= "string" or type(d.targets) ~= "table" then E("not a spots table") return errs end
     for k, list in pairs(d.targets) do
-        if type(k) ~= "string" or not k:match("^%d+@%d+$") then E("bad target key " .. tostring(k)) end
-        if type(list) ~= "table" or #list < SP.MIN or #list > SP.MAX then E(tostring(k) .. ": spot count out of range")
+        if type(k) ~= "string" or not k:match("^%-?%d+@%d+$") then E("bad target key " .. tostring(k)) end
+        if type(list) ~= "table" or #list < SP.KEEP_MIN or #list > SP.MAX then E(tostring(k) .. ": spot count out of range")
         else
             for _, s in ipairs(list) do
                 if type(s[1]) ~= "number" or type(s[2]) ~= "number" or s[1] < 0 or s[1] > 100 or s[2] < 0 or s[2] > 100 then

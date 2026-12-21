@@ -376,6 +376,12 @@ ns.Locale.Add("enUS", {
     VIA_KIND_PORTAL = "Through the portal",
     HUNT_HINT = "Kill as you go: spot {i} of {n}",
     HUNT_COMBAT = "Arrow waits until the fight ends",
+    -- (B20) a step whose NPC walks a track (Engine\Walkers.lua); {who} = one of the three below
+    WALKER_LINE = "{who} walks a track: the arrow follows it",
+    WALKER_GIVER = "The quest giver",
+    WALKER_ENDER = "The one you hand in to",
+    WALKER_NPC = "This NPC",
+    WALKER_HINT = "Along the NPC's track: point {i} of {n}",
     -- spawn spots (Engine\Spots.lua): {min} = minutes, always an estimate ("~"); SPOT_VIA: {spot} = the counter line
     -- (SPOT_COUNT below), {way} = the smart arrow's hint on the way there
     SPOT_VIA = "{spot}: {way}",

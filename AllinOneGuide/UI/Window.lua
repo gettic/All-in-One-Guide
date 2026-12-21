@@ -1162,6 +1162,9 @@ function UI.SubLines(top, step)
     if xp then out[#out + 1] = { text = Th.Wrap("text.dim", xp) } end
     local mob = UI.MobLine(step)
     if mob then out[#out + 1] = { text = mob } end
+    -- (B20) the step's NPC walks a track: say so (the arrow follows the track, Engine\Walkers.lua)
+    local walker = ns.Walkers and ns.Walkers.Line(step)
+    if walker then out[#out + 1] = { text = Th.Wrap("text.dim", walker) } end
     -- Q10: a done step the player went back to
     if UI.LookBack(top, step) then out[#out + 1] = { text = Th.Wrap("text.dim", L().TAG_LOOKBACK) } end
     -- the target button's "tagged by someone else" lines

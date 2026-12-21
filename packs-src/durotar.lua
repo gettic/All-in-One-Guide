@@ -348,7 +348,7 @@ return {
                   qname = "A Peon's Burden",
                   text = "Hand in {quest} to the innkeeper in Razor Hill",
                   src = "cmangos", seen = "2026-11", confirmed = false },
-                { id = "dur-ti-823", type = "turnin", quest = 823, npc = 3142, map = 1411, x = 52.0, y = 43.0,
+                { id = "dur-ti-823", type = "turnin", quest = 823, npc = 3142, map = 1411, x = 52.24, y = 43.15,
                   qname = "Report to Orgnil",
                   text = "Hand in {quest} to Orgnil in Razor Hill",
                   src = "wiki", seen = "2026-11", confirmed = false },

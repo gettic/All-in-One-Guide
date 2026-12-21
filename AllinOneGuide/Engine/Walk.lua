@@ -20,6 +20,7 @@ local W = {
     ENTER = 20,        -- yards more for going under a roof (no short cuts through houses)
     EDGE = 0.04,       -- more per yard for each side of a cell that is shut (a little room to walls)
     CUT = 8, CUT2 = 30, -- yards more for a slanted step past one / two shut corners
+    CUT_ROOF = 28,     -- ... past a corner shut on its far half, both squares under a roof
     DROP = 40,         -- yards more for jumping down an edge
     GUESS = 30, GUESS_FAR = 400, -- yards more for starting on a less likely floor, on one that hardly can be it
     OTHER = 200,       -- yards more for ending on another floor than the goal's likely one
@@ -42,10 +43,17 @@ local function Ms() return ns.Compat.Ms() end
 local function Now() return ns.Compat.Now and ns.Compat.Now() or 0 end
 
 -- ------------------------------------------------------------------ closed for a while
+-- (2026-12-21: closed again and again, the real way on is farther round than one SHUT_YD: each time counts, up to SHUT_N)
+W.SHUT_N = 5
+local function More(s, key)
+    s.times = s.times or {}
+    s.times[key] = min(W.SHUT_N, (s.times[key] or 0) + 1)
+end
 function W.Shut(M, spot)
     local s = W.shut[M.cont] or {}
     W.shut[M.cont] = s
     s[spot] = Now() + W.SHUT_S
+    More(s, spot)
 end
 local function IsShut(M, spot)
     local s = W.shut[M.cont]
@@ -61,7 +69,13 @@ function W.ShutStep(M, spot, dx, dy)
     s.steps = s.steps or {}
     local t = s.steps[spot] or {}
     s.steps[spot] = t
-    t[floor(spot / 4) + dx * M.GY + dy] = Now() + W.SHUT_S
+    local to = floor(spot / 4) + dx * M.GY + dy
+    t[to] = Now() + W.SHUT_S
+    More(s, spot .. ">" .. to)
+end
+local function ShutCost(M, spot, to, cell)
+    local times = W.shut[M.cont] and W.shut[M.cont].times
+    return W.SHUT_YD * max(1, times and max(times[to] or 0, times[spot .. ">" .. cell] or 0) or 1)
 end
 -- the closed steps from this surface (cell -> until when), or nil
 local function Steps(M, spot)
@@ -82,7 +96,15 @@ W.DANGER, W.DANGER_YD, W.DANGER_ELITE_YD, W.DANGER_GREY = 4, 20, 5, 6
 -- each creature in reach adds 1 (four or more: DANGER + 1 = 5x)
 W.DANGER_MIN, W.DANGER_MAX = 10, 40
 -- (c6) no price this near the goal: you have to go there anyway, and a price there only makes the search look wider
+-- (2026-12-21: only when the goal itself is in some creature's reach; else a quiet spot was reached through the camp
+-- beside it)
 W.DANGER_FREE = 40
+-- (2026-12-21) yards the price reaches past the creature's own reach: the cells are 8 yd and nobody walks exactly on
+-- the line, so a way right along the edge still woke the camp
+W.DANGER_PAD = 5
+-- (2026-12-21, the order of places) ... but not from one place to kill at to the next: you fight there anyway, and
+-- between the camps it made 35 of 51 longer ways and 19 walks back over the same ground (364 hunt walks)
+W.DANGER_PAD_HUNT = 0
 local B64 = {}
 do
     local a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -110,13 +132,15 @@ local function Buckets(M)
             local x = B64[recs:byte(i)] + B64[recs:byte(i + 1)] * 64 + B64[recs:byte(i + 2)] * 4096 - off
             local y = B64[recs:byte(i + 3)] + B64[recs:byte(i + 4)] * 64 + B64[recs:byte(i + 5)] * 4096 - off
             local level, flags = B64[recs:byte(i + 6)], B64[recs:byte(i + 7)]
+            local id = B64[recs:byte(i + 8)] + B64[recs:byte(i + 9)] * 64 + B64[recs:byte(i + 10)] * 4096
             if flags % (side * 2) >= side and level + W.DANGER_GREY >= lv then
                 local r = max(W.DANGER_MIN, min(W.DANGER_MAX, W.DANGER_YD + level - lv))
                 if flags % 8 >= 4 then r = r + W.DANGER_ELITE_YD end
                 local k = floor(x / 64) * 4096 + floor(y / 64)
                 local t = b[k] or {}
                 b[k] = t
-                t[#t + 1], t[#t + 2], t[#t + 3] = x, y, r
+                local n = #t
+                t[n + 1], t[n + 2], t[n + 3], t[n + 4] = x, y, r, id
             end
         end
     end
@@ -137,7 +161,7 @@ local function Danger(M, spot)
     local wx, wy = M.x0 + (gx + 0.5) * M.cs, M.y0 + (gy + 0.5) * M.cs
     if dz.goalX then
         local fx, fy = wx - dz.goalX, wy - dz.goalY
-        if fx * fx + fy * fy <= W.DANGER_FREE * W.DANGER_FREE then return 1 end
+        if dz.free and fx * fx + fy * fy <= W.DANGER_FREE * W.DANGER_FREE then return 1 end
     end
     local v = dz.memo[cell]
     if v then return v end
@@ -146,9 +170,9 @@ local function Danger(M, spot)
         for j = by - 1, by + 1 do
             local t = b[i * 4096 + j]
             if t then
-                for k = 1, #t, 3 do
-                    local dx, dy = t[k] - wx, t[k + 1] - wy
-                    if dx * dx + dy * dy <= t[k + 2] * t[k + 2] then n = n + 1 end
+                for k = 1, #t, 4 do
+                    local dx, dy, r = t[k] - wx, t[k + 1] - wy, t[k + 2] + (dz.pad or W.DANGER_PAD)
+                    if dx * dx + dy * dy <= r * r and not (dz.own and dz.own[t[k + 3]]) then n = n + 1 end
                 end
             end
         end
@@ -159,6 +183,46 @@ local function Danger(M, spot)
     return v
 end
 W.DangerAt = Danger
+-- (2026-12-21, B18: the way went round the camp, but the arrow left its bends up to 25 yd early, through the camp) what
+-- a straight line costs more for the creatures near it, in yards; 0 = nobody near. For the map of the last search.
+function W.DangerOn(M, ax, ay, bx, by)
+    if dz.curCont ~= M.cont or not dz.cur then return 0 end
+    local G = ns.Ground
+    local len = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local n, sum = max(1, floor(len / 4 + 0.5)), 0
+    for i = 0, n do
+        local gx, gy = G.Cell(M, ax + (bx - ax) * i / n, ay + (by - ay) * i / n)
+        sum = sum + (Danger(M, G.Spot(M, gx, gy, 0)) - 1) * (i > 0 and i < n and 1 or 0.5)
+    end
+    return sum * len / n
+end
+-- (B20 camps) how many creatures hostile to you have this world point in their aggro reach (the same reach as the
+-- danger price); 0 when unknown. Used to keep a walking NPC's track points out of camps (Engine\HuntPath.lua).
+-- extra: yards added to each reach (c47c: a point just outside a camp still drew the walk through it, because the
+-- price is off within DANGER_FREE of a leg's goal, so HuntPath asks with extra = DANGER_FREE)
+-- skip: creature ids (a set) not counted (the ones you are there for)
+-- reach: only creatures with at least this reach (yards) of their own (levels above you, elites)
+function W.HostilesAt(cont, wx, wy, extra, skip, reach)
+    local ok, b = pcall(Buckets, { cont = cont })
+    if not (ok and b) then return 0 end
+    extra = extra or 0
+    local bx, by, n = floor(wx / 64), floor(wy / 64), 0
+    local span = 1 + floor((W.DANGER_MAX + W.DANGER_ELITE_YD + extra) / 64)
+    for i = bx - span, bx + span do
+        for j = by - span, by + span do
+            local t = b[i * 4096 + j]
+            if t then
+                for k = 1, #t, 4 do
+                    local dx, dy, r = t[k] - wx, t[k + 1] - wy, t[k + 2] + extra
+                    if dx * dx + dy * dy <= r * r and not (skip and skip[t[k + 3]]) and not (reach and t[k + 2] < reach) then
+                        n = n + 1
+                    end
+                end
+            end
+        end
+    end
+    return n
+end
 
 -- ------------------------------------------------------------------ a straight line
 local function Factor(kind)
@@ -166,6 +230,7 @@ local function Factor(kind)
 end
 
 -- trail (a table): filled with the surfaces the line crosses, closed ones too
+-- third result: how many times the line goes in under a roof
 function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
     local G = ns.Ground
     local cs = M.cs
@@ -182,7 +247,7 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
     local ty = vy ~= 0 and ((M.y0 + (gy + (dy > 0 and 1 or 0)) * cs) - ay) / vy * len or huge
     local ex, ey = vx ~= 0 and cs / abs(vx) * len or huge, vy ~= 0 and cs / abs(vy) * len or huge
     local nx, ny = -vy / len * (gap or 0), vx / len * (gap or 0)
-    local t, cost = 0, 0
+    local t, cost, under = 0, 0, 0
     -- room on both sides at m yards along
     local function Room(m)
         local px, py = ax + vx * m / len, ay + vy * m / len
@@ -196,13 +261,17 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
     if here and gap and not Room(min(tx, ty, len) / 2) then return nil end
     while true do
         local tn = min(tx, ty)
-        if tn >= len then return spot, cost + (len - t) * Factor(kind) * Danger(M, spot) end
+        if tn >= len then return spot, cost + (len - t) * Factor(kind) * Danger(M, spot), under end
         cost = cost + (tn - t) * Factor(kind) * Danger(M, spot)
         t = tn
         local to
         -- (close by a corner of cells: with a gap asked for, all three cells round it must be open)
-        if gap and gap > 0 and abs(tx - ty) < W.CORNER and max(tx, ty) < len and not (G.Toward(M, spot, dx, dy)
-            and G.Toward(M, spot, dx, 0) and G.Toward(M, spot, 0, dy)) then return nil end
+        -- (2026-12-21, the inn at Brill 61.6,52.7: and open to each other: a wall on the corner's far half too)
+        if gap and gap > 0 and abs(tx - ty) < W.CORNER and max(tx, ty) < len then
+            local a, b = G.Toward(M, spot, dx, 0), G.Toward(M, spot, 0, dy)
+            if not (a and b and G.Toward(M, spot, dx, dy)) then return nil end
+            if W.FAR_CORNER and not (G.Toward(M, a, 0, dy) and G.Toward(M, b, dx, 0)) then return nil end
+        end
         if abs(tx - ty) < 0.5 then
             to = G.Toward(M, spot, dx, dy)
             if to then
@@ -223,7 +292,7 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
         elseif IsShut(M, to) or StepShut(Steps(M, spot), to) then return nil end
         spot = to
         local k = G.Kind(M, spot)
-        if k == 4 and kind ~= 4 then cost = cost + W.ENTER end
+        if k == 4 and kind ~= 4 then cost, under = cost + W.ENTER, under + 1 end
         kind = k
         -- (not right at the ends: you may start or end against a wall; `here`: the start counts too)
         if gap and gap > 0 then
@@ -300,6 +369,31 @@ local function Guess(M, goal, out)
     local id = SR and (type(goal.room) == "string" and SR.rooms[goal.room] and goal.room
         or SR.RoomAt(goal.map, goal.x, goal.y, nil))
     local room = id and SR.rooms[id]
+    -- (2026-12-20, the user at Undead step 54: "pointed me to the outside of a house") an NPC standing close to
+    -- the inside of a wall (Arren, 1-2 yd in) has the land outside as its nearest cell: the goal went outside the house.
+    -- Inside a building, the nearest cell with a roofed surface (within 2 cells, ~16 yd) is the goal's cell instead
+    if room and room.indoor then
+        local function Roofed(cx, cy)
+            for l = 0, G.Count(M, cx, cy) - 1 do
+                if G.Kind(M, G.Spot(M, cx, cy, l)) == G.ROOF then return true end
+            end
+            return false
+        end
+        if not Roofed(gx, gy) then
+            local cx, cy = G.Cell(M, out.wx, out.wy)
+            local bd, bx, by
+            for x = cx - 2, cx + 2 do
+                for y = cy - 2, cy + 2 do
+                    if Roofed(x, y) then
+                        local mx, my = M.x0 + (x + 0.5) * M.cs, M.y0 + (y + 0.5) * M.cs
+                        local d = (mx - out.wx) ^ 2 + (my - out.wy) ^ 2
+                        if not bd or d < bd then bd, bx, by = d, x, y end
+                    end
+                end
+            end
+            if bx then gx, gy = bx, by; n, best = G.Count(M, gx, gy), G.Main(M, gx, gy) end
+        end
+    end
     if n > 1 and room and room.indoor and G.Kind(M, G.Spot(M, gx, gy, best)) ~= G.ROOF then
         -- the first roofed surface over the land, else the one under it
         local over, under
@@ -315,7 +409,16 @@ local function Guess(M, goal, out)
 end
 -- A pin of the map wins (it knows the person's surface), else the guess. A pin the goal didn't name itself brings the
 -- guess along (.guess): when no way to its floor is found, the arrow leads where it would without it.
-function W.Goal(M, goal)
+-- the mobs a kill step is about, as a set, or nil (a hunt's camp brings those of its whole step: .own, Spots.lua)
+local function Own(goal)
+    if goal.own or goal.mobs then return goal.own or goal.mobs end
+    local ids = ns.Spots and ns.Spots.Ids and ns.Spots.Ids(goal)
+    if not ids then return nil end
+    local own = {}
+    for _, id in ipairs(ids) do own[id] = true end
+    return own
+end
+local function GoalAt(M, goal)
     local G = ns.Ground
     local c, wx, wy = ns.Geo.World(goal.map, goal.x, goal.y)
     if c ~= M.cont then return nil end
@@ -328,12 +431,21 @@ function W.Goal(M, goal)
             -- (a person can have more places than one: a pin somewhere else says nothing about this one)
             if (mx - wx) ^ 2 + (my - wy) ^ 2 <= W.PIN_YD ^ 2 then
                 return { wx = wx, wy = wy, spots = { [pin] = 0 }, how = "pin",
-                    skipped = far, guess = i > said and Guess(M, goal, { wx = wx, wy = wy, spots = {} }) or nil }
+                    skipped = far, guess = (i > said or goal.spots) and Guess(   -- (a hunt's camp: its floor is only our data too)
+                        M, goal, { wx = wx, wy = wy, spots = {} }) or nil }
             end
             far = true   -- (a mark for the tests: the map has a surer pin, but somewhere else)
         end
     end
     return Guess(M, goal, { wx = wx, wy = wy, spots = {} })
+end
+function W.Goal(M, goal)
+    local g = GoalAt(M, goal)
+    if g then
+        g.own = Own(goal)
+        g.pad = goal.own and (goal.mob or 0) > 0 and W.DANGER_PAD_HUNT or W.DANGER_PAD
+    end
+    return g
 end
 
 -- ------------------------------------------------------------------ the search
@@ -383,6 +495,9 @@ local function Search(job, list, dead)
     local cs, spots = M.cs, goal.spots
     dz.goalX, dz.goalY = goal.wx, goal.wy
     W.DangerFor(M)
+    -- (2026-12-21: the mobs the step sends you to kill are no danger to go round)
+    if dz.own ~= goal.own or dz.pad ~= goal.pad then dz.own, dz.pad, dz.memo, dz.n = goal.own, goal.pad, {}, 0 end
+    dz.free = dz.cur and W.HostilesAt(M.cont, goal.wx, goal.wy, 0, goal.own) > 0
     local tgx, tgy = G.Split(M, (next(spots)))
     -- dead: surfaces an earlier search of this job went through without coming to the goal (none of them leads there)
     local g, from, how, closed = {}, {}, {}, dead or {}
@@ -425,7 +540,7 @@ local function Search(job, list, dead)
             local open = 0
             for i = 1, count do
                 local d = ways[-i]
-                if d <= 8 then has[d], open = true, open + 1 end
+                if d <= 8 then has[d], open = ways[i], open + 1 end
             end
             local kind = G.Kind(M, spot)
             local edge = 1 + (8 - open) * W.EDGE
@@ -436,16 +551,32 @@ local function Search(job, list, dead)
                     local k = G.Kind(M, to)
                     local drop = d > 8
                     if drop then d = d - 8 end
-                    local slant = SIDE1[d]
+                    local slant, far = SIDE1[d], nil
                     local cost = cs * (slant and DIAG or 1) * (Factor(kind) + Factor(k)) / 2 * edge * Danger(M, to)
                     if k == 4 and kind ~= 4 then cost = cost + W.ENTER end
                     if drop then cost = cost + W.DROP
                     elseif slant then
                         local a, b = has[slant], has[SIDE2[d]]
-                        if not (a and b) then cost = cost + ((a or b) and W.CUT or W.CUT2) end
+                        if not (a and b) then cost = cost + ((a or b) and W.CUT or W.CUT2) else far = a end
                     end
-                    if IsShut(M, to) or StepShut(steps, to) then cost = cost + W.SHUT_YD end
+                    if IsShut(M, to) or StepShut(steps, to) then cost = cost + ShutCost(M, spot, to, floor(to / 4)) end
                     local total = here + cost
+                    -- (2026-12-21, Brill 61.5,52.9: the wall on the far half of the corner: squeezed past for nothing, the
+                    -- same yards one square further out had room) looked at only for a step that would be taken
+                    if far and W.FAR_CORNER and (not g[to] or total < g[to]) then
+                        local dx, dy = G.DX[d], G.DY[d]
+                        local x, y = G.Split(M, far)
+                        local x0, y0 = G.Split(M, spot)
+                        local other = has[SIDE2[d]]
+                        local a = G.Toward(M, far, dx - (x - x0), dy - (y - y0))
+                        local x2, y2 = G.Split(M, other)
+                        local b = G.Toward(M, other, dx - (x2 - x0), dy - (y2 - y0))
+                        -- (2026-12-21, Brill 60.8,51.0: a porch's corner; one square out from under it and back in again
+                        -- cost ENTER, more than the squeeze) under a roof a little dearer than that
+                        if not (a and b) then
+                            total = total + ((a or b) and (k == 4 and kind == 4 and W.CUT_ROOF or W.CUT) or W.CUT2)
+                        end
+                    end
                     if not g[to] or total < g[to] then
                         g[to], from[to], how[to] = total, spot, drop or nil
                         n = Push(hf, hs, n, total + H(to) * lean, to)
@@ -478,6 +609,7 @@ local function Search(job, list, dead)
     return Back(at), job.partial and other and Back(other) or nil
 end
 
+W.FAR_CORNER = true   -- (Straighten: a slanted step looks at both halves of the corner)
 -- the cells of the way -> a few bends with straight stretches between them
 local function Straighten(job, path)
     local G, M, goal = ns.Ground, job.D, job.goal
@@ -500,11 +632,16 @@ local function Straighten(job, path)
         b.c = a.c + d * (Factor(a.kind) + Factor(b.kind)) / 2 * Danger(M, b.spot) + (b.kind == 4 and a.kind ~= 4 and W.ENTER or 0)
     end
     -- a slanted step past a shut corner goes exactly from middle to middle: both its ends stay bends
+    -- (2026-12-21, Brill 60.8,51.0 and 61.6,52.8: the wall was on the far half of the corner - you could step beside the
+    -- way, but not on from there: the bend was left 2-3 yd early, into that wall, and the arrow swung back and forth)
+    local function Round(spot, dx, dy)
+        local a, b = G.Toward(M, spot, dx, 0), G.Toward(M, spot, 0, dy)
+        return a and b and (not W.FAR_CORNER or G.Toward(M, a, 0, dy) and G.Toward(M, b, dx, 0)) and true or false
+    end
     for i = 1, n - 1 do
         local x, y = G.Split(M, path[i].spot)
         local x2, y2 = G.Split(M, path[i + 1].spot)
-        if x ~= x2 and y ~= y2 and not path[i + 1].drop
-            and not (G.Toward(M, path[i].spot, x2 - x, 0) and G.Toward(M, path[i].spot, 0, y2 - y)) then
+        if x ~= x2 and y ~= y2 and not path[i + 1].drop and not Round(path[i].spot, x2 - x, y2 - y) then
             path[i].tight, path[i + 1].tight, path[i].cut = true, true, true
         end
     end
@@ -543,12 +680,23 @@ local function Straighten(job, path)
         end
         return good
     end
+    -- (B26, arrow builder 2026-12-19) a step in a house between the land and a floor above it (a stair's foot) stays a
+    -- bend at both ends, like a drop: a straight line past it cuts the stair's corner (down: stays on the upper floor;
+    -- up, lch-ti-1339: steps off the landing onto the floor below)
+    for i = 2, n do
+        local a, b = path[i - 1], path[i]
+        if a.kind == G.ROOF and b.kind == G.ROOF then
+            local x, y, l = G.Split(M, b.spot)
+            local x0, y0, l0 = G.Split(M, a.spot)
+            b.floor = (l == G.Main(M, x, y)) ~= (l0 == G.Main(M, x0, y0)) or nil
+        end
+    end
     local out, a = { path[1] }, 1
     if start then out = { start, path[1] } end
     while a < n do
         local top = n
         for i = a + 1, n do
-            if path[i].drop then top = i - 1 break end
+            if path[i].drop or path[i].floor then top = i - 1 break end
             if path[i - 1].cut then top = i == a + 1 and i or i - 1 break end
         end
         local to = a + 1

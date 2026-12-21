@@ -46,7 +46,8 @@ the Questie contributors. Used: quest givers, turn-ins, levels, chains,
 objectives and NPC spots, as facts for the routes and their tests;
 quest requirements (level, races, classes, pre-quests, exclusive quests)
 for the quest giver check (Data\QuestReq.lua, numbers only); flight
-master and innkeeper NPC ids and spots (Routes\Travel.lua, numbers only).
+master and innkeeper NPC ids and spots (Routes\Travel.lua, numbers only);
+walk tracks of the NPCs our steps use (Data\Walkers.lua, numbers only).
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GPL-3.0.
 Some NPC positions, quest giver/turn-in ids, creature spawn areas

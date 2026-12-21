@@ -789,7 +789,7 @@ return {
         -- A gnome from Dun Morogh came by the Ironforge breadcrumb (The Slaughtered Lamb, 1715) and already has
         -- Surena Caledon: the `override` passes the Goldshire breadcrumb for them.
         wlkVoid1 = {
-            { id = "acc-1685", type = "accept", quest = 1685, npc = 6121, map = 1429, x = 44.4, y = 66.0,
+            { id = "acc-1685", type = "accept", quest = 1685, npc = 6121, map = 1429, x = 44.49, y = 66.27,
               override = "done=1715 or inlog=1688 or done=1688",
               qname = "Gakin's Summons",
               text = "Accept {quest} from Remen Marcot in the inn cellar",

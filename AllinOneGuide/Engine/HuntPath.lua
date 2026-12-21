@@ -51,9 +51,49 @@ end
 -- Which way this step hunts: "spots", "loop" or nil. "auto" (Mixed, the default) keeps the step's loop, made by hand
 -- or generated, and uses spawn spots only where the step has no loop (beta.7 bug: generated loops gave way to spots,
 -- so every shipped loop step showed "Nearest spawn spot" instead of "spot i of n"); "spots" always prefers spots.
+-- The step's loop: its own path, else (B20) the walking track of its NPC (Engine\Walkers.lua): list, open, r
+-- (B20 camps, gate 1e01: the track led a level 44 player into a camp of level 57 elites) the track's points that
+-- no camp covers: a point that 2 or more creatures hostile to you reach (Walk.HostilesAt, the danger price's reach)
+-- within DANGER_FREE yards (the walk's danger price is off that near a leg's goal: c47c, tir-acc-5481) is left out,
+-- so the arrow waits for the NPC where it is safe and the walk between points goes round the camp.
+-- Fewer than 3 safe points: no track (the step's own spot, as before B20). Cached per track and your side / level.
+-- (2026-12-21, tir-acc-5481, Gordo on the road to Brill: 31 of 36 points left out for ordinary mobs beside the road, the
+-- arrow led round and round the 5 left while he was at the other end) that wide only for creatures well above you or
+-- elites (CAMP_STRONG yards more reach than one of your level); the others only where they really reach the point
+H.CAMP_N, H.CAMP_STRONG = 2, 5
+local function SafeTrack(t, tr)
+    local WK, P = ns.Walk, ns.Compat.Player and ns.Compat.Player()
+    if not (WK and WK.HostilesAt) then return tr.pts end
+    local key = type(P) == "table" and (tostring(P.faction) .. ":" .. tostring(P.level)) or "?"
+    tr.safe = tr.safe or {}
+    local hit = tr.safe[key]
+    if hit == nil then
+        local keep = {}
+        for _, p in ipairs(tr.pts) do
+            local c, wx, wy = ns.Geo.World(t.map, p.x, p.y)
+            local strong = (WK.DANGER_YD or 20) + H.CAMP_STRONG
+            if not c or (WK.HostilesAt(c, wx, wy, WK.DANGER_FREE, nil, strong) < H.CAMP_N
+                and WK.HostilesAt(c, wx, wy, 0) < H.CAMP_N) then keep[#keep + 1] = p end
+        end
+        hit = #keep == #tr.pts and tr.pts or (#keep >= 3 and keep) or false
+        tr.safe[key] = hit
+    end
+    return hit or nil
+end
+H.SafeTrack = SafeTrack
+
+local function PathOf(t)
+    if type(t.path) == "table" then return t.path, t.pathOpen == true, t.pathR end
+    local tr = ns.Walkers and ns.Walkers.Track(t)
+    local pts = tr and SafeTrack(t, tr)
+    if pts then return pts, tr.open, tr.r, true end
+    return nil
+end
+H.PathOf = PathOf
+
 function H.Kind(t)
     local mode = H.Mode()
-    local loop = type(t.path) == "table"
+    local loop = PathOf(t) ~= nil
     if mode ~= "loops" and not (mode == "auto" and loop) and ns.Spots.Has(t) then
         return "spots"
     end
@@ -118,7 +158,7 @@ end
 
 -- The step's loop as our own point tables (pack lists are frozen proxies: no # / ipairs), or nil.
 local function Load(t)
-    local path = t.path
+    local path, open, pathR, walker = PathOf(t)
     if type(path) ~= "table" or not Num(t.map) then return nil end
     local pts, i = {}, 1
     while path[i] ~= nil do
@@ -129,9 +169,9 @@ local function Load(t)
     end
     if #pts < 3 then return nil end
     H.stats.loads = H.stats.loads + 1
-    local r = Num(t.pathR) and t.pathR or H.RADIUS
+    local r = Num(pathR) and pathR or H.RADIUS
     for _, p in ipairs(pts) do p.r = r end
-    return { key = Key(t), target = t, pts = pts, n = #pts, open = t.pathOpen == true, r = r, active = false,
+    return { key = Key(t), target = t, pts = pts, n = #pts, open = open == true, walker = walker, r = r, active = false,
         i = 1, dir = 1, out = 0, off = 0, done = {}, ndone = 0 }
 end
 
@@ -166,6 +206,7 @@ end
 -- One advance (reached, walked past or a short cut), remembered with where you stood: the next one needs MOVE yd
 -- of real movement first, so standing still never moves the arrow on.
 local function Advance(st, player)
+    st.homed = true
     Step(st)
     st.advPos = player
     H.stats.reached = H.stats.reached + 1
@@ -176,6 +217,19 @@ end
 local function Pick(st, player)
     H.stats.picks = H.stats.picks + 1
     local best, bd = 1, math.huge
+    -- (2026-12-21, B15 "the line leaves NW while the goal is E") a person who walks a track: first the point of it at
+    -- the step's own spot, from there along the track - not the track's nearest point, which may lead away from them
+    if st.walker and not st.homed and st.spot then
+        for k, p in ipairs(st.pts) do
+            local d = Yards(st.spot, p)
+            if d and d < bd then best, bd = k, d end
+        end
+        if bd < math.huge then
+            st.i, st.off, st.dir, st.prevPoint = best, 0, 1, nil
+            NewLap(st)
+            return
+        end
+    end
     for k, p in ipairs(st.pts) do
         local d = Yards(player, p)
         if d and d < bd then best, bd = k, d end
@@ -266,13 +320,25 @@ end
 local function Hint(st)
     local L = ns.L
     if H.inCombat then return L.HUNT_COMBAT end
-    return ns.U.Fill(L.HUNT_HINT, { i = st.i, n = st.n })
+    return ns.U.Fill(st.walker and L.WALKER_HINT or L.HUNT_HINT, { i = st.i, n = st.n })
 end
 
-local function Info(st)
+local function Info(st, map, x, y)
     local p = st.pts[st.i]
-    return p, { via = true, hunt = true, point = p, hint = Hint(st), color = "arrowHunt", index = st.i, n = st.n,
+    local info = { via = true, hunt = true, point = p, hint = Hint(st), color = "arrowHunt", index = st.i, n = st.n,
         route = st.pts }
+    -- (2026-12-21, Gordo's track 45.0,55.2: 93 yd straight at the track's point, into a wall the map knows) a person's
+    -- track is walked by the smart arrow's way to each point, as the hunts' camps are (Engine\Spots.lua Info)
+    local SR = ns.SmartRoute
+    if st.walker and SR and SR.Aim and SR.On() and Num(map) then
+        local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, p, map, x, y)
+        if ok and a and v then
+            info.point, info.way, info.goalYards = a, v, v.goalYards
+            if not H.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
+            return a, info
+        end
+    end
+    return p, info
 end
 
 -- (2026-12-13, stuck rows 198 / 211-215, the same class as Spots.lua's off rule) the loop starts inside the step's
@@ -361,7 +427,7 @@ function H.Aim(t, map, x, y, source)
             H.lead = nil
             if l and l.key == st.key and l.i >= 1 and l.i <= st.n then
                 -- (after a /reload: on at the point it led to, the way it went)
-                st.i, st.dir, st.off = l.i, l.dir, 0
+                st.i, st.dir, st.off, st.homed = l.i, l.dir, 0, true
                 local j = st.open and math.max(1, math.min(st.n, st.i - st.dir)) or (st.i - 1 - st.dir) % st.n + 1
                 st.prevPoint = j ~= st.i and st.pts[j] or nil
                 NewLap(st)
@@ -420,7 +486,9 @@ function H.Aim(t, map, x, y, source)
                 -- a short cut: a later point of this lap (not done yet, never wrapping past the lap's end and
                 -- never turning round on an open path), at most AHEAD points on, within reach: on past it
                 local j, steps = st.i, 0
-                for _ = 1, H.AHEAD do
+                -- (2026-12-21, the computer player at Gordo, tir-acc-5481) never on a person's track: they walk a road
+                -- out and back, the point of the way back beside you turned you round before the road's far end
+                for _ = 1, st.walker and 0 or H.AHEAD do
                     if st.open and (j + st.dir < 1 or j + st.dir > st.n) then break end
                     j = NextOf(st, j)
                     if j == st.i or st.done[j] then break end
@@ -445,7 +513,7 @@ function H.Aim(t, map, x, y, source)
         end
     end
     st.prevPos = player
-    return Info(st)
+    return Info(st, map, x, y)
 end
 
 -- The loop from the current point round to it again (closed) / to the end and back (open), for the path line.
@@ -454,6 +522,9 @@ function H.Ahead(t)
     local st = H.state
     if not (st and st.active and st.target == t) then return nil end
     local out, i = { st.pts[st.i] }, st.i
+    -- (2026-12-21, B15 the folded path line) a person who walks a road: only to the next point - the whole road out and
+    -- back again was drawn as a line that turns back on itself
+    if st.walker then return out end
     if st.open then
         -- on to the end, then back to the other end
         local dir = st.dir

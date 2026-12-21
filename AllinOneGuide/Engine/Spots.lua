@@ -32,6 +32,7 @@ local _, ns = ...
 local Co = ns.Compat
 local SP = {
     ARRIVE = 20,         -- yards: this close to one of a camp's spots = reached (cleared, on to the next camp)
+    SEE_ALL = 45,        -- yards: ... from there every spot of the camp is in sight; else its middle first
     ACTIVE = 60,         -- within this of a spot (or inside the step's radius) = the spot arrow starts
     OUT = 120,           -- farther than this from every spot ...
     OUT_POLLS = 2,       -- ... for this many polls = back to the smart arrow (and more than OUT past the step's radius,
@@ -50,7 +51,8 @@ local SP = {
     UNREACH = 12,        -- yards: a live walk that ends this much farther than ARRIVE from the camp = can't get there
     STUCK_S = 15,        -- s of walking without getting STUCK_GAIN yd closer to the camp = skipped
     STUCK_GAIN = 5,
-    SLOW_S = 45,         -- s of walking (+ the camp's distance / SLOW_YPS) on one camp at most = skipped
+    HELD_YD = 15, HELD_N = 3,   -- so many new ways begun within so many yards: held there, no progress
+    SLOW_S = 30,         -- s of walking (+ the camp's distance / SLOW_YPS) on one camp at most = skipped
     SLOW_YPS = 4,
     MOVED = 0.5,         -- yards a poll: walking (the stuck clocks only run while you walk)
     SKIP_KEEP = 300,     -- s a skipped camp (or one the arrow left without you reaching it) stays out of the plan
@@ -77,8 +79,8 @@ function SP.Unpack(text)
     local targets, tour
     for line in text:gmatch("[^\r\n]+") do
         local k = line:sub(1, 1)
-        if k:match("%d") then
-            local key, v = line:match("^(%d+@%d+)\t(.*)$")
+        if k:match("[%d%-]") then
+            local key, v = line:match("^(%-?%d+@%d+)\t(.*)$")
             if key and targets then targets[key] = v else bad = bad + 1 end
         elseif k == "P" then
             local pack = line:match("^P\t(.+)$")
@@ -144,9 +146,9 @@ function SP.Register(packId, targets)
     Expand()
     if type(packId) ~= "string" or type(targets) ~= "table" then return false end
     for k, v in pairs(targets) do
-        if type(k) == "string" and type(v) == "string" and k:match("^%d+@%d+$") then
+        if type(k) == "string" and type(v) == "string" and k:match("^%-?%d+@%d+$") then
             SP.data[k] = v
-            local id, m = k:match("^(%d+)@(%d+)$")
+            local id, m = k:match("^(%-?%d+)@(%d+)$")
             id, m = tonumber(id), tonumber(m)
             SP.maps[id] = SP.maps[id] or {}
             SP.maps[id][m] = true
@@ -194,13 +196,17 @@ local function Mobs(t)
     if not t or t.type ~= "objective" then return nil end
     local ids, seen = {}, {}
     local function Add(id)
-        if Num(id) and id > 0 and not seen[id] then seen[id] = true ids[#ids + 1] = id end
+        if Num(id) and id ~= 0 and not seen[id] then seen[id] = true ids[#ids + 1] = id end
     end
     Add(t.targetNpc)
     Add(t.npc)
     if #ids == 0 and Num(t.quest) and type(ns.QuestMobs) == "table" then
         local mobs = ns.QuestMobs[t.quest]
         if type(mobs) == "table" then for _, id in ipairs(mobs) do Add(id) end end
+        -- (2026-12-21, the computer player: "leaves me standing with 0 found") things to pick up lie at places too:
+        -- game objects, as -entry (their places: Routes\Spots.lua "-<entry>@<map>")
+        local things = #ids == 0 and type(ns.QuestObjects) == "table" and ns.QuestObjects[t.quest]
+        if type(things) == "table" then for _, id in ipairs(things) do if Num(id) then Add(-id) end end end
     end
     return #ids > 0 and ids or nil
 end
@@ -278,7 +284,7 @@ function SP.For(t)
                 i = i + 1
                 local resp = math.max(SP.MIN_RESP, math.min(SP.MAX_RESP, tonumber(r) * 10))
                 list[#list + 1] = { map = t.map, x = tonumber(x) / 1000, y = tonumber(y) / 1000, resp = resp,
-                    short = id .. "#" .. i, mob = id, pin = "s:" .. id .. "@" .. t.map .. ":" .. x .. "," .. y }
+                    short = id .. "#" .. i, mob = id, pin = "u:" .. id .. "@" .. t.map .. ":" .. x .. "," .. y }
             end
         end
     end
@@ -305,7 +311,7 @@ function SP.NearestMob(t)
             if d and (not bestD or d < bestD) then best, bestD = s, d end
         end
     end
-    return best and best.mob or nil
+    return best and best.mob > 0 and best.mob or nil   -- (a thing to pick up is no mob to target)
 end
 
 -- A kill step with no place of its own ("as you go", like the Tirisfal skeletons dk-obj-3901) gets a stand-in
@@ -469,14 +475,48 @@ function SP.Load()
 end
 
 -- ------------------------------------------------------------------ the plan
+-- the kinds whose item counter is full (goals: Data\QuestGivers.lua), while another one is still open; else nil
+local function Full(quest, mobs, goals, sign, obj)
+    local GS = ns.GameState
+    local qs = GS and type(GS.Quest) == "function" and GS.Quest(quest)
+    local goal = type(goals) == "table" and goals[quest]
+    if not goal or type(qs) ~= "table" or type(qs.need) ~= "table" or type(qs.have) ~= "table" or #qs.need ~= goal.n then return nil end
+    local full, open = {}, false
+    if sign > 0 then
+        -- (2026-12-21, sg-obj-3521a: the mushrooms full, the lilies not: no mob drops those, and the arrow went round the
+        -- spiders of the next step) something this step still needs comes from no mob: every place stays in
+        local P, fills, idx = ns.Packs, {}, {}
+        for _, id in ipairs(mobs) do if goal[id] then fills[goal[id]] = true end end
+        if obj and P and P.Len and P.Len(obj) > 0 then for _, i in P.Each(obj) do idx[#idx + 1] = i end
+        else for i = 1, goal.n do idx[i] = i end end
+        for _, i in ipairs(idx) do
+            local need, have = qs.need[i], qs.have[i]
+            if Num(need) and need > 0 and not (Num(have) and have >= need) and not fills[i] then return nil end
+        end
+    end
+    for _, id in ipairs(mobs) do
+        local k = goal[sign * id] or 0
+        local need, have = qs.need[k], qs.have[k]
+        if Num(need) and need > 0 and Num(have) and have >= need then full[id] = true else open = true end
+    end
+    return open and next(full) and full or nil
+end
+
 -- The quest's mob kinds whose kill objective is done (UI\TargetButton.lua's reader; at least one kind stays open).
 local function DoneMobs(t)
-    local TB = ns.TargetButton
-    if not (TB and type(TB.DoneKinds) == "function" and Num(t.quest)) then return nil end
+    if not Num(t.quest) then return nil end
     local mobs = Mobs(t)
     if not mobs or #mobs < 2 then return nil end
+    -- (2026-12-21, mul-obj-771: both well stones picked up, and the arrow went on from well to well) things to pick up:
+    -- their places leave the round too once their counter is full (Data\QuestGivers.lua QuestObjectGoal says which one it
+    -- is: the list's own order isn't the quest's), while another is still open
+    if mobs[1] < 0 then return Full(t.quest, mobs, ns.QuestObjectGoal, -1) end
+    local TB = ns.TargetButton
+    if not (TB and type(TB.DoneKinds) == "function") then return nil end
     local ok, done = pcall(TB.DoneKinds, t.quest, mobs)
-    return ok and type(done) == "table" and next(done) and done or nil
+    if ok and type(done) == "table" and next(done) then return done end
+    -- (2026-12-21, br-obj-354: each Agamand drops his own remains, there are no kill counters to read)
+    return Full(t.quest, mobs, ns.QuestMobGoal, 1, t.obj)
 end
 
 -- (2026-12-12, B03 "it still wants me to go inside a wall"; routing_spot_hunt dm-obj-168: a camp deep in a mine) a
@@ -668,9 +708,11 @@ SP.STAND_R = SP.ARRIVE
 -- spots, and the line under the arrow says "Pull from the shore"; none found: its own point, as before
 SP.STAND_WET = true
 SP.STAND_WET_R = 40
--- (the camp's spawn-floor pin, CampPin below; false: none) off: measured in the offline tester (ticket 20261214-113705-5c08, with
--- vs without) it added 23 walk-backs, 14 detours and 8 wall presses and brought no needed cave camp within reach
-SP.CAMP_PIN = false
+-- (the camp's spawn-floor pin, CampPin below; false: none) off from 2026-12-14 (measured with the old arrow, ticket
+-- 20261214-113705-5c08). (2026-12-21) on again, only for spawns UNDER the land (pins "u:", sorted by their real height,
+-- tests: scenarios\under_make.lua): "You're there" came on the hill over the cave. With every floor (the old "s:" pins:
+-- huts, ledges) walls went 360 -> 417
+SP.CAMP_PIN = true
 -- map x, y (0-1) of world (wx, wy) on map `map` (the map's own linear transform, from three of its points)
 local function MapPoint(map, wx, wy)
     local G = ns.Geo
@@ -994,22 +1036,152 @@ local function AddRecent(camp)
     while #SP.recent > SP.RECENT do table.remove(SP.recent, 1) end
 end
 
+-- (2026-12-21, B18: pick-up places among enemies led to first, tir-obj-5481) a place with only things to pick up, no
+-- mob to kill, that FOES or more creatures hostile to you reach counts as FOE_YD farther for each of them (at most 4):
+-- a quiet one about as near comes first. Camps to kill in: only FOE_KILL yd each (40 sent you past near ones), and the
+-- step's own mobs don't count.
+SP.FOES, SP.FOE_YD, SP.FOE_KILL, SP.FOE_S = 2, 40, 10, 30
+local function Foes(c, own)
+    local WK = ns.Walk
+    if not (WK and WK.HostilesAt) then return 0 end
+    local now = Now()
+    if not c.foeAt or now - c.foeAt > SP.FOE_S or now < c.foeAt then
+        local cont, wx, wy = World(c)
+        local n = cont and WK.HostilesAt(cont, wx, wy, 0, own) or 0
+        local kill = (c.mob or 0) > 0
+        c.foe, c.foeAt = n >= SP.FOES and math.min(n, 4) * (kill and SP.FOE_KILL or SP.FOE_YD) or 0, now
+    end
+    return c.foe
+end
+
+-- (2026-12-21, sg-obj-7723: 98 yd off in a straight line, 402 yd to walk, picked before places 66 and 96 yd to walk)
+-- yards from a to b for the order: the straight line, or more when the search for what can be reached (st.reach: the
+-- walk from one place to every cell) says so: from a to b is never less than the two walks' difference
+SP.WALK_ORDER = true
+local function Walked(R, p)
+    if p.walkAt == R then return p.walkYd or nil end
+    local G, M, best = ns.Ground, R.M, nil
+    for _, q in ipairs(p.spots or { p }) do
+        local c, wx, wy = World(q)
+        if c == R.cont then
+            local gx, gy = G.Cell(M, wx, wy)
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    local v = R.cell[(gx + dx) * M.GY + gy + dy]
+                    if v and (not best or v < best) then best = v end
+                end
+            end
+        end
+    end
+    if p.spots then p.walkAt, p.walkYd = R, best or false end   -- (a camp; you move)
+    return best
+end
+local function WalkYards(a, b)
+    local d = Yards(a, b)
+    local R = SP.WALK_ORDER and SP.state and SP.state.reach
+    if not (d and R and R.on and R.M and R.cell) then return d end
+    local wa, wb = Walked(R, a), Walked(R, b)
+    return wa and wb and math.max(d, math.abs(wa - wb)) or d
+end
+
+-- (2026-12-21, the order of places) always the nearest next left single camps behind, and the arrow went all the way back
+-- for them over the same ground (277 of 552 turns back). The order over the LOOK nearest open camps is made shorter as
+-- a whole; no leg may pass a much nearer camp for it (LOOK_X, LOOK_YD: inside the far pick rule).
+SP.LOOK, SP.LOOK_X, SP.LOOK_YD, SP.LOOK_GAIN = 8, 1.3, 20, 25
+local function Shorter(camps, from, free, own)
+    local near = {}
+    for _, i in ipairs(free) do
+        local d = WalkYards(from, camps[i])
+        if d then near[#near + 1] = { i, d } end
+    end
+    table.sort(near, function(a, b) if a[2] ~= b[2] then return a[2] < b[2] end return a[1] < b[1] end)
+    local n = math.min(#near, SP.LOOK)
+    if n < 3 then return nil end
+    -- (yards between them; row 0 = you)
+    local D, foe = { [0] = {} }, {}
+    for a = 1, n do
+        D[a], D[0][a], foe[a] = {}, near[a][2], Foes(camps[near[a][1]], own)
+    end
+    for a = 1, n do
+        for b = 1, n do D[a][b] = a == b and 0 or WalkYards(camps[near[a][1]], camps[near[b][1]]) or 1e6 end
+    end
+    local function Cost(o)
+        local sum, at = 0, 0
+        for k = 1, n do
+            local d, least = D[at][o[k]], nil
+            for j = k, n do
+                local w = D[at][o[j]] + foe[o[j]]
+                if not least or w < least then least = w end
+            end
+            sum = sum + d
+            if d + foe[o[k]] > SP.LOOK_X * least + SP.LOOK_YD then sum = sum + 1e5 end
+            at = o[k]
+        end
+        return sum
+    end
+    -- (begun with the nearest one each time, then parts turned round and single ones moved while that makes it shorter)
+    local o, used, at = {}, {}, 0
+    for k = 1, n do
+        local b, bw
+        for j = 1, n do
+            local w = not used[j] and D[at][j] + foe[j]
+            if w and (not bw or w < bw) then b, bw = j, w end
+        end
+        o[k], used[b], at = b, true, b
+    end
+    local first = Cost(o)
+    local best = first
+    for _ = 1, 3 do
+        local was = best
+        for a = 1, n - 1 do
+            for b = a + 1, n do
+                local t = {}
+                for k = 1, n do t[k] = (k >= a and k <= b) and o[a + b - k] or o[k] end
+                local v = Cost(t)
+                if v < best - 0.01 then o, best = t, v end
+            end
+        end
+        for a = 1, n do
+            for b = 1, n do
+                if a ~= b then
+                    local t = {}
+                    for k = 1, n do t[k] = o[k] end
+                    table.insert(t, b, table.remove(t, a))
+                    local v = Cost(t)
+                    if v < best - 0.01 then o, best = t, v end
+                end
+            end
+        end
+        if best >= was then break end
+    end
+    if first - best < SP.LOOK_GAIN then return nil end
+    for k = 1, n do o[k] = near[o[k]][1] end
+    return o
+end
+
 -- The plan from `from`: the nearest open camp, then the nearest open one from there, ... at most CAP, each within
 -- HOP yd of the one before. Returns a list of camp indexes. The last camps led to (Recent) only when no other camp is
 -- open: never a loop back while there is somewhere new to go.
 local function PlanFrom(camps, from, done, cap, noRecent)
     local group, used, at = {}, {}, from
     local spots, k = 0, 0
+    local own = camps[1] and camps[1].own
+    if not own then
+        own = {}
+        for _, c in ipairs(camps) do for mob in pairs(c.mobs or {}) do own[mob] = true end end
+        for _, c in ipairs(camps) do c.own = own end   -- (the walk search leaves them out too: Walk.lua Own)
+    end
     -- (the user, 2026-12-11, "About 6 nearby (Recommended)": about 6 on your way, close spots merged, more only when the
     -- mobs are spread thin - camps of one spot each: up to CAP_THIN; 2026-12-12: "Plan <=8")
     while k < (cap or SP.CAP) or (not cap and k < SP.CAP_THIN and spots < SP.CAP * SP.THIN) do
         k = k + 1
-        local best, bd
+        local best, bd, bw
         for i, c in ipairs(camps) do
             -- (2026-12-14, MUST FIX 1) a camp left unreached (WasLeft) is passed over like a recent one
             if not used[i] and Open(c, done) and not (noRecent and (Recent(c) or WasLeft(c))) then
-                local d = Yards(at, c)
-                if d and (not bd or d < bd) then best, bd = i, d end
+                local d = WalkYards(at, c)
+                local w = d and d + Foes(c, own)
+                if w and (not bw or w < bw) then best, bd, bw = i, d, w end
             end
         end
         if not best or (#group > 0 and bd > SP.HOP) then break end
@@ -1017,12 +1189,28 @@ local function PlanFrom(camps, from, done, cap, noRecent)
         at = camps[best]
         spots = spots + #camps[best].spots
     end
+    if not cap and SP.LOOK > 0 and #group > 1 then
+        local free = {}
+        for i, c in ipairs(camps) do
+            if Open(c, done) and not (noRecent and (Recent(c) or WasLeft(c))) then free[#free + 1] = i end
+        end
+        local o = Shorter(camps, from, free, own)
+        if o then
+            local size, prev = #group, from
+            group = {}
+            for k = 1, math.min(size, #o) do
+                local d = Yards(prev, camps[o[k]])
+                if k > 1 and not (d and d <= SP.HOP) then break end
+                group[k], prev = o[k], camps[o[k]]
+            end
+        end
+    end
     if noRecent then
         -- (a recent / left camp is passed over only for one about as near: never sent far away instead - "far back")
         local alt = PlanFrom(camps, from, done, cap, false)
         if not group[1] then return alt end
         if alt[1] and alt[1] ~= group[1] then
-            local dg, da = Yards(from, camps[group[1]]), Yards(from, camps[alt[1]])
+            local dg, da = WalkYards(from, camps[group[1]]), WalkYards(from, camps[alt[1]])
             if dg and da and dg > SP.FAR_X * da + SP.FAR_YD then return alt end
         end
     end
@@ -1095,11 +1283,24 @@ function SP.Active(t)
 end
 
 -- the camp that opens first (all cleared)
-local function Soonest(st)
+-- (2026-12-21, dm3-obj-303: all 8 reached, then 678 yd back to the first one, over the ground just walked, for a bit
+-- less waiting) the walk counts too: when you could fight there, and the walking itself once more
+SP.WAIT_WALK, SP.WALK_YPS = true, 7
+-- (2026-12-21, br-obj-354, the three Agamands: two killed, the third walked past; then back to one already killed, "All
+-- cleared: they respawn") never a camp whose mobs you no longer need, while another one has some you do
+local function Soonest(st, player)
     local best, bl
+    local done = DoneMobs(st.target)
+    local function Needed(c)
+        if not done then return true end
+        for m in pairs(c.mobs) do if not done[m] then return true end end
+        return false
+    end
     for i, c in ipairs(st.spots) do
-        if SP.Cleared(c) then
+        if SP.Cleared(c) and Needed(c) then
             local l = SP.Left(c)
+            local d = SP.WAIT_WALK and player and Yards(player, c)
+            if d then l = math.max(l, d / SP.WALK_YPS) + d / SP.WALK_YPS end
             if not bl or l < bl then best, bl = i, l end
         end
     end
@@ -1131,6 +1332,7 @@ local function Aimed(st, i)
         if st.cur ~= i then Leave(st) end
         st.cur = i
         st.best, st.walkS, st.sinceBest, st.first, st.goalYd = nil, 0, 0, nil, nil
+        st.bestWay, st.wayNow, st.finding, st.wayAt = nil, nil, nil, nil
         st.switchN, st.lastDc, st.lastBest, st.lastBd = 0, nil, nil, nil
         SP.stats.advances = SP.stats.advances + 1
     end
@@ -1166,7 +1368,7 @@ local function Plan(st, player)
     if st.group[1] == nil then
         Leave(st)
         st.waiting = true
-        st.cur = Soonest(st)
+        st.cur = Soonest(st, player)
         st.best, st.walkS, st.sinceBest = nil, 0, 0
     else
         Aimed(st, st.group[1])
@@ -1190,7 +1392,7 @@ local function Drop(st, i, player)
     if nxt and player then
         local again = PlanFrom(st.spots, player, done, 1, true)
         local near = again[1] and st.spots[again[1]]
-        local dn, dk = near and Yards(player, near), Yards(player, nxt)
+        local dn, dk = near and WalkYards(player, near), WalkYards(player, nxt)
         if near and near ~= nxt and dn and dk and dk > SP.FAR_X * dn + SP.FAR_YD then nxt = nil end
     end
     if nxt then
@@ -1295,6 +1497,10 @@ local function Info(st, map, x, y)
     local c, ax, ay = World(a)
     st.ax, st.ay = c and ax or nil, c and ay or nil
     st.goalYd = info.goalYards
+    -- (2026-12-21, the order of places) the way those yards are of, and whether one is still being looked for
+    local sr = info.point and SR and SR.state
+    if not (type(sr) == "table" and sr.target == p) then sr = nil end
+    st.wayNow, st.finding = sr and sr.route or nil, sr ~= nil and sr.finding or false
     return a, info
 end
 
@@ -1310,6 +1516,99 @@ local function Unreachable(st)
     local D = job.D
     local cs = type(D) == "table" and D.cs or nil
     return Num(job.bestH) and job.bestH > SP.ARRIVE + SP.UNREACH and (cs == nil or job.bestH > cs * 2)
+end
+
+-- (2026-12-21, tel-obj-918: reached on the hill 41 yd over the cave) a camp whose floor the map knows is reached only on
+-- that floor: from one of the surfaces you may well be on it is a few straight steps
+-- (2026-12-21, the order of places: 20 yd off in a straight line, but over a cliff or behind a rock, 40-200 yd to walk:
+-- ticked off, and the arrow led far away with the mobs still there) a few steps on the map from a floor you may be on
+-- (F.list) to a cell at one of the camp's spots
+SP.NEAR_STEPS, SP.NEAR_S = 6, 25
+-- (2026-12-21, br-obj-354: 19 yd from the third Agamand his place was ticked off, he was still standing there, and the
+-- arrow led on to the next; 6 of 10 players came back and waited for him) one spot, and a mob you still need stands
+-- nowhere else: reached only right at it (killed on the way there, his counter is full and the place is done anyway)
+SP.ONLY_YD = 8
+local function OnlyThere(st, at)
+    local c = st.spots[at]
+    if c.spots[2] or c.stand or not c.mobs then return false end
+    local done = DoneMobs(st.target)
+    for m in pairs(c.mobs) do
+        if Num(m) and m > 0 and not (done and done[m]) then
+            local other = false
+            for i, o in ipairs(st.spots) do if i ~= at and o.mobs and o.mobs[m] then other = true break end end
+            if not other then return true end
+        end
+    end
+    return false
+end
+local STEP = { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } }
+local function FewSteps(c, M, pwx, pwy)
+    local G, F = ns.Ground, ns.Footing
+    if c.nearFrom == F.list[1] and c.nearOk ~= nil then return c.nearOk end
+    local goal, any = {}, false
+    for _, s in ipairs(c.spots) do
+        local sc, wx, wy = World(s)
+        if sc == M.cont and (wx - pwx) ^ 2 + (wy - pwy) ^ 2 <= (SP.ARRIVE + 5) ^ 2 then
+            local gx, gy = G.Cell(M, wx, wy)
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    if G.Count(M, gx + dx, gy + dy) > 0 then goal[(gx + dx) * M.GY + gy + dy], any = true, true end
+                end
+            end
+        end
+    end
+    local ok = not any
+    local list, seen = {}, {}
+    for _, spot in ipairs(F.list) do
+        if F.doubt[spot] - F.doubt[F.list[1]] >= F.SETTLE then break end
+        list[#list + 1], seen[spot] = spot, true
+    end
+    for step = 0, SP.NEAR_STEPS do
+        if ok then break end
+        local nxt = {}
+        for _, spot in ipairs(list) do
+            if goal[math.floor(spot / 4)] then ok = true break end
+            if step < SP.NEAR_STEPS then
+                for _, d in ipairs(STEP) do
+                    local to = G.Toward(M, spot, d[1], d[2])
+                    if to and not seen[to] then nxt[#nxt + 1], seen[to] = to, true end
+                end
+            end
+        end
+        list = nxt
+    end
+    c.nearFrom, c.nearOk = F.list[1], ok
+    return ok
+end
+local function OnFloor(c, pwx, pwy)
+    local id = CampPin(c)
+    local G, F = ns.Ground, ns.Footing
+    local M = F and F.M
+    if not id then
+        if SP.NEAR_STEPS <= 0 or c.stand or not (M and F.list[1]) or M.cont ~= World(c) or not F.wx
+            or (F.wx - pwx) ^ 2 + (F.wy - pwy) ^ 2 > 100 or FewSteps(c, M, pwx, pwy) then
+            c.offAt = nil
+            return true
+        end
+        -- (the map has no way to it, or you have been beside it for a while: reached as before)
+        local st, now = ns.Lead and ns.Lead.state(), Now()
+        local lw = st and st.target == c and st.route and st.route.lw
+        if lw and lw.partial then return true end
+        if not c.offAt or now - (c.offSeen or now) > 5 or now < c.offAt then c.offAt = now end
+        c.offSeen = now
+        return now - c.offAt >= SP.NEAR_S
+    end
+    if not (M and F.list[1]) or M.cont ~= World(c) or not F.wx or (F.wx - pwx) ^ 2 + (F.wy - pwy) ^ 2 > 100 then return true end
+    local pin = G.Pin(M, id)
+    if not pin then return true end
+    -- (the map has no way down there: led as without the floor, so reached as without it, dur-obj-794)
+    local st = ns.Lead and ns.Lead.state()
+    if st and st.target == c and (not st.goal or st.goal.how ~= "pin") then return true end
+    for _, spot in ipairs(F.list) do
+        if F.doubt[spot] - F.doubt[F.list[1]] >= F.SETTLE then break end
+        if F.Beside(M, spot, pin) then return true end
+    end
+    return false
 end
 
 function SP.Aim(t, map, x, y)
@@ -1373,7 +1672,18 @@ function SP.Aim(t, map, x, y)
             local d = Yards(player, c)
             if d and (not dmin or d < dmin) then dmin = d end
         end
-        reach[i] = dmin
+        local edge
+        -- (2026-12-21, the computer player: "All cleared: they respawn" with others of the camp still standing 60 yd
+        -- on) at a camp's edge only: not reached before its middle is near or all its spots are in sight
+        if dmin and dmin <= SP.ARRIVE and c.spots[2] and not c.stand and not SP.Cleared(c) then
+            local dc, far = Yards(player, c), 0
+            for _, s in ipairs(c.spots) do far = math.max(far, Yards(player, s) or 0) end
+            if dc and dc > SP.ARRIVE and far > SP.SEE_ALL then
+                reach[i], edge = dc, true
+                if dmin < near then near = dmin end
+            end
+        end
+        if not edge then reach[i] = dmin end
         if dmin and dmin < near then near = dmin end
     end
     if near == math.huge then
@@ -1384,7 +1694,8 @@ function SP.Aim(t, map, x, y)
     -- camp you are at (two camps' spots may both be within reach)
     for at = 1, #st.spots do
         local c = st.spots[at]
-        if reach[at] and reach[at] <= SP.ARRIVE and not SP.Cleared(c) then
+        if reach[at] and reach[at] <= SP.ARRIVE and not SP.Cleared(c) and (reach[at] <= SP.ONLY_YD or not OnlyThere(st, at))
+            and OnFloor(c, pwx, pwy) then
             Clear(c)
             SP.skipped[c.id], SP.left[c.id] = nil, nil
             local planned = false
@@ -1492,7 +1803,7 @@ function SP.Aim(t, map, x, y)
         if cur and Open(cur, DoneMobs(t)) then
             local again = PlanFrom(st.spots, player, DoneMobs(t), 1, true)
             local nc = again[1] and st.spots[again[1]]
-            local dn, dk = nc and Yards(player, nc), Yards(player, cur)
+            local dn, dk = nc and WalkYards(player, nc), WalkYards(player, cur)
             keep = dk ~= nil and (nc == nil or nc == cur or (dn ~= nil and dk <= SP.FAR_X * dn + SP.FAR_YD))
         end
         if keep then
@@ -1533,7 +1844,9 @@ function SP.Aim(t, map, x, y)
         end
         -- (2026-12-12) only when you walk away from the target and towards that camp: passing near a camp while you
         -- follow the arrow is no switch (the switch left the target out, and the next pick looked "far back")
-        local away = st.lastDc and dc > st.lastDc + 0.05 and st.lastBest == best and st.lastBd and bd < st.lastBd - 0.05
+        -- (2026-12-21: walking where the arrow points is never a switch, also while its way starts off away from the
+        -- camp - round a house, out of a cave: 70 camps left half way in 364 walks)
+        local away = not trying and st.lastDc and dc > st.lastDc + 0.05 and st.lastBest == best and st.lastBd and bd < st.lastBd - 0.05
         st.lastDc, st.lastBest, st.lastBd = dc, best, bd
         if best and away and bd < dc * SP.SWITCH and dc - bd > SP.SWITCH_YD then
             st.switchN = (st.switchN or 0) + 1
@@ -1546,13 +1859,31 @@ function SP.Aim(t, map, x, y)
         end
         -- the stuck clocks: walking the arrow's way without getting closer (the way's yards left, the smart arrow's;
         -- else straight), or walking too long on one camp
+        -- (2026-12-21) measured along one way only: a longer way than the one before (round enemies, out of a cave), or
+        -- the straight yards while the way was still being looked for, could not be beaten in STUCK_S: 240 camps given
+        -- up in 364 walks, most over 45 yd off and well on the way. A new way = its own yards; the clocks go on
+        if st.finding then trying = false end
+        if st.wayNow ~= st.bestWay then
+            -- (a new way begun again and again in one place: something there holds you, its yards are no progress)
+            local w = st.wayAt
+            local same = w and sqrt((pwx - w.wx) ^ 2 + (pwy - w.wy) ^ 2) <= SP.HELD_YD
+            st.wayAt = same and w or { wx = pwx, wy = pwy, n = 0 }
+            st.wayAt.n = st.wayAt.n + 1
+            st.bestWay, st.best = st.wayNow, nil
+            if Num(st.goalYd) then st.first = math.max(st.first or 0, st.goalYd) end
+        end
         if trying then
             st.walkS = (st.walkS or 0) + dt
             st.sinceBest = (st.sinceBest or 0) + dt
         end
         local prog = Num(st.goalYd) and st.goalYd or dc
-        if not st.best or prog < st.best - SP.STUCK_GAIN then
-            st.best, st.sinceBest = prog, 0
+        if not st.best then
+            st.best = prog
+            st.first = st.first or prog
+        elseif prog < st.best - SP.STUCK_GAIN then
+            st.best = prog
+            local w = st.wayAt
+            if not w or w.n < SP.HELD_N or sqrt((pwx - w.wx) ^ 2 + (pwy - w.wy) ^ 2) > SP.HELD_YD then st.sinceBest = 0 end
             st.first = st.first or prog
         end
         local slow = SP.SLOW_S + (st.first or dc) / SP.SLOW_YPS

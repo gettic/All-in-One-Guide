@@ -32,6 +32,7 @@ ns.ApiList = {
     { id = "LoadAddOn", path = "C_AddOns.LoadAddOn", feature = "modules", kind = "function", secret = "args", src = "doc AddOnsDocumentation" },
     -- v0.2.5 pack loader (Packs\Loader.lua): state of the guide pack addons; EnableAddOn only after a click (tos T27)
     { id = "AddOnInfo", path = "C_AddOns.GetAddOnInfo", kind = "function", secret = "args", src = "doc AddOnsDocumentation" },
+    { id = "NumAddOns", path = "C_AddOns.GetNumAddOns", kind = "function", src = "doc AddOnsDocumentation" },   -- (Dev\PlayRec.lua only)
     { id = "AddOnEnableState", path = "C_AddOns.GetAddOnEnableState", kind = "function", secret = "args", src = "doc AddOnsDocumentation" },
     { id = "EnableAddOn", path = "C_AddOns.EnableAddOn", kind = "function", secret = "args", src = "doc AddOnsDocumentation" },
     -- v0.2.6 hotfix: the old globals (before C_AddOns), fallback only when the C_AddOns one is missing
@@ -54,6 +55,7 @@ ns.ApiList = {
     { id = "RealmName", path = "GetNormalizedRealmName", feature = "player", kind = "function", src = "doc PlayerScriptDocumentation" },
     { id = "UnitOnTaxi", path = "UnitOnTaxi", kind = "function", src = "doc UnitDocumentation" },
     { id = "IsIndoors", path = "IsIndoors", kind = "function", src = "doc PlayerScriptDocumentation" },
+    { id = "IsResting", path = "IsResting", kind = "function", src = "doc PlayerScriptDocumentation" },   -- (Dev\PlayRec.lua only)
 
     -- quest log
     { id = "QuestNumEntries", path = "C_QuestLog.GetNumQuestLogEntries", feature = "questlog", kind = "function", src = "doc QuestLogDocumentation" },

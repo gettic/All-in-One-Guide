@@ -85,6 +85,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "dur-acc-823|accept|823||1411|56|74.6||Accept {quest} from the troll leader||||wiki|confirmed=0;qname=Report to Orgnil;seen=2026-11",
         "dur-go-razorhill|goto|||1411|52|42|20|Follow the road north to Razor Hill||||wiki|confirmed=0;seen=2026-11",
         "dur-ti-2161|turnin|2161|6928|1411|51.51|41.64||Hand in {quest} to the innkeeper in Razor Hill||||cmangos|confirmed=0;qname=A Peon's Burden;room=rzh-inn;seen=2026-11",
-        "dur-ti-823|turnin|823|3142|1411|52|43||Hand in {quest} to Orgnil in Razor Hill||||wiki|confirmed=0;qname=Report to Orgnil;seen=2026-11",
+        "dur-ti-823|turnin|823|3142|1411|52.24|43.15||Hand in {quest} to Orgnil in Razor Hill||||wiki|confirmed=0;qname=Report to Orgnil;seen=2026-11",
     } },
 })
