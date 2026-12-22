@@ -10,6 +10,7 @@
 --   .Toward(M, spot, dx, dy) -> spot | nil (one step that way, never a drop)
 --   .Near(M, wx, wy, cells) -> gx, gy      the nearest cell with ground
 --   .Pin(M, id) -> spot | nil              the surface a known place or person stands on
+--   .Rise(M, a, b) -> yards | nil          how much higher b lies than a (houses and caves; nil = not known)
 local _, ns = ...
 local G = { GROUND = 1, ROAD = 2, WATER = 3, ROOF = 4, KEEP = 160, maps = {} }
 ns.Ground = G
@@ -98,6 +99,7 @@ local function Tile(M, k)
         local s = M.D.layers and M.D.layers[k]
         local text, pal, wide = Decode(M.D.tiles[k], M.C)
         t = { text = text, pal = pal, wide = wide, rec = s, at = Index(s) }
+        t.high = M.D.heights and M.D.heights[k] or nil
         M.tiles[k], M.held = t, M.held + 1
         M.read = M.read + 1
     end
@@ -120,6 +122,44 @@ local function Read(M, gx, gy)
     else v = t.pal[byte(text, lc + 1)] end
     local pos = t.at and t.at[lc]
     return v or 0, pos and t.rec, pos
+end
+
+-- (2026-12-21, the user at the zealot in the Brill cellar: "got me in the house now but not in the baisment") the map
+-- knew floors but no heights: a step 7 yd down looked like any other. Its heights: per tile the squares with more than
+-- one floor, one of them under a roof: the gap to the next square (as in the floors' own text), then a letter a floor
+-- = its height in yards modulo 87 (floors one step apart are never that far from each other).
+local function HighAt(t)
+    local s, rec = t.high, t.rec
+    if type(s) ~= "string" then return {} end
+    local at, pos, cell, len = {}, 1, -1, #s
+    while pos <= len do
+        local gap = VAL[byte(s, pos)] or 0
+        if gap == ESC then cell, pos = Num(s, pos + 1, 2), pos + 3 else cell, pos = cell + 1 + gap, pos + 1 end
+        -- (2026-12-22, the inn's upstairs stair: no height at its foot, a square with one floor) also the one-floor squares
+        -- a step away from those; one without a record of its own has one floor
+        local r = t.at and t.at[cell]
+        at[cell] = pos
+        pos = pos + (r and (VAL[byte(rec, r)] or 0) % 4 or 0) + 1
+    end
+    return pos == len + 1 and at or {}
+end
+local function High(M, spot)
+    local c, l = floor(spot / 4), spot % 4
+    local gx, gy = floor(c / M.GY), c % M.GY
+    if gx < 0 or gy < 0 or gx >= M.GX or gy >= M.GY then return nil end
+    local C = M.C
+    local k = floor(gx / C) * M.ny + floor(gy / C)
+    local t = k == M.lastK and M.last or Tile(M, k)
+    if not t.high then return nil end
+    if not t.hat then t.hat = HighAt(t) end
+    local pos = t.hat[(gx % C) * C + gy % C]
+    return pos and VAL[byte(t.high, pos + l)] or nil
+end
+function G.Rise(M, a, b)
+    local za = High(M, a)
+    local zb = za and High(M, b)
+    if not zb then return nil end
+    return (zb - za + 43) % 87 - 43
 end
 
 -- ------------------------------------------------------------------ the map addon (2026-12-19: moved here from the

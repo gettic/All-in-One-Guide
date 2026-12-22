@@ -26,6 +26,8 @@ local L = {
     SETTLE_YD = 3,      -- at the goal this near while the floor guess is open: the way from the next floor (B26)
     STAND_YD = 4, STAND_S = 5,   -- this near the person's spot for so long and no window opened: another floor (B23)
     HOUSE_YD = 40,      -- yards: a stair this near the goal is in the goal's own house (the strict stair rule)
+    SAY_YD = 10,        -- this near the bend where a stair begins: "Upstairs" / "Downstairs"
+    STAIR_AT = 2.5, STAIR_TOP = 3,   -- this near the middle of a stair's square / of the one before it: on to the next
     HOLD_AT = 1, HOLD_OFF = 8,   -- running this long without getting nearer to a stair bend: its strict rule rests so long
     QUIET_S = 60,       -- a quiet look for a better way this often ...
     SAVE_S = 30, SAVE_PART = 0.1, SAVE_SHORT = 300, -- ... taken if it saves this many seconds (a tenth under 5 min)
@@ -187,8 +189,8 @@ end
 -- rule rests HOLD_OFF s then. Kept here and not on the way: a hunt's new target begins a new way every few seconds.
 local function Held(p, d)
     local h, now = L.hold, Now()
-    if not h or h.spot ~= p.spot or now - h.seen > 2 or now < h.seen then
-        L.hold = { spot = p.spot, best = d, at = now, seen = now }
+    if not h or h.spot ~= p.spot or h.turn ~= p.turn or now - h.seen > 2 or now < h.seen then
+        L.hold = { spot = p.spot, turn = p.turn, best = d, at = now, seen = now }
         return false
     end
     h.seen = now
@@ -202,6 +204,12 @@ local function Held(p, d)
     end
     return false
 end
+-- (2026-12-22, Undercity 63.6,34.7) standing still: nobody walks past a corner he stands on
+local function Standing()
+    local cur
+    if ns.Compat.RunSpeed then cur = select(2, ns.Compat.RunSpeed()) end
+    return Num(cur) and cur == 0
+end
 local function InSquare(me, p)
     local G = ns.Ground
     local gx, gy = G.Cell(me.M, me.wx, me.wy)
@@ -213,12 +221,12 @@ end
 local function LookAhead(st, me)
     local r, best = st.route, st.i
     local p = r[best]
-    if p.kind == 4 or me.roof or p.drop or p.tight or Strict(me, r, best) then return end
+    if p.kind == 4 or me.roof or p.drop or p.tight or p.stair or p.stairTop or Strict(me, r, best) then return end
     local yd = Yd(me.wx, me.wy, p.wx, p.wy)
     for k = st.i + 1, min(#r, st.i + L.AHEAD_N) do
         local a, b = r[k - 1], r[k]
         yd = yd + Yd(a.wx, a.wy, b.wx, b.wy)
-        if yd > L.AHEAD_YD or b.drop or b.tight or b.kind == 4 or b.kind == 3 or Strict(me, r, k) then break end
+        if yd > L.AHEAD_YD or b.drop or b.tight or b.kind == 4 or b.kind == 3 or b.stair or b.stairTop or Strict(me, r, k) then break end
         local beside = 0
         for j = st.i, k - 1 do beside = max(beside, (Side(r[j].wx, r[j].wy, me.wx, me.wy, b.wx, b.wy))) end
         if beside > L.AHEAD_SIDE or not Open(me, b, ns.Walk.GAP) or not Calm(me, r, st.i, k) then break end
@@ -251,7 +259,10 @@ local function OtherFloor(st, all)
         if i > 1 and (not all or F.doubt[spot] - F.doubt[F.list[1]] >= L.HARDLY) then break end
         if not F.Beside(F.M, spot, last.spot) then
             local soft = i > 1
-            if not soft or not st.byAt or Now() - st.byAt < L.WAIT_S then return true end
+            -- (2026-12-22, Gretchen upstairs in the Brill inn: "You're there" 7 yd under her once the wait was over) the wait
+            -- ends only for a doorstep; never while a floor a stair away may be yours
+            local rise = soft and ns.Ground.Rise(F.M, spot, last.spot)
+            if not soft or rise and math.abs(rise) >= F.BIG or not st.byAt or Now() - st.byAt < L.WAIT_S then return true end
         end
     end
     return false
@@ -275,13 +286,15 @@ local function Take(st, me, job, why)
             local mx, my = SR.ToMap(t.map, me.M.cont, q.wx, q.wy)
             if mx and (i < #job.points or job.partial) then
                 r[#r + 1] = { map = t.map, x = mx, y = my, c = me.M.cont, wx = q.wx, wy = q.wy, spot = q.spot,
-                    kind = q.kind, drop = q.drop, tight = q.tight, detour = true, hint = "VIA_WALK_AROUND" }
+                    kind = q.kind, drop = q.drop, tight = q.tight, stair = q.stair, stairTop = q.stairTop, climb = q.climb, turn = q.turn == true or nil,
+                    detour = true, hint = "VIA_WALK_AROUND" }
             end
         end
     end
     local last = job.points[#job.points]
     r[#r + 1] = { map = t.map, x = t.x, y = t.y, c = me.M.cont, wx = st.goal.wx, wy = st.goal.wy, goal = true,
-        spot = not job.partial and last and last.spot or nil, kind = last and last.kind }
+        spot = not job.partial and last and last.spot or nil, kind = last and last.kind,
+        climb = not job.partial and last and last.climb or nil }
     r.lw = job
     -- (B23: the floor this way starts on, for the settle way: Go)
     if not st.settle and job.points[1] and job.points[1].spot then st.fromTop = job.points[1].spot end
@@ -293,7 +306,8 @@ local function Take(st, me, job, why)
     if not far then LookAhead(st, me) end
     -- the same bend as before stays the very same point: the arrow doesn't move at all
     local p = r[st.i]
-    if old and not old.goal and not p.goal and Yd(old.wx, old.wy, p.wx, p.wy) <= 5 and old.spot == p.spot then
+    if old and not old.goal and not p.goal and Yd(old.wx, old.wy, p.wx, p.wy) <= 5 and old.spot == p.spot and old.turn == p.turn then
+        old.climb = p.climb
         r[st.i] = old
     else
         Log(why, p.goal and "goal" or st.i)
@@ -301,6 +315,29 @@ local function Take(st, me, job, why)
         st.slow = nil
     end
     Aimed(st, me)
+end
+
+-- (2026-12-22, the user on "Should the arrow say "Upstairs" or "Downstairs" at a stair, not just "Go around"?": "Yes, say
+-- it") the words for a leg up or down a stair, and from SAY_YD before it. Only where the map knows both heights
+-- (Walk.lua: .climb) and the floor under you is settled: else nil, "Go around" stays
+local function Say(st, wx, wy)
+    local p, q = st.route[st.i], st.route[st.i + 1]
+    if st.only or not p or not ns.Footing.Settled() then return nil end
+    local c = p.climb
+    -- (you are on the floor it leads to already: the word goes with the last step, not with the next bend)
+    local F = ns.Footing
+    if c and p.spot and F.M and F.list[1] then
+        local rise = ns.Ground.Rise(F.M, F.list[1], p.spot)
+        if rise and math.abs(rise) <= F.LEVEL then c = nil end
+    end
+    if not c and q and q.climb and (p.said or Yd(wx, wy, p.wx, p.wy) <= L.SAY_YD) then c, p.said = q.climb, true end
+    if not c then return nil end
+    return c > 0 and ns.L.VIA_WALK_UPSTAIRS or ns.L.VIA_WALK_DOWNSTAIRS
+end
+-- the same words on the last leg, which has no bend of its own (UI\Arrow.lua)
+function L.StairText(t)
+    local st = L.state()
+    return st and t ~= nil and st.key == Key(t) and st.route and st.say or nil
 end
 
 -- a better way only if it is clearly better
@@ -327,7 +364,25 @@ local function Follow(st, me)
         -- (2026-12-18: leaving a bend before you reach it needs the next one open from the floor you are most likely on:
         -- open only from a less likely floor, the bend where the way changes floor was left and you walked under it)
         local strict = Strict(me, r, st.i)
-        if strict and InSquare(me, p) then
+        -- (2026-12-21, the Brill cellar) a stair's square, and the one before it on the way down: only near its middle
+        -- (or once you are on the floor it leads to)
+        local stair = (p.stair or p.stairTop) and p.spot and not (L.loose and Now() < L.loose)
+        if p.turn and not (L.loose and Now() < L.loose) then
+            -- (2026-12-22, Walk.lua OffStair) a stair's corner: on only once you are past it, or stand on it
+            if q.spot and InSquare(me, q) or d <= 0.3 or (d <= 1 and Standing()) or run <= L.BEND_BY and d > run + 0.5 then
+                st.i = st.i + 1
+                moved = true
+            elseif not Held(p, d) then
+                break
+            end
+        elseif stair then
+            if run <= (p.stair and L.STAIR_AT or L.STAIR_TOP) or (q.spot and me.list[1] == q.spot and me.sure) then
+                st.i = st.i + 1
+                moved = true
+            elseif not Held(p, d) then
+                break
+            end
+        elseif strict and InSquare(me, p) then
             st.i = st.i + 1
             moved = true
         elseif strict and not Held(p, d) then
@@ -640,6 +695,7 @@ local function Aim(t, map, x, y)
     -- (the square it points you into)
     local to = led and led.route and not led.only and led.route[led.i]
     ns.Footing.aim = nil
+    if to and to.turn then to = led.route[led.i + 1] or to end   -- (past the corner)
     if to and to.wx then
         local ax, ay = G.Cell(M, to.wx, to.wy)
         ns.Footing.aim = ax * M.GY + ay
@@ -708,8 +764,9 @@ local function Aim(t, map, x, y)
     end
     local p = st.route[st.i]
     st.byAt = p.goal and Yd(wx, wy, st.goal.wx, st.goal.wy) <= L.BY_THERE and (st.byAt or now) or nil
+    st.say = Say(st, wx, wy)
     if p.goal then return t, nil end
-    return p, { via = true, point = p, hint = SR.Hint(p, st.route[st.i + 1]), kind = "path", left = #st.route - st.i,
+    return p, { via = true, point = p, hint = st.say or SR.Hint(p, st.route[st.i + 1]), kind = "path", left = #st.route - st.i,
         goalYards = Left(st, me), route = st.route, index = st.i }
 end
 

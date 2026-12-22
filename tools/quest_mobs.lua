@@ -19,7 +19,9 @@
 -- Library mode: local QM = loadfile("tools/quest_mobs.lua")("--lib")
 local argv = { ... }
 local QM = { ROUTES = { "AllinOneGuide_Horde/Routes", "AllinOneGuide_Alliance/Routes", "AllinOneGuide/Routes" }, MAX = 4,
-    MIN_CHANCE = 1, QUESTIEDB = "../.addons/QuestieDB" }
+    MIN_CHANCE = 1, QUESTIEDB = "../.addons/QuestieDB",
+    -- (2026-12-22) what the quest wants is made by a profession; its few droppers stand in other zones: no mobs for the step
+    MADE = { [4244] = true } }
 
 -- QuestieDB field numbers (src\meta\*Meta.lua): quest objectives, item npcDrops, NPC friendlyToFaction
 local Q_OBJ, I_NPCDROPS, N_STARTS, N_ENDS, N_FLAGS = 10, 2, 10, 11, 15
@@ -311,6 +313,7 @@ function QM.Main(args)
     -- kill targets first, then the mobs that drop the quest's items (best chance first; droppers under
     -- QM.MIN_CHANCE % only when nothing drops it better), at most QM.MAX in all
     for q in pairs(quests) do
+        if not QM.MADE[q] then
         local list, seen = {}, {}
         local function Add(c)
             if not seen[c] and #list < QM.MAX then seen[c] = true list[#list + 1] = c want[c] = true end
@@ -329,6 +332,7 @@ function QM.Main(args)
             end
         end
         if #list > 0 then mobs[q] = list end
+        end
     end
     -- QuestieDB fallback (Forever-only quests and items cmangos doesn't have)
     local fromQuestie = {}
@@ -336,6 +340,7 @@ function QM.Main(args)
         local skip = {}
         for q in pairs(mobs) do skip[q] = true end
         for q in pairs(hunterOnly) do skip[q] = true end
+        for q in pairs(QM.MADE) do skip[q] = true end
         local qm, why = QM.Questie(questiedb, quests, skip)
         if qm then
             for q, list in pairs(qm) do

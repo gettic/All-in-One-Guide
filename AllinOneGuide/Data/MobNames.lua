@@ -1025,6 +1025,7 @@ ns.MobNames = {
     [6736] = "Innkeeper Keldamyr",
     [6737] = "Innkeeper Shaussiy",
     [6738] = "Innkeeper Kimlya",
+    [6739] = "Innkeeper Bates",
     [6746] = "Innkeeper Pala",
     [6747] = "Innkeeper Kauth",
     [6768] = "Lord Jorach Ravenholdt",

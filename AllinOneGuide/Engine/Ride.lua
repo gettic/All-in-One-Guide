@@ -5,8 +5,8 @@
 -- moves, interacts, targets or clicks anything; the guess only changes the window line and the arrow):
 --   far   - not at the dock yet: the arrow leads to the dock (the step's own map / x / y)
 --   dock  - within the dock radius: "wait here", how often it leaves, the time waited (counts up, session only)
---   board - on board: was at the dock and now moves fast (>= SPEED yd/s), or is ahead in the dock-to-destination
---           corridor, or is on the destination's continent after a loading screen, or the position can't be read
+--   board - on board: moves fast (>= SPEED yd/s) for FAST_READS samples in a row, or was at the dock and is ahead in
+--           the dock-to-destination corridor, on the destination's continent after a loading screen, or without a position
 --           (inside the tram: tos condition 2, nil is expected and never worked around). The arrow hides.
 --   done  - arrived (the step type's Done: within the leg's `to` radius, latched like goto)
 -- Nothing is saved (phase, latches and the wait start are per session). No ticker of its own: the engine's 0.25 s
@@ -23,6 +23,9 @@ local R = {
     CORRIDOR = 150,               -- yards either side of the dock-to-destination line
     SPEED = 18, SPEED_MAX = 80,   -- yd/s: faster than any mount, slower than a teleport / hearth jump
     SAMPLE_MIN = 0.75, SAMPLE_MAX = 2,   -- seconds between the two position samples of a speed
+    FAST_READS = 3,               -- (2026-12-22) that fast in this many samples in a row = carried by a ride. One jump
+                                  -- (a mage's Blink, a warrior's Charge, a lift) is over before that: it used to count
+                                  -- as "on board" far from the dock, and the arrow dropped the way for minutes
     EXPIRE_PAD = 120,             -- on board lasts the ride + one wait + this, without arrival (then back to "far")
     KINDS = { boat = true, zeppelin = true, tram = true },
 }
@@ -98,21 +101,22 @@ end
 function R.Speed(now, c, wx, wy)
     local s = R.sample
     if not c then
-        R.sample, R.speed = nil, nil
+        R.sample, R.speed, R.fast = nil, nil, 0
         return nil
     end
     if not s or s.c ~= c then
-        R.sample, R.speed = { t = now, c = c, x = wx, y = wy }, nil
+        R.sample, R.speed, R.fast = { t = now, c = c, x = wx, y = wy }, nil, 0
         return nil
     end
     local dt = now - s.t
     if dt < R.SAMPLE_MIN then return R.speed end
     if dt > R.SAMPLE_MAX then
-        R.sample, R.speed = { t = now, c = c, x = wx, y = wy }, nil
+        R.sample, R.speed, R.fast = { t = now, c = c, x = wx, y = wy }, nil, 0
         return nil
     end
     local dx, dy = wx - s.x, wy - s.y
     R.speed = math.sqrt(dx * dx + dy * dy) / dt
+    R.fast = (R.speed >= R.SPEED and R.speed <= R.SPEED_MAX) and (R.fast or 0) + 1 or 0
     s.t, s.x, s.y = now, wx, wy
     return R.speed
 end
@@ -147,7 +151,21 @@ function R.OverThere(c, dock, to)
     return dc ~= nil and tc ~= nil and dc ~= tc and c == tc
 end
 
-local function Clear(st) st.atDock, st.since, st.board, st.boardAt = nil, nil, nil, nil end
+local function Clear(st) st.atDock, st.since, st.board, st.boardAt, st.onFoot = nil, nil, nil, nil, nil end
+
+-- (2026-12-22) left the dock on your own legs: st.onFoot. Back into town on foot is no ride: the Undercity lies on the
+-- line from its tower to Grom'gol, Ironforge's forge beside the one to Stormwind; 25 yd from the dock that counted as on
+-- board and the arrow was gone for minutes. Walking onto the deck counts as on foot too, so it ends once you move with
+-- still legs. Without the game's word on your legs nothing changes.
+local function Feet(st, speed, now)
+    local _, cur
+    if Co.RunSpeed then _, cur = Co.RunSpeed() end
+    if not (cur and speed) then return end
+    if cur > 0 then
+        st.legsAt = now
+        if st.atDock and speed < R.SPEED then st.onFoot = true end
+    elseif speed > 2 and now - (st.legsAt or 0) > R.SAMPLE_MAX then st.onFoot = nil end
+end
 
 -- The phase of `step` now (and its session state updated).
 function R.Compute(step, guide, now)
@@ -184,16 +202,17 @@ function R.Compute(step, guide, now)
     local climbing = not st.atDock and LRd and LRd.Leads() and LRd.Climbing(step) or false
     if dDock and not climbing and dDock <= (dock.r or R.DOCK_R) + (st.atDock and R.DOCK_SLACK or 0) then
         st.atDock, st.since = true, st.since or now
-        st.board, st.boardAt = nil, nil
+        st.board, st.boardAt, st.onFoot = nil, nil, nil
         return "dock"
     end
-    local onBoard = speed ~= nil and speed >= R.SPEED and speed <= R.SPEED_MAX
+    local onBoard = speed ~= nil and R.fast >= R.FAST_READS
+    Feet(st, speed, now)
     if not onBoard and (st.atDock or st.board) then
-        onBoard = R.InCorridor(c, wx, wy, dock, to) or R.OverThere(c, dock, to)
+        onBoard = (not st.onFoot and R.InCorridor(c, wx, wy, dock, to)) or R.OverThere(c, dock, to)
     end
     if onBoard then
         st.board, st.boardAt = true, st.boardAt or now
-        st.atDock, st.since = nil, nil
+        st.atDock, st.since, st.onFoot = nil, nil, nil
         return "board"
     end
     if st.board then

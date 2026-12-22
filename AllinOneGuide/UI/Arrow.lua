@@ -787,6 +787,8 @@ end
 -- at ride speed in the dock-to-landing corridor). Returns the line to show ("Stay aboard - to Auberdine", or "Get off
 -- now" once stopped by the landing), nil when not on board. Display only (Ride.lua tos condition 1).
 A.GETOFF_YARDS, A.STOPPED = 120, 2
+-- the boat / zeppelin of travel-table leg `leg` carries you right now (read within the last 2 s)
+function A.Carried(leg, now) return leg ~= nil and A.boardLeg == leg and now - (A.boardAt or 0) <= 2 end
 function A.Aboard(t, pm, px, py, pick)
     local R, Geo = ns.Ride, ns.Geo
     if not (R and t) then return nil end
@@ -795,19 +797,35 @@ function A.Aboard(t, pm, px, py, pick)
     -- own speed sample (yd/s over the last read or two)
     local s, speed = A.speedAt, nil
     if c and s and s.c == c and now > s.t then speed = math.sqrt((wx - s.x) ^ 2 + (wy - s.y) ^ 2) / (now - s.t) end
-    if c and (not s or now - s.t >= 0.75 or s.c ~= c) then A.speedAt = { c = c, x = wx, y = wy, t = now } end
     if speed then A.speed = speed end
+    if c and (not s or now - s.t >= 0.75 or s.c ~= c) then
+        A.speedAt = { c = c, x = wx, y = wy, t = now }
+        -- (2026-12-22) ride speed in this many samples in a row, as Ride.lua: one Blink on the pier is no boat
+        A.fast = speed and speed >= R.SPEED and speed <= R.SPEED_MAX and (A.fast or 0) + 1 or 0
+    end
     local step, onBoard
     if (A.source == "step" or A.source == nil) and R.OnBoard(t) and R.Kind(t) ~= "tram" then
         step, onBoard = t, true
-    elseif pick and (pick.kind == "boat" or pick.kind == "zeppelin") and pick.leg then
-        step = { type = "ride", leg = pick.leg }
+    elseif (pick and (pick.kind == "boat" or pick.kind == "zeppelin") and pick.leg)
+        or (not pick and A.source == "step" and A.boardLeg and now - (A.boardAt or 0) <= 120) then
+        -- (2026-12-22) no pick any more: the ride is over (TravelPick lets go by the landing), its last yards and "Get off
+        -- now" still show, until you walk; or the position was gone for a moment out at sea: on board again
+        local leg = pick and pick.leg or A.boardLeg
+        step = { type = "ride", leg = leg }
         local dock, to = R.Dock(step), R.To(step)
-        onBoard = c and (A.speed or 0) >= R.SPEED and A.speed <= R.SPEED_MAX and (R.InCorridor(c, wx, wy, dock, to)
-            or R.OverThere(c, dock, to)) or false
-        if onBoard then A.boardLeg, A.boardAt = pick.leg, now
+        -- (once on board, for as long as it carries you, and after a gap in the readings again: a boat's way bends out of
+        -- the corridor)
+        local same = A.boardLeg == leg and now - (A.boardAt or 0) <= 120
+        onBoard = c and (A.speed or 0) >= R.SPEED and A.speed <= R.SPEED_MAX and (A.Carried(leg, now)
+            or same and (A.fast or 0) >= 2 or (A.fast or 0) >= R.FAST_READS and (R.InCorridor(c, wx, wy, dock, to)
+                or R.OverThere(c, dock, to))) or false
+        if not pick and not onBoard and (Co.RunSpeed and select(2, Co.RunSpeed()) or 0) > 0 then
+            A.boardLeg = nil
+            return nil
+        end
+        if onBoard then A.boardLeg, A.boardAt = leg, now
         -- (stopped again: still "on board" for a while after riding - the landing's "Get off now")
-        elseif A.boardLeg == pick.leg and now - (A.boardAt or 0) <= 120 then onBoard = "after" end
+        elseif A.boardLeg == leg and now - (A.boardAt or 0) <= 120 then onBoard = "after" end
     end
     if not onBoard then return nil end
     local to = R.To(step)
@@ -1027,6 +1045,10 @@ local function Draw(elapsed)
     -- (look polish) the gravestone sits left of the distance now: the way line follows the distance straight on
     local below = A.dist
     local line = via and A.ViaHint(via) or ""
+    -- (2026-12-22, the user: "Yes, say it") the last leg goes up or down a stair: "Upstairs" / "Downstairs"
+    if line == "" and not via and not here and A.source ~= "corpse" and ns.Lead and ns.Lead.StairText then
+        line = ns.Lead.StairText(A.target) or ""
+    end
     if line == "" then line = A.NextLine() or "" end
     if aboard then line = "" end
     if line ~= "" and not (here or held) and smart then

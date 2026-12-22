@@ -366,7 +366,7 @@ return {
         -- DRUID, level 10: Bear Form. Bloodhoof > Thunder Bluff > Moonglade > Thunder Bluff > the Moonkin Stone near
         -- Camp Taurajo > Thunder Bluff by wind rider and back.
         mulDruCall1 = {
-            { id = "acc-5928", type = "accept", quest = 5928, qname = "Heeding the Call",
+            { id = "acc-5928", type = "accept", quest = 5928, npc = 3064, qname = "Heeding the Call",
               text = "Accept {quest} from the Bloodhoof druid trainer",
               src = "wiki", seen = "2026-11", confirmed = false },
         },
@@ -448,7 +448,7 @@ return {
             { id = "trn", type = "train", override = "inlog=1505 or done=1505",
               text = "Train Bloodrage at the warrior trainer in Thunder Bluff",
               src = "wiki", seen = "2026-11", confirmed = false },
-            { id = "acc-1505", type = "accept", quest = 1505, qname = "Veteran Uzzek",
+            { id = "acc-1505", type = "accept", quest = 1505, npc = 3041, qname = "Veteran Uzzek",
               text = "Accept {quest} from the warrior trainer in Thunder Bluff",
               src = "wiki", seen = "2026-11", confirmed = false },
         },

@@ -976,10 +976,109 @@ function WM.Write(path, G, tiles, version)
     for k in pairs(G.pins or {}) do pkeys[#pkeys + 1] = k end
     table.sort(pkeys)
     for _, k in ipairs(pkeys) do o[#o + 1] = ("[%q]=%d,"):format(k, G.pins[k]) end
+    if G.heights then
+        o[#o + 1] = "}, heights = {"
+        local hkeys = {}
+        for k in pairs(G.heights) do hkeys[#hkeys + 1] = k end
+        table.sort(hkeys)
+        for _, k in ipairs(hkeys) do o[#o + 1] = ("[%d]=[[%s]],"):format(k, G.heights[k]) end
+    end
     o[#o + 1] = "} })"
     local fh = assert(io.open(path, "wb"))
     fh:write(table.concat(o, "\n"), "\n")
     fh:close()
+end
+
+-- ------------------------------------------------------------------ heights (2026-12-22)
+-- The height of every floor of the squares where the arrow needs one (Engine\Ground.lua G.Rise): "}, heights = {" per tile,
+-- a letter for the gap to the square before (as in the layers) and one letter a floor (yards, mod 87). Which squares:
+--   1 more than one floor, one of them under a roof (houses, cellars, caves)
+--   2 one floor, and a step (no drop) to or from a square of 1
+--   3 under the open sky only round the places of WM.HIGH (ramps with floors over each other); the same two kinds. All of
+--     them would be 780,000 squares (2 MB) and made the arrow less calm
+-- { map, gx, gy }: every such square up to WM.HIGH_R squares from it
+WM.HIGH = {
+    { 0, 2229, 945 },    -- Undercity 84.8,20.4: the ramp to Bethor
+    { 0, 2202, 983 },    -- Undercity 52.8,53.5: the stair by the mage trainer
+    { 0, 2103, 1130 },   -- Silverpine 45.6,33.1: the bend to Dalar
+}
+WM.HIGH_R = 4
+-- GR = Engine\Ground.lua's table, M = its reader of the map just written (the arrow's own steps decide, not the maker's)
+-- -> tiles { [k] = letters }, squares
+function WM.Heights(W, G, GR, M)
+    local st = W:State(G.map)
+    local function Z(v)
+        local k, n = floor(v / 100000), v % 100000
+        if not st.z[k] then W.PG.grid(st, k) end
+        return st.z[k][n + 1]
+    end
+    local function Many(gx, gy, any)
+        if gx < 0 or gy < 0 or gx >= M.GX or gy >= M.GY then return false end
+        local n = GR.Count(M, gx, gy)
+        if n < 2 then return false end
+        if any then return true end
+        for l = 0, n - 1 do if GR.Kind(M, GR.Spot(M, gx, gy, l)) == GR.ROOF then return true end end
+        return false
+    end
+    local ways = {}
+    local function Leads(a, x, y, at)
+        for i = 1, GR.Ways(M, a, ways) do
+            local tx, ty = GR.Split(M, ways[i])
+            if ways[-i] <= 8 and tx == x and ty == y and (at == nil or ways[i] == at) then return true end
+        end
+        return false
+    end
+    local function Beside(gx, gy, any)
+        local me = GR.Spot(M, gx, gy, 0)
+        for dx = -1, 1 do for dy = -1, 1 do
+            local x, y = gx + dx, gy + dy
+            if (dx ~= 0 or dy ~= 0) and Many(x, y, any) then
+                if Leads(me, x, y) then return true end
+                for l = 0, GR.Count(M, x, y) - 1 do if Leads(GR.Spot(M, x, y, l), gx, gy, me) then return true end end
+            end
+        end end
+        return false
+    end
+    local function High(gx, gy)
+        for _, h in ipairs(WM.HIGH) do
+            if h[1] == G.map and max(abs(gx - h[2]), abs(gy - h[3])) <= WM.HIGH_R then return true end
+        end
+        return false
+    end
+    local tiles, count = {}, 0
+    local C, ny = G.C, G.ny
+    for kx = floor(G.box[1] / C), floor(G.box[3] / C) do for ky = floor(G.box[2] / C), floor(G.box[4] / C) do
+        local o, last = {}, -1
+        for lx = 0, C - 1 do for ly = 0, C - 1 do
+            local gx, gy = kx * C + lx, ky * C + ly
+            local idx = gx * G.GY + gy
+            local n = gx < M.GX and gy < M.GY and (G.node[idx] or 0) > 0 and GR.Count(M, gx, gy) or 0
+            if n > 0 then
+                local any = High(gx, gy)
+                local e = G.extra[idx]
+                if 1 + (e and #e or 0) == n and (n > 1 and Many(gx, gy, any) or n == 1 and Beside(gx, gy, any)) then
+                    local lc = lx * C + ly
+                    local gap = lc - last - 1
+                    last = lc
+                    o[#o + 1] = gap < WM.ESC and LET[gap] or (LET[WM.ESC] .. Digits(lc, 2))
+                    for l = 0, n - 1 do o[#o + 1] = LET[tonumber(("%.0f"):format(Z(l == 0 and G.node[idx] - 1 or e[l]))) % 87] end
+                    count = count + 1
+                end
+            end
+        end end
+        if #o > 0 then tiles[kx * ny + ky] = table.concat(o) end
+    end end
+    return tiles, count
+end
+-- the map file just written, read by the arrow's own reader -> GR, M
+function WM.Reader(path, root, map)
+    local ns = { Geo = {}, Compat = {}, Events = { On = function() end } }
+    assert(loadfile(root .. "/AllinOneGuide/Engine/Ground.lua"))("AllinOneGuide", ns)
+    local f = assert(loadfile(path))
+    setfenv(f, { AllinOneGuide = { RegisterWalkMap = function(c, d) return ns.Ground.Register(c, d) end } })
+    f()
+    ns.Ground.tried = true
+    return ns.Ground, assert(ns.Ground.Open(map))
 end
 
 -- Pins (round 10): a connector point with a height (`z`, FORMAT.md section 8: a lift's landing over a canal, a
@@ -1324,6 +1423,13 @@ local function Main(args)
             end
             local path = outDir .. "/WalkMap" .. map .. ".lua"
             WM.Write(path, G, tiles, version)
+            do   -- (which squares need a height is read off the written map: a second write, with them)
+                local GR, M = WM.Reader(path, here .. "/../..", map)
+                local n
+                G.heights, n = WM.Heights(W, G, GR, M)
+                print(("map %d: heights of %d squares"):format(map, n))
+                WM.Write(path, G, tiles, version)
+            end
             print(("map %d: %d tiles (%d uniform), ~%d KB (layers %d KB, %d cells with several), islands dropped %d cells -> %s"):format(map,
                 (function() local n = 0 for _ in pairs(tiles) do n = n + 1 end return n end)(), uniform, floor(bytes / 1024),
                 floor((G.layerBytes or 0) / 1024), G.multi or 0, G.dropped or 0, path))

@@ -220,6 +220,9 @@ function AR.Sample(t)
         return c.here
     end
     if Blocked(t) then Reset(c) return false end
+    -- (2026-12-22) away (again): the progress is counted from the way back in. Before, whoever had stood by the goal, went
+    -- off (died, a hearthstone, another quest) and walked back was "stuck" at STUCK_R: never nearer than the first time
+    if d > R + AR.AWAY then Reset(c) return false end
     -- (combat: the clock pauses)
     if Co.InCombat() then
         if c.bestAt then c.bestAt = c.bestAt + dt end

@@ -23,16 +23,22 @@ local F = {
     EDGE = 1.5,    -- yards over the line into a cell your floor has no step into: you still stand on your floor
     EDGE_S = 2,    -- ... for this many seconds at most
     CLIP = 2.5,    -- yards round the corner of four cells: a cell only touched there on a slanted step past it
+    LEVEL = 3.5,   -- yards up or down: still the same floor (where the map knows heights)
+    BIG = 5,       -- ... from here on it is a stair
+    MID = 3,       -- yards: who takes a stair comes this near the middle of its square (the lead brings you to 2.5; 4.5 took Jarven's cellar for walked)
+    ASIDE = 20,    -- doubt for a stair you only brushed: across its corner, or past its side
+    GAP = 5,       -- doubt for the same floor in the next square where the map has no step that way
+    LAND_YD = 20,  -- moved there without walking, this near a flight master / innkeeper: on their floor
     SETTLE = 15,   -- doubt the likeliest floor leads the next one by: the walk told which floor you are on
-    list = {}, doubt = {}, back = {}, sure = false, turn = 0,
+    list = {}, doubt = {}, back = {}, gap = {}, sure = false, turn = 0,
 }
 ns.Footing = F
 
-local abs, max, min, floor = math.abs, math.max, math.min, math.floor
+local abs, max, min, floor, sqrt = math.abs, math.max, math.min, math.floor, math.sqrt
 
 function F.Forget()
     F.list, F.doubt, F.sure, F.M, F.gx, F.saved, F.by, F.back, F.open = {}, {}, false, nil, nil, nil, nil, {}, nil
-    F.held = nil
+    F.held, F.gap, F.near, F.rode = nil, {}, nil, nil
 end
 
 -- (B26, arrow builder 2026-12-19) .open: a guess begun afresh under a roof, nothing walked yet, more than one floor
@@ -90,7 +96,7 @@ end
 local ways = { up = {} }
 local function Walked(M, from, gx, gy, steps)
     local G = ns.Ground
-    local seen, edge, hit, up = { [from] = true }, { from }, {}, {}
+    local seen, edge, hit, up, over = { [from] = true }, { from }, {}, {}, {}
     for n = 1, steps do
         local on = {}
         for _, spot in ipairs(edge) do
@@ -102,15 +108,16 @@ local function Walked(M, from, gx, gy, steps)
                     local tx, ty, tl = G.Split(M, to)
                     up[to] = up[spot] or (ways.up[i] and tl ~= G.Main(M, tx, ty)) or nil
                     local x, y = G.Split(M, to)
+                    over[to] = spot   -- (the square before it)
                     if x == gx and y == gy then hit[#hit + 1] = to end
                     on[#on + 1] = to
                 end
             end
         end
-        if #hit > 0 then return hit, n, up end
+        if #hit > 0 then return hit, n, up, over end
         edge = on
     end
-    return hit, steps, up
+    return hit, steps, up, over
 end
 
 -- are these two surfaces one floor: a few straight steps from one to the other
@@ -119,6 +126,9 @@ function F.Beside(M, from, to)
     local ax, ay = G.Split(M, from)
     local bx, by = G.Split(M, to)
     if ax == bx and ay == by then return from == to end
+    -- (2026-12-21: where the map knows both heights: a stair apart is not one floor)
+    local rise = G.Rise(M, from, to)
+    if rise and abs(rise) >= F.BIG then return false end
     -- (bar-acc-850: not over a stair step up onto a floor above: since beta.7's up steps that floor is a few steps from
     -- the land under it, and "You're there" came 6 yd under the NPC)
     local hits, _, up = Walked(M, from, bx, by, max(abs(ax - bx), abs(ay - by)) + F.SLACK)
@@ -175,7 +185,7 @@ local function Back(M, wx, wy, s)
     Sort(list, doubt)
     F.list, F.doubt, F.M, F.gx, F.gy, F.wx, F.wy = list, doubt, M, s.gx, s.gy, s.x, s.y
     F.sure = #list == 1
-    F.by = nil
+    F.by = {}   -- (not a guess begun afresh: you walked onto these before the /reload, so Prefer leaves their order alone)
     return true
 end
 -- the game says another thing about the roof over you than when you left: that is newer than the saved floors.
@@ -240,6 +250,93 @@ local function Clipped(M, gx, gy, now, doubt, by, back)
     doubt[to], by[to], back[to] = (least or 1) - 1, from, nil
 end
 
+-- (2026-12-21, the user's own walk round the cellar stair of the Brill inn: standing at its top they turned aside, the map
+-- has no step onto the ground floor of the next square, the only one within two steps was the cellar's, over the stair:
+-- "sure" of the cellar, and "You're there" 7 yd over the zealot.) Where the map knows the heights:
+-- a stair counts only for who was in its square, near the middle, and didn't cut across its corner;
+-- the same floor in the next square counts also where the map has no step onto it.
+-- -> doubt more for this step (nil = you can't have taken it)
+local function Climb(M, spot, to, over, took, gx, gy)
+    local G = ns.Ground
+    local rise = G.Rise(M, spot, to)
+    -- (not only one big step: the map splits a stair into steps of 4 yd, ground -> its middle -> the cellar)
+    if not rise or abs(rise) <= F.LEVEL then return 0 end
+    local x, y = G.Split(M, spot)
+    local slant = x ~= gx and y ~= gy
+    if took > 1 then
+        -- (through a square you were never in: only past the corner of a slanted step)
+        local ox, oy = G.Split(M, over)
+        if not slant or not (ox == x and oy == gy or ox == gx and oy == y) then return nil end
+        return F.ASIDE
+    end
+    if slant or F.gap[spot] or (F.near or 0) > F.MID then return F.ASIDE end
+    return 0
+end
+local function Level(M, spot, gx, gy)
+    local G, best, bd = ns.Ground, nil, nil
+    for l = 0, G.Count(M, gx, gy) - 1 do
+        local to = G.Spot(M, gx, gy, l)
+        local rise = G.Rise(M, spot, to)
+        if rise and abs(rise) <= F.LEVEL and G.Kind(M, to) ~= G.WATER and (not bd or abs(rise) < bd) then best, bd = to, abs(rise) end
+    end
+    return best
+end
+
+-- (2026-12-22, the stair up to Gretchen in the Brill inn: from its foot onto the stair, taken for the floor below it, and
+-- the arrow sent them down and up again) At the top of a stair down you can turn aside and stay level (the cellar above);
+-- at the foot of a stair up the level floor ahead lies under it: it counts only where the map has a step back from it.
+local function Under(M, spot, flat, hits)
+    local G, up = ns.Ground, false
+    for _, to in ipairs(hits) do
+        if to == flat then return false end   -- (the map's own step leads there)
+        local rise = G.Rise(M, spot, to)
+        if rise and rise > F.LEVEL then up = true end
+    end
+    if not up then return false end
+    local x, y = G.Split(M, spot)
+    local fx, fy = G.Split(M, flat)
+    return G.Toward(M, flat, x - fx, y - fy) ~= spot
+end
+
+local function From(M, pin, list, doubt)   -- (the floors you can walk to from this spot come first)
+    if #list < 2 then return end
+    local G = ns.Ground
+    local gx, gy = G.Split(M, list[1])
+    local px, py = G.Split(M, pin)
+    local can = {}
+    if px == gx and py == gy then can[pin] = true
+    else
+        for _, spot in ipairs((Walked(M, pin, gx, gy, max(abs(px - gx), abs(py - gy)) + F.SLACK))) do can[spot] = true end
+    end
+    local least
+    for _, spot in ipairs(list) do least = min(least or doubt[spot], doubt[spot]) end
+    for _, spot in ipairs(list) do if can[spot] then doubt[spot] = least - F.SETTLE end end
+    Sort(list, doubt)
+end
+
+-- (2026-12-22, the Undercity after a flight, 61.2,49.0: 5 of 5 were taken to be up in the ruins over the flight master
+-- and led into a wall) nothing walked yet, and floors over each other: a flight ends at a flight master, a hearthstone at
+-- an innkeeper. The floors you can walk to from the nearest one's feet come first, whatever the indoors flag says.
+local function Landed(M, wx, wy, list, doubt)
+    if #list < 2 or not (M.D and M.D.pins) then return end
+    local G, inn = ns.Ground, ns.Travel and ns.Travel.Inn or {}
+    local pin, bd
+    for key, spot in pairs(M.D.pins) do
+        local id = key:match("^npc:(%d+)$")
+        if key:find("^fp:") or id and inn[tonumber(id)] then
+            local x, y = G.Mid(M, spot)
+            local d = (x - wx) ^ 2 + (y - wy) ^ 2
+            if d <= F.LAND_YD ^ 2 and (not bd or d < bd) then pin, bd = spot, d end
+        end
+    end
+    if pin then From(M, pin, list, doubt) end
+end
+
+-- (2026-12-22, out of the Undercity: the arrow stood you in the canal, 100 yards under the ruins you had ridden up to, and
+-- pointed into walls) a ride in a lift moves you up or down and hardly aside, so no jump shows it: Engine\LeadCity.lua
+-- says so when you get out on the other landing (its mark on the walking map). The next look begins again from there.
+function F.Rode(mark) F.rode = mark end
+
 function F.See(M, wx, wy, indoors)
     local G = ns.Ground
     local gx, gy = G.Cell(M, wx, wy)
@@ -248,11 +345,21 @@ function F.See(M, wx, wy, indoors)
     -- (back in the game: on from the saved floors, as if you had only walked the last steps)
     if saved and not Back(M, wx, wy, saved) then saved = nil end
     F.at, F.flag = Now(), indoors
-    if F.M ~= M or not F.gx or (wx - F.wx) ^ 2 + (wy - F.wy) ^ 2 > F.JUMP ^ 2 then
-        F.back = {}
+    local rode = F.rode and G.Pin(M, F.rode)
+    if rode then
+        local x, y = G.Mid(M, rode)
+        if (x - wx) ^ 2 + (y - wy) ^ 2 > F.LAND_YD ^ 2 then rode = nil end
+    end
+    if not rode or G.Count(M, gx, gy) > 0 then F.rode = nil else rode = nil end   -- (in a shut square: at the next look)
+    if rode or F.M ~= M or not F.gx or (wx - F.wx) ^ 2 + (wy - F.wy) ^ 2 > F.JUMP ^ 2 then
+        -- (moved without walking: a flight, a hearthstone. After a login or a reload nothing is known: you may be upstairs)
+        local flown = F.gx ~= nil
+        F.back, F.gap, F.near = {}, {}, nil
         F.list = All(M, wx, wy)
         F.turn = F.turn + 1
         F.doubt = First(M, F.list, indoors)
+        if rode then From(M, rode, F.list, F.doubt)
+        elseif flown then Landed(M, wx, wy, F.list, F.doubt) end
         F.by = nil   -- (a fresh guess: no step brought you onto these)
         F.fresh = true
     elseif gx ~= F.gx or gy ~= F.gy then
@@ -264,17 +371,43 @@ function F.See(M, wx, wy, indoors)
         end
         -- (each surface you could be on is walked on by itself: the true one may need a step more than a wrong one)
         local need = max(abs(gx - F.gx), abs(gy - F.gy))
-        local now, doubt, by, back = {}, {}, {}, {}
+        local now, doubt, by, back, gap = {}, {}, {}, {}, {}
         for _, spot in ipairs(F.list) do
-            local hits, took, up = Walked(M, spot, gx, gy, need + F.SLACK)
+            local hits, took, up, over = Walked(M, spot, gx, gy, need + F.SLACK)
+            local flat = need == 1 and (indoors or G.Kind(M, spot) == G.ROOF) and Level(M, spot, gx, gy) or nil
+            if flat and Under(M, spot, flat, hits) then flat = nil end
+            local level = flat
+            local stair = false   -- (a stair really taken)
+            for h = #hits, 1, -1 do
+                local to = hits[h]
+                local more = 0   -- (nil = you can't have taken it: not "and ... or 0", which made that 0)
+                if need == 1 then more = Climb(M, spot, to, over[to], took, gx, gy) end
+                -- (no floor at your height there: the stair it is, however you came)
+                if not flat and more ~= 0 then more = took > 1 and F.ASIDE or 0 end
+                if not more then table.remove(hits, h)
+                else
+                    over[to] = more
+                    local rise = G.Rise(M, spot, to)
+                    if rise and abs(rise) <= F.LEVEL then level = nil
+                    elseif rise and more == 0 then stair = true end
+                end
+            end
             for _, to in ipairs(hits) do
-                local d = F.doubt[spot] + (took - need) * F.ROUND
+                local d = F.doubt[spot] + (took - need) * F.ROUND + (over[to] or 0)
                 if up[to] and not (F.way and F.way[gx * M.GY + gy] == to) then d = d + F.UP end
                 if indoors ~= nil and (G.Kind(M, to) == G.ROOF) ~= indoors then d = d + F.STEP_FLAG end
                 if not doubt[to] then now[#now + 1], back[to] = to, F.back[spot]
                 elseif not F.back[spot] then back[to] = nil end
                 if took == 1 and d < (doubt[to] or d + 1) then by[to] = spot end
                 doubt[to] = min(doubt[to] or d, d)
+            end
+            if level and not doubt[level] then
+                now[#now + 1], gap[level], by[level] = level, true, spot
+                -- (2026-12-22, Jarven's cellar in Dun Morogh: straight on is level there, the stair is beside it) a stair
+                -- tells the floor only where the map has no step back from the level one: else you may be on either
+                local sx, sy = G.Split(M, spot)
+                local open = stair and G.Toward(M, level, sx - gx, sy - gy) == spot
+                doubt[level] = F.doubt[spot] + (stair and not open and F.SETTLE + 1 or #hits > 0 and F.GAP or 0)
             end
             -- (led: you take the step the arrow sent you over)
             local led = F.way and need == 1 and F.way[floor(spot / 4)] == spot and F.way[gx * M.GY + gy]
@@ -284,7 +417,7 @@ function F.See(M, wx, wy, indoors)
                 local sx, sy = G.Split(M, spot)
                 if not doubt[to] and abs(sx - gx) <= 1 and abs(sy - gy) <= 1 and G.Toward(M, to, sx - gx, sy - gy) == spot then
                     now[#now + 1] = to
-                    doubt[to] = F.doubt[spot] + F.BACK + (indoors ~= nil and (G.Kind(M, to) == G.ROOF) ~= indoors and F.STEP_FLAG or 0)
+                    doubt[to] = F.doubt[spot] + F.BACK + (Climb(M, spot, to, nil, 1, gx, gy) or 0) + (indoors ~= nil and (G.Kind(M, to) == G.ROOF) ~= indoors and F.STEP_FLAG or 0)
                     by[to], back[to] = spot, led and "led" or true
                 end
             end
@@ -294,11 +427,11 @@ function F.See(M, wx, wy, indoors)
             and { M = M, gx = F.gx, gy = F.gy, bx = gx, by = gy, top = F.list[1], far = 0 } or {}
         if #now == 0 then
             now = All(M, wx, wy)
-            doubt, back = First(M, now, indoors), {}
+            doubt, back, gap = First(M, now, indoors), {}, {}
             F.turn = F.turn + 1
             F.fresh = true
         end
-        F.list, F.doubt, F.by, F.back = now, doubt, by, back
+        F.list, F.doubt, F.by, F.back, F.gap, F.near = now, doubt, by, back, gap, nil
         Sort(now, doubt)
     end
     if saved and Elsewhere(M, saved, indoors) then
@@ -309,6 +442,8 @@ function F.See(M, wx, wy, indoors)
         F.fresh = true
     end
     F.M, F.gx, F.gy, F.wx, F.wy = M, gx, gy, wx, wy
+    local mx, my = M.x0 + (gx + 0.5) * M.cs, M.y0 + (gy + 0.5) * M.cs
+    F.near = min(F.near or 99, sqrt((wx - mx) ^ 2 + (wy - my) ^ 2))   -- (how near its middle you came in this square)
     if clip.bx == gx and clip.by == gy then clip.far = max(clip.far, Near(M, wx, wy)) else clip = {} end
     F.edgeAt = nil
     -- (a floor only a step back tells of doesn't make you unsure of the way)

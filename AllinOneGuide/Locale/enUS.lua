@@ -389,6 +389,10 @@ ns.Locale.Add("enUS", {
     ARROW_NEXT_WAYPOINT = "To your waypoint",
     ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
+    -- (the user, 2026-12-22: "Yes, say that") a mob that only comes when others die (Data\MobsBrought.lua): never a waiting
+    -- time. {who} = "gnolls", {name} = "Nightlash"; the line under it: where it comes, when that is always the same place
+    SPOT_BROUGHT = "Kill the {who} until {name} comes",
+    SPOT_BROUGHT_AT = "Comes at about {x}, {y}",
     -- (2026-12-12 live spot plan; the user: "Plan <=8, show quest count") under the arrow on a spawn spot hunt: the
     -- quest's own counter, never a spot number. {what} = the game's objective text ("Scavenger Paw"), {have} / {need}
     -- its count; SPOT_COUNT_PLAIN when the game gives no text; SPOT_NEXT when no counter is known yet

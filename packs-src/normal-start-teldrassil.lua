@@ -361,7 +361,7 @@ return {
 
         -- ================= level 10 class quests: Dolanaar part =================
         telDruCall1 = {
-            { id = "acc-5925", type = "accept", quest = 5925, qname = "Heeding the Call",
+            { id = "acc-5925", type = "accept", quest = 5925, npc = 3602, qname = "Heeding the Call",
               text = "Accept {quest} from the Dolanaar druid trainer",
               src = "wiki", seen = "2026-11", confirmed = false },
         },
@@ -1094,7 +1094,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "tel-obj-488", type = "objective", quest = 488, whileUntil = "tel-ti-488",
                   qname = "Zenn's Bidding",
-                  text = "As you go, kill nightsabers, owls and spiders near Dolanaar: 2 of each ({quest})",
+                  text = "As you go, kill nightsabers, owls and spiders near Dolanaar: 3 of each ({quest})",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "tel-ti-475", type = "turnin", quest = 475, xp = 100,
                   qname = "A Troubling Breeze",
@@ -1130,7 +1130,7 @@ return {
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "tel-obj-919", type = "objective", quest = 919,
                   qname = "Timberling Sprouts",
-                  text = "Pick up 10 timberling sprouts around the lake for {quest}",
+                  text = "Pick up 12 timberling sprouts around the lake for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "tel-ti-918", type = "turnin", quest = 918, map = 1438, x = 60.9, y = 68.4, xp = 780,
                   qname = "Timberling Seeds",

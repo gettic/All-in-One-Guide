@@ -210,9 +210,35 @@ local function Mobs(t)
     end
     return #ids > 0 and ids or nil
 end
+-- (the user, 2026-12-22, Nightlash: "Yes, say that") a mob without a spawn of its own (Data\MobsBrought.lua): it comes when
+-- others die, or by a thing you use, a spell, an event. Brought by kills with those mobs' places on this map known -> its
+-- entry and its id: the round goes over THEIR camps, and to its own place once those are all empty. Whether it is there
+-- can't be read for sure (a nameplate shows only close by, and may be off or kept back), so nothing here says it is.
+local function Brought(t, ids)
+    local MB = ns.MobsBrought
+    for _, id in ipairs(MB and ids or {}) do
+        local b = MB[id]
+        if b and b.by then
+            for _, by in ipairs(b.by) do if b.spots[by .. "@" .. t.map] then return b, id end end
+        end
+    end
+    return nil
+end
 function SP.Ids(t)
     if not t or not Num(t.map) then return nil end
-    return Mobs(t)
+    local ids = Mobs(t)
+    local b, id = Brought(t, ids)
+    if not b then return ids end
+    local out = {}
+    for _, by in ipairs(b.by) do out[#out + 1] = by end
+    out[#out + 1] = id
+    return out
+end
+-- a camp with a mob that has no spawn of its own: there is no time after which it is back
+local function NoTime(camp)
+    local MB = ns.MobsBrought
+    if MB then for m in pairs(camp.mobs or {}) do if MB[m] then return true end end end
+    return false
 end
 
 -- The spots kept by the tour data (its left-out ones dropped; all of them when it leaves out every one).
@@ -230,13 +256,13 @@ end
 -- point between two that may be in a wall). Each camp: map, x, y, r, id ("npc@map#c<k>"), short ("npc#c<k>"), resp
 -- (the longest of its spots: the camp is only full again when all of them are back), mobs (set), spots (its spots),
 -- camp (its index).
-local function Camps(list, map, key)
+local function Camps(list, map, key, merge)
     local camps = {}
     for _, s in ipairs(list) do
         local home
         for _, c in ipairs(camps) do
             local d = Yards(c.seed, s)
-            if d and d <= SP.MERGE then home = c break end
+            if d and d <= (merge or SP.MERGE) then home = c break end
         end
         if not home then
             home = { seed = s, spots = {}, mobs = {} }
@@ -276,8 +302,10 @@ function SP.For(t)
     local hit = SP.cache[key]
     if hit ~= nil then return hit or nil end
     local list = {}
+    -- (those that bring it: every spot by itself. You kill them again and again, and they come back one by one)
+    local b, bid = Brought(t, Mobs(t))
     for _, id in ipairs(ids) do
-        local s = SP.data[id .. "@" .. t.map]
+        local s = (b and b.spots or SP.data)[id .. "@" .. t.map]
         if s then
             local i = 0
             for x, y, r in s:gmatch("(%d+),(%d+),(%d+)") do
@@ -289,8 +317,20 @@ function SP.For(t)
         end
     end
     local camps
-    if #list > 0 then camps = Camps(Kept(list, SP.tours[key]), t.map, key) end
+    if #list > 0 then camps = Camps(Kept(list, SP.tours[key]), t.map, key, b and 0 or nil) end
     if camps and camps[1] then camps.tourKey = key end
+    if b and camps and camps[1] then
+        camps.brought, camps.broughtId = b, bid
+        for _, c in ipairs(camps) do c.brings = true end
+        if b.at and b.at[1] == t.map then
+            -- its own place, the last one: never planned, only where you wait (Open, Soonest)
+            local x, y = b.at[2] / 100, b.at[3] / 100
+            local short = bid .. "#at"
+            camps[#camps + 1] = { map = t.map, x = x, y = y, r = SP.ARRIVE, resp = SP.MIN_RESP, camp = #camps + 1,
+                mob = bid, mobs = { [bid] = true }, id = key .. "#at", short = short, place = true,
+                spots = { { map = t.map, x = x, y = y, resp = SP.MIN_RESP, short = short, mob = bid } } }
+        end
+    end
     SP.cache[key] = camps and camps[1] and camps or false
     return camps and camps[1] and camps or nil
 end
@@ -302,6 +342,7 @@ function SP.Has(t) return SP.For(t) ~= nil end
 function SP.NearestMob(t)
     local spots = t and Num(t.map) and SP.For(t)
     if not spots then return nil end
+    if spots.broughtId then return spots.broughtId end   -- (not one of those that bring it)
     local map, x, y = ns.Geo.Player()
     if not map then return nil end
     local me, best, bestD = { map = map, x = x, y = y }, nil, nil
@@ -371,7 +412,9 @@ function SP.Left(camp)
 end
 
 local function Clear(camp)
-    SP.cleared[camp.id] = Now() + camp.resp + SP.RESP_SLACK
+    -- (2026-12-22, Nightlash: every gnoll dead, the first ones back, and the arrow still stood at her place) those that
+    -- bring a mob: open again as soon as they are back
+    SP.cleared[camp.id] = Now() + camp.resp + (camp.brings and 0 or SP.RESP_SLACK)
     SP.clears = SP.clears + 1   -- (the path line's trail is built again)
     SP.stats.cleared = SP.stats.cleared + 1
     SP.dirty = true
@@ -927,6 +970,7 @@ function ReachOk(st, camp)
 end
 
 local function Open(camp, done)
+    if camp.place then return false end   -- (where a brought mob comes: led to only while every camp is empty)
     if SP.Cleared(camp) or Skipped(camp) or not Walkable(camp) then return false end
     if SP.REACH and not ReachOk(SP.state, camp) then return false end
     if done then
@@ -1296,6 +1340,8 @@ local function Soonest(st, player)
         for m in pairs(c.mobs) do if not done[m] then return true end end
         return false
     end
+    -- (2026-12-22) all who bring it are dead: to the place where it comes, in case it is there
+    for i, c in ipairs(st.spots) do if c.place then return i end end
     for i, c in ipairs(st.spots) do
         if SP.Cleared(c) and Needed(c) then
             local l = SP.Left(c)
@@ -1427,8 +1473,15 @@ end
 local function Hint(st, ctr)
     local L = ns.L
     if SP.inCombat then return L.HUNT_COMBAT end
+    -- (the user, 2026-12-22) "Kill the gnolls until Nightlash comes", and under it where that is (else the counter)
+    local b = st.spots.brought
+    if b then
+        return ns.U.Fill(L.SPOT_BROUGHT, { who = b.who, name = b.name }), b.at and ns.U.Fill(L.SPOT_BROUGHT_AT,
+            { x = ("%.1f"):format(b.at[2]), y = ("%.1f"):format(b.at[3]) }) or CountLine(ctr)
+    end
     if st.waiting then
         local c = st.cur and st.spots[st.cur]
+        if c and NoTime(c) then return CountLine(ctr) end   -- (no counter: the step's own text shows, UI\Arrow.lua NextLine)
         local min = c and math.max(1, math.ceil(SP.Left(c) / 60)) or 1
         return ns.U.Fill(L.SPOT_RESPAWN, { min = min })
     end
@@ -1490,7 +1543,8 @@ local function Info(st, map, x, y)
         if ok and a2 and v then
             a = a2
             info.point, info.way, info.goalYards = a2, v, v.goalYards
-            if not SP.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
+            if not info.hint then info.hint = v.hint
+            elseif not SP.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
         end
     end
     -- (for the stuck clocks: where the arrow points, the way's yards left)
@@ -1694,7 +1748,7 @@ function SP.Aim(t, map, x, y)
     -- camp you are at (two camps' spots may both be within reach)
     for at = 1, #st.spots do
         local c = st.spots[at]
-        if reach[at] and reach[at] <= SP.ARRIVE and not SP.Cleared(c) and (reach[at] <= SP.ONLY_YD or not OnlyThere(st, at))
+        if not c.place and reach[at] and reach[at] <= SP.ARRIVE and not SP.Cleared(c) and (reach[at] <= SP.ONLY_YD or not OnlyThere(st, at))
             and OnFloor(c, pwx, pwy) then
             Clear(c)
             SP.skipped[c.id], SP.left[c.id] = nil, nil

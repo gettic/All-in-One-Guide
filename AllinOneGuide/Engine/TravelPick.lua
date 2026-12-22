@@ -32,7 +32,11 @@ local TP = {
     HEARTH = 6948, RUNE = 17031,
     HEARTH_CD = 3600, RESERVE_PAD = 900, RESERVE_STEPS = 300,   -- the route's own hearth step keeps the stone
     AIM_R = 8,
-    NO_PICK_TYPES = { fly = true, hearth = true, ride = true, getfp = true, sethearth = true },
+    LANDED = 100,                   -- this near the place a boat / zeppelin / tram takes you: you are there already
+    -- the steps that ARE a flight, a ride or the hearthstone lead themselves. (2026-12-22, dsw-bind from inside Ironforge:
+    -- "set the inn" and "learn the flight point" stood here too, 95 steps of the routes: no tram was ever offered, the
+    -- arrow pointed 4,780 yd straight over the mountains) those two are people somewhere, reached like any other goal
+    NO_PICK_TYPES = { fly = true, hearth = true, ride = true },
     state = { pick = nil, target = nil }, picks = 0, works = 0, version = 0, taxiVersion = 0,
 }
 ns.TravelPick = TP
@@ -261,6 +265,19 @@ local function GossipFrom(p, q, env)
 end
 TP.GossipFrom = GossipFrom
 
+-- (2026-12-22, the boat Auberdine > Rut'theran: at sea the only way was that same boat again, so its dock was picked
+-- afresh all the way over, and held after landing) does ride l end where p stands? Then it is no way on from here.
+local function EndsHere(l, p)
+    Fill(p)
+    Fill(l.to)
+    if not (p.c and l.to.c) or p.c ~= l.to.c then return false end
+    local dx, dy = p.wx - l.to.wx, p.wy - l.to.wy   -- (the lands don't matter: it can be an island's own pier)
+    return dx * dx + dy * dy <= TP.LANDED * TP.LANDED
+end
+local function LegOf(key)
+    for _, l in ipairs(Legs()) do if l.key == key then return l end end
+end
+
 -- ------------------------------------------------------------------ the rule
 -- p = from, g = goal (map points, 0-1); env = { side, faction, class, speed, known(node), graphKey, walkYards?,
 -- noWalk?, bind = point | nil (hearth ready, bind known, not kept for the route), spells = { [id] = true } (known,
@@ -288,7 +305,7 @@ function TP.Best(p, g, env)
     for _, l in ipairs(Legs()) do
         local cd, ct = TP.CAPITALS[l.dock.map], TP.CAPITALS[l.to.map]
         if (l.faction == "both" or l.faction == env.faction) and (not cd or cd == env.faction)
-            and (not ct or ct == env.faction) then
+            and (not ct or ct == env.faction) and not EndsHere(l, p) then
             Fill(l.dock)
             Fill(l.to)
             local a = Yards(p, l.dock)
@@ -599,7 +616,14 @@ function TP.Pick(t, map, x, y)
         or (C.InCombat and C.InCombat())
     if frozen then return st.target == t and st.pick or nil end
     local now = C.Now()
-    if st.target == t and st.version == TP.version and st.at then
+    -- (off the boat / zeppelin / tram on the far side: the ride is over, look again at once)
+    local rode = st.target == t and st.pick and st.pick.leg and LegOf(st.pick.leg)
+    local over = rode and EndsHere(rode, { map = map, x = x, y = y }) or false
+    -- (2026-12-22, rutheran>auberdine: 60 s out at sea the boat you sit on counted as "left behind", was worked out again
+    -- from the water, and the arrow turned back to the dock) the ride that carries you right now is kept
+    local A = ns.Arrow
+    if rode and not over and A and A.Carried and A.Carried(st.pick.leg, now) then return st.pick end
+    if not over and st.target == t and st.version == TP.version and st.at then
         local moved = (st.map == map) and Geo().Distance(map, x, y, st.map, st.x, st.y) or huge
         local wait = (moved or huge) >= TP.MOVE_YARDS and TP.EVERY or TP.IDLE_EVERY
         if now - st.at < wait then return st.pick end
@@ -620,13 +644,18 @@ function TP.Pick(t, map, x, y)
         -- a spell / hearth pick has no aim to hold near: once walking is best (the player got there another way,
         -- or the walk is now shorter than FAR_S) it is dropped, never kept as a stale "Cast ..." line + button
         if not old.aim and not best then stale = true end
+        if over then stale = true end
         -- (2026-12-11, routing F, keeper J3: Razor Hill -> Ratchet's flight master over Durotar's ridge, the pick
         -- flipped to the Crossroads 350 reads on) the arrow's walk to the aim, followed: the straight line to it grows
         -- on a walk round a ridge, so a pick is left behind only when the walk still to go grew too
         local left = TP.FOLLOW and old.aim and FollowLeft(old.aim, map, x, y)
         if left then
-            if not old.leftMin or left < old.leftMin then old.leftMin = left end
-            if stale and left <= old.leftMin + TP.LOCK_YARDS then stale = false end
+            -- (2026-12-22, dsw-go-goldshire: the tram picked 45 yd from its dock and ridden before the next look: the first
+            -- walk ever read was the one back from Stormwind, 3961 yd, so it was "the least so far" and the arrow held
+            -- on to the Ironforge dock for 2.5 minutes) only a walk read before can say you are still on your way there
+            local least = old.leftMin
+            if stale and not over and least and left <= least + TP.LOCK_YARDS then stale = false end
+            if not least or left < least then old.leftMin = left end
         end
         -- (and the held pick's own cost from here, not from where it was picked: a pick half walked looked dearer
         -- than it is, so a late, slightly better one took over)

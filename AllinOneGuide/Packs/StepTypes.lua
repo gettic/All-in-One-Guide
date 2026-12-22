@@ -68,6 +68,23 @@ ST.Register("objective", {
 -- a step led through connector points (`via`), the player indoors, and leaveArea steps.
 ST.ARRIVE_FOOT, ST.ARRIVE_MOUNT, ST.ARRIVE_FAST = 15, 25, 40
 ST.MOUNT_SPEED, ST.FAST_SPEED = 9, 14
+-- (2026-12-22, the user on "Should the arrow keep pointing until you're about 8 yards from someone you must talk to?":
+-- "Yes, 8 yards") TALK_FOOT for a person you must talk to, outdoors and on foot. Places keep the 15 above; people in
+-- houses, riding, a thing (a poster, a chest) and a giver we don't know: as before. Only when "You're there" shows: a
+-- talk step still moves on only when you have talked.
+ST.TALK_FOOT = 8
+local TALK = { train = true, getfp = true, sethearth = true }
+local function Person(step)
+    if TALK[step.type] then return true end
+    local side = step.type == "accept" and 1 or step.type == "turnin" and 2 or nil
+    if not side then return false end
+    local id = step.npc
+    if id == nil then
+        local g = ns.QuestGivers and ns.QuestGivers[step.quest or 0]
+        id = type(g) == "table" and g[side] or nil
+    end
+    return type(id) == "number" and id > 0   -- (below 0: a thing)
+end
 function ST.ArriveRadius(step, defaultR)
     local r = step.r or defaultR or ns.Format.DEFAULT_RADIUS
     if r <= 0 or step.room or step.via or (step.flags and step.flags.leaveArea) then return r end
@@ -83,6 +100,7 @@ function ST.ArriveRadius(step, defaultR)
     if type(run) == "number" then
         if run >= ST.FAST_SPEED then least = ST.ARRIVE_FAST elseif run >= ST.MOUNT_SPEED then least = ST.ARRIVE_MOUNT end
     end
+    if least == ST.ARRIVE_FOOT and defaultR == nil and Person(step) then return math.max(step.r or 0, ST.TALK_FOOT) end
     return math.max(r, least)
 end
 local function Arrived(step, guide, defaultR)

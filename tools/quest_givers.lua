@@ -32,6 +32,7 @@ function QG.Steps(texts)
                 local extra = f[14] or ""
                 out[#out + 1] = { id = f[1], type = f[2], quest = tonumber(f[3]), npc = tonumber(f[4]),
                     map = tonumber(f[5]), x = tonumber(f[6]), y = tonumber(f[7]),
+                    obj = extra:find("from=object", 1, true) and tonumber(extra:match("obj=(%d+)")) or nil,
                     target = tonumber(extra:match("targetNpc=(%d+)")), model = tonumber(extra:match("model=(%d+)")) }
             end
         end
@@ -128,6 +129,8 @@ function QG.Build(steps, db, mobs)
                 if s.type == "accept" then
                     g[1] = db.cStart[q] or (db.oStart[q] and -db.oStart[q]) or 0
                     if g[1] == 0 and db.itemStart[q] then itemStart[q] = db.itemStart[q] end
+                    -- (2026-12-22, 940) the step says it starts at this thing, the classic dump has a person: the thing
+                    if s.obj and g[1] > 0 then g[1] = -s.obj end
                 else
                     g[2] = db.cEnd[q] or (db.oEnd[q] and -db.oEnd[q]) or 0
                 end

@@ -126,7 +126,7 @@ return {
                   path = "auto",   -- hunt path: packs-src\paths\demo-elwynn.lua
                   qname = "Kobold Camp Cleanup",
                   why = "A Nibbled-On Book may drop here: it starts a quest chain, so right-click it if it does.",
-                  text = "Kill 8 kobold vermin at the camp for {quest}",
+                  text = "Kill 10 kobold vermin at the camp for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 -- capped item farm: the vermin are on the route and the book starts
                 -- the Paxton chain; drop rate not known (foreverdb lists the droppers only), so the cap is time, not kills
@@ -240,7 +240,7 @@ return {
                 { id = "eln-obj-21", type = "objective", quest = 21, npc = 80, map = 1429, x = 48.6, y = 29.2, r = 30, path = "auto",
                   qname = "Skirmish at Echo Ridge",
                   why = "No Nibbled-On Book yet? These kobolds drop it too: right-click it when it drops.",
-                  text = "Kill 8 kobold laborers inside the mine for {quest}",
+                  text = "Kill 12 kobold laborers inside the mine for {quest}",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "eln-obj-91752", type = "objective", quest = 91752, map = 1429, x = 48.7, y = 27.8, r = 10, flags = { "optional", "elite" }, path = false,
                   qname = "The Big Picture",
@@ -276,9 +276,9 @@ return {
             } },
 
             { title = "Thieves and the vineyards", steps = {
-                { id = "eln-obj-18", type = "objective", quest = 18, npc = 38, item = 752, count = 8,
+                { id = "eln-obj-18", type = "objective", quest = 18, npc = 38, item = 752, count = 12,
                   qname = "Brotherhood of Thieves",
-                  text = "Kill Defias thugs for 8 {item:752} ({quest})",
+                  text = "Kill Defias thugs for 12 {item:752} ({quest})",
                   src = "wiki", seen = "2026-11", confirmed = false },
                 { id = "eln-ti-18", type = "turnin", quest = 18, npc = 823, map = 1429, x = 48.2, y = 42.9,
                   qname = "Brotherhood of Thieves",

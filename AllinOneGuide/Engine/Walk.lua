@@ -22,6 +22,10 @@ local W = {
     CUT = 8, CUT2 = 30, -- yards more for a slanted step past one / two shut corners
     CUT_ROOF = 28,     -- ... past a corner shut on its far half, both squares under a roof
     DROP = 40,         -- yards more for jumping down an edge
+    STAIR_DZ = 5,      -- a step this many yards up or down in a house or cave is a stair ...
+    STAIR_CUT = 30,    -- ... and yards more for taking one across a corner (nobody walks in at a stair's side)
+    BESIDE_OUT = true,   -- ... under the open sky too (a ramp, a ruin's stair: Undercity 84.8,20.4, 52.8,53.5)
+    BESIDE_DZ = 3, BESIDE = 60, -- yards more for a step onto a floor when that square has one this much nearer your height
     GUESS = 30, GUESS_FAR = 400, -- yards more for starting on a less likely floor, on one that hardly can be it
     OTHER = 200,       -- yards more for ending on another floor than the goal's likely one
     PULL = 1.1,        -- how hard the search leans towards the goal (1 = the very best way, slower)
@@ -229,6 +233,56 @@ local function Factor(kind)
     return kind == 2 and W.ROAD or kind == 3 and W.WATER or kind == 4 and W.ROOF or W.GROUND
 end
 
+-- (2026-12-22, the top of the stair to Gretchen in the Brill inn: level on, but across the corner of the stair's foot, and
+-- the arrow led them down it again) the square beside you is open only by a stair: no floor of it at your height
+local function Sheer(M, spot, to)
+    local G = ns.Ground
+    local up = to and G.Rise(M, spot, to)
+    if not up or abs(up) < W.STAIR_DZ then return false end
+    local x, y = G.Split(M, to)
+    for l = 0, G.Count(M, x, y) - 1 do
+        local rise = G.Rise(M, spot, G.Spot(M, x, y, l))
+        if rise and abs(rise) < W.STAIR_DZ then return false end
+    end
+    return true
+end
+
+-- (2026-12-22, Jarven's cellar in Kharanos and the physician upstairs in Ironforge) one step up or down a stair, but straight
+-- on is level too: you stay on the level floor and never get onto the stair. The real stair winds round through the squares
+-- beside it, in small steps; it only looked longer.
+local function Beside(M, spot, to, dx, dy)
+    local G = ns.Ground
+    if G.Count(M, G.Split(M, to)) < 2 then return false end
+    local up = G.Rise(M, spot, to)
+    if not up or abs(up) < W.BESIDE_DZ then return false end
+    if W.STEEP and abs(up) > W.STEEP * (dx ~= 0 and dy ~= 0 and 1.42 or 1) then return true end
+    local x, y, l0 = G.Split(M, to)
+    for l = 0, G.Count(M, x, y) - 1 do
+        local s = l ~= l0 and G.Spot(M, x, y, l)
+        local rise = s and G.Rise(M, spot, s)
+        if rise and abs(rise) <= abs(up) - W.BESIDE_DZ and G.Toward(M, s, -dx, -dy) == spot then return true end
+    end
+    return false
+end
+
+local function StairBeside(M, spot, to)
+    local x, y = ns.Ground.Split(M, spot)
+    local x2, y2 = ns.Ground.Split(M, to)
+    return Beside(M, spot, to, x2 - x, y2 - y)
+end
+
+-- (2026-12-22, spf-ti-430, the rocks at 57.9,33.2: the way went slantwise over a corner, one of the squares beside it led
+-- on to a lower floor, a dead end; half a yard off the line you stood down there) the far half of a corner is open only
+-- when it comes out on the floor the slanted step itself goes to. Only out in the open: beside a stair indoors the next
+-- square's floors differ as a rule (Jarven's cellar, dm-acc-308: nobody got down any more)
+W.SAME_CORNER = true
+local function Far(M, side, dx, dy, to)
+    local G = ns.Ground
+    local on = side and G.Toward(M, side, dx, dy)
+    if on and to and on ~= to and W.SAME_CORNER and G.Kind(M, side) ~= 4 and G.Kind(M, on) ~= 4 and G.Kind(M, to) ~= 4 then return nil end
+    return on
+end
+
 -- trail (a table): filled with the surfaces the line crosses, closed ones too
 -- third result: how many times the line goes in under a roof
 function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
@@ -253,8 +307,10 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
         local px, py = ax + vx * m / len, ay + vy * m / len
         for side = -1, 1, 2 do
             local cx, cy = G.Cell(M, px + nx * side, py + ny * side)
-            if (cx ~= gx or cy ~= gy) and abs(cx - gx) <= 1 and abs(cy - gy) <= 1
-                and not G.Toward(M, spot, cx - gx, cy - gy) then return false end
+            if (cx ~= gx or cy ~= gy) and abs(cx - gx) <= 1 and abs(cy - gy) <= 1 then
+                local to = G.Toward(M, spot, cx - gx, cy - gy)
+                if not to or Sheer(M, spot, to) then return false end
+            end
         end
         return true
     end
@@ -269,8 +325,9 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
         -- (2026-12-21, the inn at Brill 61.6,52.7: and open to each other: a wall on the corner's far half too)
         if gap and gap > 0 and abs(tx - ty) < W.CORNER and max(tx, ty) < len then
             local a, b = G.Toward(M, spot, dx, 0), G.Toward(M, spot, 0, dy)
-            if not (a and b and G.Toward(M, spot, dx, dy)) then return nil end
-            if W.FAR_CORNER and not (G.Toward(M, a, 0, dy) and G.Toward(M, b, dx, 0)) then return nil end
+            local slant = G.Toward(M, spot, dx, dy)
+            if not (a and b and slant) or Sheer(M, spot, a) or Sheer(M, spot, b) then return nil end
+            if W.FAR_CORNER and not (Far(M, a, 0, dy, slant) and Far(M, b, dx, 0, slant)) then return nil end
         end
         if abs(tx - ty) < 0.5 then
             to = G.Toward(M, spot, dx, dy)
@@ -290,6 +347,9 @@ function W.Line(M, spot, ax, ay, bx, by, gap, here, trail)
         if not to then return nil end
         if trail then trail[#trail + 1] = to
         elseif IsShut(M, to) or StepShut(Steps(M, spot), to) then return nil end
+        -- (2026-12-22, Bethor in the Undercity: the way went round by the gentle steps, the straight line cut back over
+        -- the edge and he was under the stair) a stair step beside a level floor costs the line what it costs the search
+        if W.BESIDE_OUT and not trail and StairBeside(M, spot, to) then cost = cost + W.BESIDE end
         spot = to
         local k = G.Kind(M, spot)
         if k == 4 and kind ~= 4 then cost, under = cost + W.ENTER, under + 1 end
@@ -557,8 +617,16 @@ local function Search(job, list, dead)
                     if drop then cost = cost + W.DROP
                     elseif slant then
                         local a, b = has[slant], has[SIDE2[d]]
+                        if k == 4 or kind == 4 then
+                            local up = G.Rise(M, spot, to)
+                            -- (or past a corner that is one: Sheer above)
+                            if up and abs(up) >= W.STAIR_DZ or Sheer(M, spot, a) or Sheer(M, spot, b) then
+                                cost = cost + W.STAIR_CUT
+                            end
+                        end
                         if not (a and b) then cost = cost + ((a or b) and W.CUT or W.CUT2) else far = a end
                     end
+                    if not drop and (k == 4 or kind == 4 or W.BESIDE_OUT) and Beside(M, spot, to, G.DX[d], G.DY[d]) then cost = cost + W.BESIDE end
                     if IsShut(M, to) or StepShut(steps, to) then cost = cost + ShutCost(M, spot, to, floor(to / 4)) end
                     local total = here + cost
                     -- (2026-12-21, Brill 61.5,52.9: the wall on the far half of the corner: squeezed past for nothing, the
@@ -568,9 +636,9 @@ local function Search(job, list, dead)
                         local x, y = G.Split(M, far)
                         local x0, y0 = G.Split(M, spot)
                         local other = has[SIDE2[d]]
-                        local a = G.Toward(M, far, dx - (x - x0), dy - (y - y0))
+                        local a = Far(M, far, dx - (x - x0), dy - (y - y0), to)
                         local x2, y2 = G.Split(M, other)
-                        local b = G.Toward(M, other, dx - (x2 - x0), dy - (y2 - y0))
+                        local b = Far(M, other, dx - (x2 - x0), dy - (y2 - y0), to)
                         -- (2026-12-21, Brill 60.8,51.0: a porch's corner; one square out from under it and back in again
                         -- cost ENTER, more than the squeeze) under a roof a little dearer than that
                         if not (a and b) then
@@ -609,6 +677,22 @@ local function Search(job, list, dead)
     return Back(at), job.partial and other and Back(other) or nil
 end
 
+-- (2026-12-22, Jarven in the cellar of Kharanos, dm-acc-308) a slanted step up or down a stair, and a square beside its
+-- corner isn't on the stair (level, or back the other way): the straight line to him clipped that square, and you were on
+-- the upper floor again. So the arrow goes to the corner itself first: from anywhere in the square the line to its corner
+-- stays inside it, and from the corner on the line stays inside the next one.
+local function OffStair(M, spot, to, dx, dy)
+    local G = ns.Ground
+    if G.Kind(M, spot) ~= G.ROOF or G.Kind(M, to) ~= G.ROOF then return false end
+    local up = G.Rise(M, spot, to)
+    if not up or abs(up) < W.BESIDE_DZ then return false end
+    for k = 1, 2 do
+        local s = G.Toward(M, spot, k == 1 and dx or 0, k == 2 and dy or 0)
+        local rise = s and G.Rise(M, spot, s)
+        if rise and (up > 0 and rise or -rise) < 1 then return true end
+    end
+    return false
+end
 W.FAR_CORNER = true   -- (Straighten: a slanted step looks at both halves of the corner)
 -- the cells of the way -> a few bends with straight stretches between them
 local function Straighten(job, path)
@@ -630,26 +714,33 @@ local function Straighten(job, path)
         local a, b = path[i - 1], path[i]
         local d = sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2)
         b.c = a.c + d * (Factor(a.kind) + Factor(b.kind)) / 2 * Danger(M, b.spot) + (b.kind == 4 and a.kind ~= 4 and W.ENTER or 0)
+            + (W.BESIDE_OUT and not b.drop and StairBeside(M, a.spot, b.spot) and W.BESIDE or 0)
     end
     -- a slanted step past a shut corner goes exactly from middle to middle: both its ends stay bends
     -- (2026-12-21, Brill 60.8,51.0 and 61.6,52.8: the wall was on the far half of the corner - you could step beside the
     -- way, but not on from there: the bend was left 2-3 yd early, into that wall, and the arrow swung back and forth)
-    local function Round(spot, dx, dy)
+    local function Round(spot, dx, dy, to)
         local a, b = G.Toward(M, spot, dx, 0), G.Toward(M, spot, 0, dy)
-        return a and b and (not W.FAR_CORNER or G.Toward(M, a, 0, dy) and G.Toward(M, b, dx, 0)) and true or false
+        return a and b and (not W.FAR_CORNER or Far(M, a, 0, dy, to) and Far(M, b, dx, 0, to)) and true or false
     end
     for i = 1, n - 1 do
         local x, y = G.Split(M, path[i].spot)
         local x2, y2 = G.Split(M, path[i + 1].spot)
-        if x ~= x2 and y ~= y2 and not path[i + 1].drop and not Round(path[i].spot, x2 - x, y2 - y) then
+        if x ~= x2 and y ~= y2 and not path[i + 1].drop and not Round(path[i].spot, x2 - x, y2 - y, path[i + 1].spot) then
             path[i].tight, path[i + 1].tight, path[i].cut = true, true, true
+        elseif x ~= x2 and y ~= y2 and not path[i + 1].drop and OffStair(M, path[i].spot, path[i + 1].spot, x2 - x, y2 - y) then
+            -- (just past the corner: who stands on the point is in the next square. 0.1 yd before it, ticket 5dde: they
+            -- stopped on the point and the arrow never went on)
+            local mx, my = G.Mid(M, path[i].spot)
+            local r = M.cs / 2 + 0.1
+            path[i].turn = { wx = mx + (x2 - x) * r, wy = my + (y2 - y) * r, spot = path[i + 1].spot, kind = path[i + 1].kind, tight = true, turn = true }
         end
     end
     -- where you really stand: straight to the second cell's middle when that is open from here, else first to the
     -- middle of your own cell
     local start
     if n > 1 and InCell(path[1], job.wx, job.wy) then
-        if not path[1].cut and not path[2].drop
+        if path[1].turn or not path[1].cut and not path[2].drop
             and W.Line(M, path[1].spot, job.wx, job.wy, path[2].wx, path[2].wy) == path[2].spot then
             path[1].wx, path[1].wy = job.wx, job.wy
         else
@@ -691,13 +782,36 @@ local function Straighten(job, path)
             b.floor = (l == G.Main(M, x, y)) ~= (l0 == G.Main(M, x0, y0)) or nil
         end
     end
+    -- (2026-12-21, the cellar stair of the Brill inn) a stair: one step of STAIR_DZ yards or more. Its square is the
+    -- higher one of the two. You go in from the square before, through its middle, and only then on: aimed past it to the
+    -- zealot, the arrow pointed through the wall beside the stair (points: .stair = that square, .stairTop = the one before
+    -- it on the way down; Lead leaves both only near their middle)
+    for i = 2, n do
+        local a, b = path[i - 1], path[i]
+        local up = (a.kind == G.ROOF or b.kind == G.ROOF) and not b.drop and G.Rise(M, a.spot, b.spot)
+        if up and abs(up) >= W.STAIR_DZ then
+            local s = up > 0 and i or i - 1
+            path[s].stair, path[s].floor = true, true
+            b.climb = up > 0 and 1 or -1   -- (the leg that ends here goes up / down a stair: Lead's "Upstairs" / "Downstairs")
+            if path[s + 1] then path[s + 1].floor = true end
+            if s == i - 1 and s > 1 and not path[s - 1].stair and not path[s].drop then path[s - 1].stairTop = true end
+        end
+    end
+    -- (you stand in that square before it, off its middle: first to the middle)
+    if not start and n > 1 and path[1].stairTop and InCell(path[1], job.wx, job.wy) then
+        local mx, my = G.Mid(M, path[1].spot)
+        if (mx - job.wx) ^ 2 + (my - job.wy) ^ 2 > 3 ^ 2 then
+            path[1].wx, path[1].wy = mx, my
+            start = { wx = job.wx, wy = job.wy, spot = path[1].spot, kind = path[1].kind }
+        end
+    end
     local out, a = { path[1] }, 1
     if start then out = { start, path[1] } end
     while a < n do
         local top = n
         for i = a + 1, n do
             if path[i].drop or path[i].floor then top = i - 1 break end
-            if path[i - 1].cut then top = i == a + 1 and i or i - 1 break end
+            if path[i - 1].cut or path[i - 1].turn then top = i == a + 1 and i or i - 1 break end
         end
         local to = a + 1
         if top > a + 1 then
@@ -709,6 +823,7 @@ local function Straighten(job, path)
                     and path[to + 1].kind == path[to].kind do to = to + 1 end
             end
         end
+        if path[a].turn then out[#out + 1] = path[a].turn end
         out[#out + 1] = path[to]
         a = to
     end
