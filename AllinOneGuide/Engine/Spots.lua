@@ -210,7 +210,7 @@ local function Mobs(t)
     end
     return #ids > 0 and ids or nil
 end
--- (the user, 2026-12-22, Nightlash: "Yes, say that") a mob without a spawn of its own (Data\MobsBrought.lua): it comes when
+-- (2026-12-22, Nightlash) a mob without a spawn of its own (Data\MobsBrought.lua): it comes when
 -- others die, or by a thing you use, a spell, an event. Brought by kills with those mobs' places on this map known -> its
 -- entry and its id: the round goes over THEIR camps, and to its own place once those are all empty. Whether it is there
 -- can't be read for sure (a nameplate shows only close by, and may be off or kept back), so nothing here says it is.
@@ -1473,7 +1473,7 @@ end
 local function Hint(st, ctr)
     local L = ns.L
     if SP.inCombat then return L.HUNT_COMBAT end
-    -- (the user, 2026-12-22) "Kill the gnolls until Nightlash comes", and under it where that is (else the counter)
+    -- (2026-12-22) "Kill the gnolls until Nightlash comes", and under it where that is (else the counter)
     local b = st.spots.brought
     if b then
         return ns.U.Fill(L.SPOT_BROUGHT, { who = b.who, name = b.name }), b.at and ns.U.Fill(L.SPOT_BROUGHT_AT,

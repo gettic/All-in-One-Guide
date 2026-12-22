@@ -1045,7 +1045,7 @@ local function Draw(elapsed)
     -- (look polish) the gravestone sits left of the distance now: the way line follows the distance straight on
     local below = A.dist
     local line = via and A.ViaHint(via) or ""
-    -- (2026-12-22, the user: "Yes, say it") the last leg goes up or down a stair: "Upstairs" / "Downstairs"
+    -- (2026-12-22) the last leg goes up or down a stair: "Upstairs" / "Downstairs"
     if line == "" and not via and not here and A.source ~= "corpse" and ns.Lead and ns.Lead.StairText then
         line = ns.Lead.StairText(A.target) or ""
     end

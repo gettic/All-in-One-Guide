@@ -729,7 +729,7 @@ local function Straighten(job, path)
         if x ~= x2 and y ~= y2 and not path[i + 1].drop and not Round(path[i].spot, x2 - x, y2 - y, path[i + 1].spot) then
             path[i].tight, path[i + 1].tight, path[i].cut = true, true, true
         elseif x ~= x2 and y ~= y2 and not path[i + 1].drop and OffStair(M, path[i].spot, path[i + 1].spot, x2 - x, y2 - y) then
-            -- (just past the corner: who stands on the point is in the next square. 0.1 yd before it, ticket 5dde: they
+            -- (just past the corner: who stands on the point is in the next square. 0.1 yd before it: they
             -- stopped on the point and the arrow never went on)
             local mx, my = G.Mid(M, path[i].spot)
             local r = M.cs / 2 + 0.1

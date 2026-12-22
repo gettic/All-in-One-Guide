@@ -317,8 +317,8 @@ local function Take(st, me, job, why)
     Aimed(st, me)
 end
 
--- (2026-12-22, the user on "Should the arrow say "Upstairs" or "Downstairs" at a stair, not just "Go around"?": "Yes, say
--- it") the words for a leg up or down a stair, and from SAY_YD before it. Only where the map knows both heights
+-- (2026-12-22, "Upstairs" / "Downstairs" at a stair, not just "Go around")
+-- the words for a leg up or down a stair, and from SAY_YD before it. Only where the map knows both heights
 -- (Walk.lua: .climb) and the floor under you is settled: else nil, "Go around" stays
 local function Say(st, wx, wy)
     local p, q = st.route[st.i], st.route[st.i + 1]

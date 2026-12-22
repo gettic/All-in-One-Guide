@@ -48,7 +48,7 @@ local function World(map, x, y)
     return c, wx, wy
 end
 
--- (2026-12-22, undead-10, "learn the flight path in the Undercity": the arrow turned back at the gate of the ruins) The
+-- (2026-12-22, "learn the flight path in the Undercity": the arrow turned back at the gate of the ruins) The
 -- game names the Undercity's map from the gate of the ruins on, up there too (real players' recorded walks), and the ride
 -- in a lift doesn't change it. So its map alone doesn't say that you are down in the city:
 --   * from outside: up in the ruins, until you ride down;

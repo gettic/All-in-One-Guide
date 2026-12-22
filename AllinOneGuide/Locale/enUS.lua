@@ -389,7 +389,7 @@ ns.Locale.Add("enUS", {
     ARROW_NEXT_WAYPOINT = "To your waypoint",
     ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
-    -- (the user, 2026-12-22: "Yes, say that") a mob that only comes when others die (Data\MobsBrought.lua): never a waiting
+    -- (2026-12-22) a mob that only comes when others die (Data\MobsBrought.lua): never a waiting
     -- time. {who} = "gnolls", {name} = "Nightlash"; the line under it: where it comes, when that is always the same place
     SPOT_BROUGHT = "Kill the {who} until {name} comes",
     SPOT_BROUGHT_AT = "Comes at about {x}, {y}",

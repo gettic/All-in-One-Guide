@@ -68,8 +68,8 @@ ST.Register("objective", {
 -- a step led through connector points (`via`), the player indoors, and leaveArea steps.
 ST.ARRIVE_FOOT, ST.ARRIVE_MOUNT, ST.ARRIVE_FAST = 15, 25, 40
 ST.MOUNT_SPEED, ST.FAST_SPEED = 9, 14
--- (2026-12-22, the user on "Should the arrow keep pointing until you're about 8 yards from someone you must talk to?":
--- "Yes, 8 yards") TALK_FOOT for a person you must talk to, outdoors and on foot. Places keep the 15 above; people in
+-- (2026-12-22, the arrow keeps pointing until you're about 8 yards from someone you must talk to)
+-- TALK_FOOT for a person you must talk to, outdoors and on foot. Places keep the 15 above; people in
 -- houses, riding, a thing (a poster, a chest) and a giver we don't know: as before. Only when "You're there" shows: a
 -- talk step still moves on only when you have talked.
 ST.TALK_FOOT = 8

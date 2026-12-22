@@ -124,7 +124,7 @@ local function Read(M, gx, gy)
     return v or 0, pos and t.rec, pos
 end
 
--- (2026-12-21, the user at the zealot in the Brill cellar: "got me in the house now but not in the baisment") the map
+-- (2026-12-21, the zealot in the Brill cellar: the arrow led into the house, but not down to him) the map
 -- knew floors but no heights: a step 7 yd down looked like any other. Its heights: per tile the squares with more than
 -- one floor, one of them under a roof: the gap to the next square (as in the floors' own text), then a letter a floor
 -- = its height in yards modulo 87 (floors one step apart are never that far from each other).
