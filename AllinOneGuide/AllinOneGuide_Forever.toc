@@ -5,7 +5,7 @@
 ## Author: gettic
 ## Version: 0.3.1-beta.20
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, GGADB, GGAPaths, GGAChecks
-## SavedVariablesPerCharacter: AllinOneGuideCharDB
+## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
 ## X-License: GPL-3.0-or-later
 ## OptionalDeps: GearSet

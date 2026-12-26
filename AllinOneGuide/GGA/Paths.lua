@@ -5,21 +5,47 @@
 -- to be open, so when one goes to the target, the arrow follows it. Otherwise the
 -- arrow points straight.
 --
--- GGAPaths holds one web of points per continent: north and west (yards), kind (map and
--- indoors) and links (the points you can walk to from here). It holds places only, no names or times.
+-- The game tells addons nothing about height either. Two walks that cross on the map may be
+-- a bridge and the road under it, so a crossing alone never joins them. A walk joins a known
+-- way only when the floor is clear:
+--   * you keep to points you can walk to from where you just were
+--   * outdoors, you walk along a known way for a while
+--   * you go through a door you went through before, in the same direction
+--   * you arrive or log in on the very same spot
+-- Otherwise the walks stay apart, and the arrow never turns from one to the other.
+--
+-- GGAPaths holds one web of points per continent: north and west (yards), kind (a number for
+-- the area and indoors), links (the points you can walk to from here) and arrivals (points
+-- where a walk began). It holds places only, no names or times. GGAPlace is where this
+-- character logged out.
 
 local _, addon = ...
 local ns = addon.GGA
 
+local VERSION = 2         -- of a saved web; a web of another version is dropped
 local SAMPLE_EVERY = 0.25 -- seconds
 local SPACING = 6         -- yards between new points
-local JOIN = 3.2          -- a known point this close to your step is the same place
+local JOIN = 3.2          -- a linked point this close to your step is where you are
+local JOIN_INSIDE = 1.5   -- the same indoors, where stairs run back beside themselves
 local MAX_STEP = 30       -- a longer step is a teleport or a loading screen
 local MAX_POINTS = 40000  -- in all continents together
-local LONG_FALL = 1       -- seconds; longer than a jump, so nobody can walk back up
+local KEEP_POINTS = 30000 -- when nearly full at login, the oldest are dropped down to this
+local LONG_FALL = 0.95    -- seconds; longer than a jump, so nobody can walk back up
+local DROP = 0.5          -- the same when you fell without jumping
 
-local REACH_START = 15    -- yards from you to the first point
+local BESIDE = 2          -- yards; this close to a known way counts as walking along it
+local ALONG = 24          -- yards along a known way before it is the same way
+local ALONG_UNSURE = 40   -- the same when you may still be on a balcony or a wall
+local OFF_BALCONY = 40    -- yards outdoors after which you can come in by any known door
+local OFF_WALL = 100      -- yards outdoors after which you are taken to be on the ground
+local STRAIGHT = 0.95     -- a walk that bends more may be a ramp winding above itself
+local DOOR = 4            -- yards between two passes through the same door
+local SAME_SPOT = 1
+
 local REACH_END = 25      -- yards from the last point to the target
+local SAME_PLACE = 4      -- points this much further from the target than the nearest also count
+local SAME_FLOOR = 9      -- those points are on one floor when the walk between them is this short
+local TOGETHER = 10       -- outdoors, two ways this close to each other lead the same way
 local OFF_TRAIL = 3       -- how much worse ground nobody walked counts
 local TOO_FAR = 2.5       -- a way longer than this times the straight line is not used
 local NEARLY_STRAIGHT = 1.1
@@ -30,8 +56,19 @@ local PLAN_EVERY = 3      -- seconds
 local CELL = 16
 local grids = {}          -- continent -> cell -> list of points
 local total = 0
-local cursor              -- the point the player is at: { continent, id, north, west }
-local fallTime, fell = 0, false
+local fallTime, fell, jumpedAt = 0, false, nil
+local savedPlace          -- GGAPlace from the last session, until it is used
+
+-- Where the player is in the web:
+--   continent, id        the point
+--   stepNorth, stepWest  the player's last position
+--   walked               yards since the last point; on winding stairs that is more than
+--                        the distance to it
+--   first                the first point of the new way being walked, nil on a known way
+--   outside              yards outdoors since you were last indoors or fell
+--   along                known points beside the new way -> yards walked beside them
+--   recent               the last few new points
+local cursor
 
 local readable = ns.Readable
 
@@ -85,45 +122,210 @@ function ns.ForgetPlace()
     cursor, fallTime, fell = nil, 0, false
 end
 
+local function isInside(kind)
+    return kind % 2 == 1
+end
+
+local function between(web, a, b)
+    return distance(web.north[a], web.west[a], web.north[b], web.west[b])
+end
+
+-- The points you can walk to from one point in at most this many yards: id -> yards.
+local function walkable(web, start, yards)
+    local reached, queue, at = { [start] = 0 }, { start }, 1
+    while queue[at] do
+        local id = queue[at]
+        at = at + 1
+        for _, to in ipairs(web.links[id]) do
+            local d = reached[id] + between(web, id, to)
+            if d <= yards and (not reached[to] or d < reached[to]) then
+                reached[to] = d
+                queue[#queue + 1] = to
+            end
+        end
+    end
+    return reached
+end
+
+local function addPoint(web, continent, kind, north, west)
+    local id = #web.north + 1
+    web.north[id] = math.floor(north * 10 + 0.5) / 10
+    web.west[id] = math.floor(west * 10 + 0.5) / 10
+    web.kind[id] = kind
+    web.links[id] = {}
+    addToGrid(continent, id, north, west)
+    total = total + 1
+    return id
+end
+
+-- Puts you on a point that was there before this walk.
+local function settle(web, id)
+    cursor.id, cursor.first, cursor.walked = id, nil, 0
+    cursor.along, cursor.recent = {}, {}
+end
+
+-- The point where this character logged out, if you still stand there.
+local function loginPoint(web, continent, north, west)
+    local place = savedPlace
+    savedPlace = nil
+    if type(place) ~= "table" or place.continent ~= continent or not place.id then return end
+    for _, key in ipairs({ "north", "west", "pointNorth", "pointWest" }) do
+        if type(place[key]) ~= "number" then return end
+    end
+    -- The last position is up to 1 yard old, because shorter moves are not followed.
+    if distance(north, west, place.north, place.west) <= SAME_SPOT + 1
+        and web.north[place.id] == place.pointNorth and web.west[place.id] == place.pointWest then
+        return place.id
+    end
+end
+
+-- A walk begins: after a login, a flight, a teleport or a boat.
+local function arrive(web, continent, kind, north, west)
+    cursor = { continent = continent, stepNorth = north, stepWest = west, outside = math.huge }
+    local known = loginPoint(web, continent, north, west)
+    for _, id in ipairs(web.arrivals) do
+        if not known and web.kind[id] == kind
+            and distance(north, west, web.north[id], web.west[id]) <= SAME_SPOT then
+            known = id
+        end
+    end
+    if known then return settle(web, known) end
+    local id = addPoint(web, continent, kind, north, west)
+    table.insert(web.arrivals, id)
+    settle(web, id)
+    cursor.first = id
+end
+
+-- The point nearest to your step, of those at most two links from where you were, or nil.
+local function nextPoint(web, kind, north, west)
+    local inside, from = isInside(kind), cursor.id
+    local join = inside and JOIN_INSIDE or JOIN
+    local found, best = nil, join
+    local function try(id, yards)
+        -- You cannot be at a point that is further than you walked. It is on the next floor.
+        if yards > cursor.walked + join then return end
+        -- Floors of a building may have names of their own, so indoors the area must match too.
+        if inside and web.kind[id] ~= kind or isInside(web.kind[id]) ~= inside then return end
+        local d = toSegment(web.north[id], web.west[id], cursor.stepNorth, cursor.stepWest, north, west)
+        if d < best then found, best = id, d end
+    end
+    try(from, 0)
+    for _, id in ipairs(web.links[from]) do
+        local yards = between(web, from, id)
+        try(id, yards)
+        for _, further in ipairs(web.links[id]) do try(further, yards + between(web, id, further)) end
+    end
+    return found
+end
+
+-- The point behind a known door that you just went through, or nil.
+local function sameDoor(web, kind, north, west)
+    local from = cursor.id
+    local goNorth, goWest = north - cursor.stepNorth, west - cursor.stepWest
+    local found, best = nil, DOOR
+    local all = {}
+    local function try(near)
+        if isInside(web.kind[near]) == isInside(kind) then return end
+        for _, behind in ipairs(web.links[near]) do
+            local dNorth, dWest = web.north[behind] - web.north[near], web.west[behind] - web.west[near]
+            if web.kind[behind] == kind and dNorth * goNorth + dWest * goWest > 0 then
+                local d = toSegment(north, west, web.north[near], web.west[near], web.north[behind], web.west[behind])
+                if d <= DOOR then all[#all + 1] = behind end
+                if d < best then found, best = behind, d end
+            end
+        end
+    end
+    -- A door close to where you were is on your floor. So is one you come to from outdoors,
+    -- unless you were on a balcony or a wall just before.
+    for near in pairs(walkable(web, from, SPACING * 1.5)) do try(near) end
+    if not found and isInside(kind) and cursor.outside >= OFF_BALCONY then
+        eachNear(cursor.continent, north, west, SPACING + DOOR, try)
+        -- Doors above each other, such as one on a balcony: it could be either.
+        local floor = found and walkable(web, found, SAME_FLOOR)
+        for _, behind in ipairs(all) do
+            if not floor[behind] then return end
+        end
+    end
+    return found
+end
+
+-- The point of a known way outdoors that you have walked along for long enough, or nil.
+local function sameWay(web, id, moved)
+    local kind, north, west = web.kind[id], web.north[id], web.west[id]
+    local along = {}
+    if not isInside(kind) then
+        local own = walkable(web, id, ALONG)
+        eachNear(cursor.continent, north, west, SPACING, function(other)
+            if own[other] or web.kind[other] ~= kind or between(web, id, other) > SPACING then return end
+            for _, to in ipairs(web.links[other]) do
+                if toSegment(north, west, web.north[other], web.west[other], web.north[to], web.west[to]) <= BESIDE then
+                    along[other] = 0
+                end
+            end
+        end)
+    end
+    local found, best = nil, cursor.outside < OFF_WALL and ALONG_UNSURE or ALONG
+    for other in pairs(along) do
+        -- It has to be the way that was beside your last point too.
+        for before in pairs(walkable(web, other, SPACING * 3)) do
+            local yards = cursor.along[before]
+            if yards then along[other] = math.max(along[other], yards + moved) end
+        end
+        if along[other] >= best then found, best = other, along[other] end
+    end
+    cursor.along = along
+
+    local recent = cursor.recent
+    recent[#recent + 1] = id
+    if #recent > ALONG / SPACING + 1 then table.remove(recent, 1) end
+    local walked = 0
+    for i = 2, #recent do walked = walked + between(web, recent[i - 1], recent[i]) end
+    if found and between(web, recent[1], id) >= walked * STRAIGHT then return found end
+end
+
 -- Your place in the web after one more step.
 local function walkTo(continent, kind, north, west)
     local web = GGAPaths[continent]
     if not web then
-        web = { north = {}, west = {}, kind = {}, links = {} }
+        web = { v = VERSION, north = {}, west = {}, kind = {}, links = {}, arrivals = {} }
         GGAPaths[continent] = web
     end
+    if total >= MAX_POINTS then return ns.ForgetPlace() end
+    if not cursor then return arrive(web, continent, kind, north, west) end
 
-    local fromNorth, fromWest = north, west
-    if cursor then fromNorth, fromWest = cursor.stepNorth, cursor.stepWest end
+    local moved = distance(north, west, cursor.stepNorth, cursor.stepWest)
+    cursor.walked = cursor.walked + moved
 
-    local found, best = nil, JOIN
-    eachNear(continent, north, west, JOIN + MAX_STEP, function(id)
-        if web.kind[id] ~= kind then return end
-        local d = toSegment(web.north[id], web.west[id], fromNorth, fromWest, north, west)
-        if d < best then found, best = id, d end
-    end)
-
-    if not found then
-        if cursor and distance(north, west, web.north[cursor.id], web.west[cursor.id]) < SPACING then
-            cursor.stepNorth, cursor.stepWest = north, west
-            return
+    local from = cursor.id
+    local id = not fell and nextPoint(web, kind, north, west)
+    local doorway = isInside(kind) ~= isInside(web.kind[from])
+    local door = not id and not fell and doorway and sameDoor(web, kind, north, west)
+    cursor.outside = (isInside(kind) or fell) and 0 or cursor.outside + moved
+    if id then
+        if not cursor.first or id < cursor.first then
+            settle(web, id)
+        elseif id ~= from then -- back along the new way
+            cursor.id, cursor.along, cursor.recent = id, {}, {}
         end
-        if total >= MAX_POINTS then return ns.ForgetPlace() end
-        found = #web.north + 1
-        web.north[found] = math.floor(north * 10 + 0.5) / 10
-        web.west[found] = math.floor(west * 10 + 0.5) / 10
-        web.kind[found] = kind
-        web.links[found] = {}
-        addToGrid(continent, found, north, west)
-        total = total + 1
-    end
-
-    if cursor and cursor.id ~= found then
-        link(web, cursor.id, found)
-        if not fell then link(web, found, cursor.id) end
+        cursor.walked = distance(north, west, web.north[id], web.west[id])
+    elseif door then
+        link(web, from, door)
+        link(web, door, from)
+        settle(web, door)
+    elseif fell or doorway or cursor.walked >= SPACING then
+        id = addPoint(web, continent, kind, north, west)
+        link(web, from, id)
+        if not fell then link(web, id, from) end
         fell = false
+        cursor.id, cursor.first, cursor.walked = id, cursor.first or id, 0
+        local known = sameWay(web, id, between(web, from, id))
+        if known then
+            link(web, id, known)
+            link(web, known, id)
+            settle(web, known)
+        end
     end
-    cursor = { continent = continent, id = found, stepNorth = north, stepWest = west }
+    cursor.stepNorth, cursor.stepWest = north, west
 end
 
 local function isTrue(fn, ...)
@@ -132,7 +334,29 @@ local function isTrue(fn, ...)
     return readable(value) and value == true
 end
 
-local function sample(elapsed)
+-- One number for the area you are in and whether you are indoors.
+local function kindOf(map)
+    local area = GetMinimapZoneText()
+    local number = map
+    if readable(area) then
+        for i = 1, #area do number = (number * 31 + area:byte(i)) % 1000000007 end
+    end
+    return number * 2 + (isTrue(IsIndoors) and 1 or 0)
+end
+
+-- Runs every frame, because a jump and a drop differ by a fraction of a second.
+local function watchFall(elapsed)
+    if not isTrue(IsFalling) then
+        fallTime = 0
+        return
+    end
+    if fallTime == 0 and jumpedAt and GetTime() - jumpedAt > 0.3 then jumpedAt = -math.huge end
+    fallTime = fallTime + elapsed
+    -- jumpedAt is nil when the game does not tell about jumps; then every fall may be one.
+    if fallTime > (jumpedAt == -math.huge and DROP or LONG_FALL) then fell = true end
+end
+
+local function sample()
     if not ns.db.paths or UnitOnTaxi("player") or isTrue(UnitIsDeadOrGhost, "player")
         or isTrue(IsFlying) then
         return ns.ForgetPlace()
@@ -141,12 +365,7 @@ local function sample(elapsed)
     if not map then return ns.ForgetPlace() end
     local continent, north, west = ns.MapToWorld(map, x, y)
 
-    if isTrue(IsFalling) then
-        fallTime = fallTime + elapsed
-        if fallTime > LONG_FALL then fell = true end
-        return -- wait for the landing
-    end
-    fallTime = 0
+    if fallTime > 0 then return end -- wait for the landing
 
     if cursor then
         local moved = distance(north, west, cursor.stepNorth, cursor.stepWest)
@@ -160,7 +379,7 @@ local function sample(elapsed)
             return
         end
     end
-    walkTo(continent, map * 2 + (isTrue(IsIndoors) and 1 or 0), north, west)
+    walkTo(continent, kindOf(map), north, west)
 end
 
 -- ---------------------------------------------------------------- finding a way
@@ -193,68 +412,116 @@ local function pop(heap)
     return top
 end
 
+-- The known points at the target, one group for each floor they may be on. A group is a
+-- list of ends: id -> yards to the target.
+local function endsAt(web, entry)
+    local near, nearest = {}, REACH_END
+    eachNear(entry.continent, entry.north, entry.west, REACH_END, function(id)
+        local d = distance(web.north[id], web.west[id], entry.north, entry.west)
+        near[#near + 1] = { id, d }
+        nearest = math.min(nearest, d)
+    end)
+    table.sort(near, function(a, b) return a[2] < b[2] end)
+    local groups, grouped = {}, {}
+    for _, point in ipairs(near) do
+        local id, d = point[1], point[2]
+        if d <= REACH_END and d <= nearest + SAME_PLACE and not grouped[id] then
+            for other in pairs(walkable(web, id, SAME_FLOOR)) do grouped[other] = true end
+            local group = {}
+            for other in pairs(walkable(web, id, REACH_END)) do
+                local left = distance(web.north[other], web.west[other], entry.north, entry.west)
+                if left <= REACH_END then group[other] = left end
+            end
+            groups[#groups + 1] = group
+        end
+    end
+    return groups
+end
+
+-- How many points of a way also lead the way of another one. Outdoors, side by side is
+-- enough. Indoors it has to be the same points.
+local function sharedStart(web, ids, others)
+    local at = 1
+    for i, id in ipairs(ids) do
+        local match
+        for j = at, math.min(at + 10, #others) do
+            local other = others[j]
+            if other == id or not match and not isInside(web.kind[id]) and not isInside(web.kind[other])
+                and between(web, id, other) <= TOGETHER then
+                match = j
+            end
+        end
+        if not match then return i - 1 end
+        at = match
+    end
+    return #ids
+end
+
 -- The shortest known way (A*), as { north = {...}, west = {...} } from the player to
--- the target, or nil.
+-- the target, or nil. When the target may be on more than one floor, the way ends where
+-- the ways to those floors part, and the arrow points straight from there.
 local function plan(entry, north, west)
     local web = GGAPaths[entry.continent]
-    if not web then return end
+    -- Start where you stand in the web. Other points nearby may be behind a wall or on
+    -- another floor.
+    if not web or not cursor or cursor.continent ~= entry.continent then return end
+    local groups = endsAt(web, entry)
+    if #groups == 0 then return end
     local straight = distance(north, west, entry.north, entry.west)
     local limit = straight * TOO_FAR + 40
-
-    local function left(id)
-        return distance(web.north[id], web.west[id], entry.north, entry.west)
-    end
-
-    local ends = {}
-    eachNear(entry.continent, entry.north, entry.west, REACH_END, function(id)
-        local d = left(id)
-        if d <= REACH_END then ends[id] = d * OFF_TRAIL end
-    end)
-    if not next(ends) then return end
 
     local cost, from, heap, closed = {}, {}, {}, {}
     local function open(id, c, previous)
         if cost[id] and cost[id] <= c then return end
         cost[id], from[id] = c, previous
-        if c + left(id) <= limit then push(heap, c + left(id), id) end
+        local least = c + distance(web.north[id], web.west[id], entry.north, entry.west)
+        if least <= limit then push(heap, least, id) end
     end
+    open(cursor.id, distance(north, west, web.north[cursor.id], web.west[cursor.id]))
 
-    -- Start where you stand in the web. Other points nearby may be behind a wall, so
-    -- they are used only when you are not in the web.
-    if cursor and cursor.continent == entry.continent then
-        open(cursor.id, distance(north, west, web.north[cursor.id], web.west[cursor.id]))
-    else
-        eachNear(entry.continent, north, west, REACH_START, function(id)
-            local d = distance(north, west, web.north[id], web.west[id])
-            if d <= REACH_START then open(id, d * OFF_TRAIL) end
-        end)
+    local goals, costs = {}, {}
+    local function worst()
+        local most = 0
+        for i = 1, #groups do most = math.max(most, costs[i] or math.huge) end
+        return most
     end
-
-    local goal, goalCost
     while #heap > 0 do
         local top = pop(heap)
         local id = top[2]
-        if goalCost and top[1] >= goalCost then break end
+        if top[1] >= worst() then break end
         if not closed[id] then
             closed[id] = true
-            if ends[id] and (not goalCost or cost[id] + ends[id] < goalCost) then
-                goal, goalCost = id, cost[id] + ends[id]
+            for i, group in ipairs(groups) do
+                local c = group[id] and cost[id] + group[id] * OFF_TRAIL
+                if c and c < (costs[i] or math.huge) then goals[i], costs[i] = id, c end
             end
             for _, nextID in ipairs(web.links[id]) do
-                if not closed[nextID] then
-                    open(nextID, cost[id] + distance(web.north[id], web.west[id],
-                        web.north[nextID], web.west[nextID]), id)
-                end
+                if not closed[nextID] then open(nextID, cost[id] + between(web, id, nextID), id) end
             end
         end
     end
-    if not goal then return end
 
-    local ids = {}
-    while goal do
-        table.insert(ids, 1, goal)
-        goal = from[goal]
+    local ways, shortest = {}, 1
+    for i = 1, #groups do
+        -- No known way to one of the floors: the target may be there.
+        if not goals[i] then return end
+        if costs[i] < costs[shortest] then shortest = i end
+        local ids, id = {}, goals[i]
+        while id do
+            ids[#ids + 1] = id
+            id = from[id]
+        end
+        for a = 1, math.floor(#ids / 2) do
+            ids[a], ids[#ids + 1 - a] = ids[#ids + 1 - a], ids[a]
+        end
+        ways[i] = ids
     end
+    local ids = ways[shortest]
+    local shared = #ids
+    for i, others in ipairs(ways) do
+        if i ~= shortest then shared = math.min(shared, sharedStart(web, ids, others)) end
+    end
+
     local way = { north = { north }, west = { west }, at = 1 }
     local length = 0
     local function add(n, w)
@@ -262,7 +529,7 @@ local function plan(entry, north, west)
         length = length + distance(way.north[i], way.west[i], n, w)
         way.north[i + 1], way.west[i + 1] = n, w
     end
-    for _, id in ipairs(ids) do add(web.north[id], web.west[id]) end
+    for i = 1, shared do add(web.north[ids[i]], web.west[ids[i]]) end
     add(entry.north, entry.west)
     if length > limit or length < straight * NEARLY_STRAIGHT then return end
     return way
@@ -321,43 +588,94 @@ end
 function ns.ClearPaths()
     GGAPaths = {}
     grids, total = {}, 0
+    ns.ForgetLogin()
     ns.ForgetPlace()
+end
+
+function ns.ForgetLogin()
+    GGAPlace, savedPlace = nil, nil
+end
+
+-- Drops the oldest points of the largest web.
+local function trim(drop)
+    local continent, web
+    for key, other in pairs(GGAPaths) do
+        if not web or #other.north > #web.north then continent, web = key, other end
+    end
+    drop = math.min(drop, #web.north)
+    local new = { v = VERSION, north = {}, west = {}, kind = {}, links = {}, arrivals = {} }
+    for id = drop + 1, #web.north do
+        local i = id - drop
+        new.north[i], new.west[i], new.kind[i], new.links[i] = web.north[id], web.west[id], web.kind[id], {}
+        for _, to in ipairs(web.links[id]) do
+            if to > drop then table.insert(new.links[i], to - drop) end
+        end
+    end
+    for _, id in ipairs(web.arrivals) do
+        if id > drop then table.insert(new.arrivals, id - drop) end
+    end
+    GGAPaths[continent] = new
+    if type(savedPlace) == "table" and savedPlace.continent == continent and type(savedPlace.id) == "number" then
+        savedPlace.id = savedPlace.id - drop
+    end
 end
 
 -- Drops anything that is not a whole web, so damaged saved data cannot cause errors.
 local function goodWeb(web)
-    if type(web) ~= "table" then return false end
+    if type(web) ~= "table" or web.v ~= VERSION or type(web.arrivals) ~= "table" then return false end
     for _, key in ipairs({ "north", "west", "kind", "links" }) do
         if type(web[key]) ~= "table" or #web[key] ~= #(web.north or {}) then return false end
     end
     for id, north in ipairs(web.north) do
-        if type(north) ~= "number" or type(web.west[id]) ~= "number" or type(web.links[id]) ~= "table" then
+        if type(north) ~= "number" or type(web.west[id]) ~= "number" or type(web.kind[id]) ~= "number"
+            or type(web.links[id]) ~= "table" then
             return false
         end
         for _, to in ipairs(web.links[id]) do
             if not web.north[to] then return false end
         end
     end
+    for _, id in ipairs(web.arrivals) do
+        if not web.north[id] then return false end
+    end
     return true
 end
 
 function ns.StartPaths()
     if type(GGAPaths) ~= "table" then GGAPaths = {} end
+    savedPlace = GGAPlace
+    local points = 0
+    for continent, web in pairs(GGAPaths) do
+        if goodWeb(web) then points = points + #web.north else GGAPaths[continent] = nil end
+    end
+    if points > MAX_POINTS * 0.9 then trim(points - KEEP_POINTS) end
     grids, total = {}, 0
     for continent, web in pairs(GGAPaths) do
-        if goodWeb(web) then
-            for id, north in ipairs(web.north) do addToGrid(continent, id, north, web.west[id]) end
-            total = total + #web.north
-        else
-            GGAPaths[continent] = nil
-        end
+        for id, north in ipairs(web.north) do addToGrid(continent, id, north, web.west[id]) end
+        total = total + #web.north
     end
+
+    if hooksecurefunc and JumpOrAscendStart then
+        jumpedAt = -math.huge
+        hooksecurefunc("JumpOrAscendStart", function() jumpedAt = GetTime() end)
+    end
+
+    local logout = CreateFrame("Frame")
+    logout:RegisterEvent("PLAYER_LOGOUT")
+    logout:SetScript("OnEvent", function()
+        local web = cursor and GGAPaths[cursor.continent]
+        GGAPlace = web and {
+            continent = cursor.continent, id = cursor.id, north = cursor.stepNorth, west = cursor.stepWest,
+            pointNorth = web.north[cursor.id], pointWest = web.west[cursor.id],
+        } or nil
+    end)
 
     local waited = 0
     CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
+        ns.Guarded(watchFall, elapsed)
         waited = waited + elapsed
         if waited < SAMPLE_EVERY then return end
-        ns.Guarded(sample, waited)
+        ns.Guarded(sample)
         waited = 0
     end)
 end
