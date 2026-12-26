@@ -95,7 +95,14 @@ function A.Update()
     if not A.ticker then A.ticker = Co.Ticker(A.POLL, function() ns.Errors.Call("ui", A.Update) end) end
     if A.HiddenWhy() then return Hide() end
     local map, x, y = ns.Geo.Player()
-    if not map then return Hide() end   -- no position, as in dungeons
+    if not map then
+        if Co.InInstance() then return Hide() end
+        -- One missing reading must not take the arrow away, and in a cave GGA may still find the position on the
+        -- larger map. GGA says so itself when there is none.
+        if not (A.sent and A.sent.target == t) then Send(t) end
+        A.frame:Hide()
+        return
+    end
 
     local aim, hunt = t, nil
     local ok, point, info = ns.Errors.Call("huntpath", ns.Hunt.Aim, t, map, x, y, A.source)
@@ -128,12 +135,14 @@ for _, event in ipairs({ "FeatureChanged", "WorldMapShown", "WorldMapHidden", "R
     ns.Bus.On(event, A, function() A.Update() end, "ui", 75)
 end
 ns.Bus.On("SettingsChanged", A, function(_, key)
-    if key == "arrow" or key == "huntPath" or key == "huntMode" then A.Update() end
+    if key == "arrow" or key == "huntPath" or key == "huntMode" then A.Update()
+    elseif key == "distUnit" then GGA:SetUnits(ns.Settings.Get("distUnit")) end
 end, "ui", 75)
 ns.Events.On("PLAYER_CONTROL_LOST", A, function() A.Update() end, "ui")
 ns.Events.On("PLAYER_CONTROL_GAINED", A, function() A.Update() end, "ui")
 
 ns.Bus.On("Login", A, function()
+    GGA:SetUnits(ns.Settings.Get("distUnit"))
     if Co.IsAddOnLoaded("GGA") then ns.Print(ns.L.GGA_TWICE) end
 end, "ui", 95)
 

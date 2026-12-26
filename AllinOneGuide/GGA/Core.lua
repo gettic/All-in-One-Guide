@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.4.0" }
+GGA = { version = "0.4.1" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -91,7 +91,7 @@ function GGA:SetTarget(owner, target)
         return nil, "target.onArrive must be a function"
     end
 
-    show({
+    local entry = {
         owner = owner,
         title = target.title and tostring(target.title) or "",
         arrive = arrive,
@@ -102,7 +102,16 @@ function GGA:SetTarget(owner, target)
         map = target.map,
         x = target.x / 100,
         y = target.y / 100,
-    })
+    }
+    -- The same place again, such as with a new title, is not a new target: the way, the
+    -- arrival and the last reading carry on.
+    local old = entries[indexOf(owner)]
+    if old and old.map == entry.map and old.x == entry.x and old.y == entry.y and old.arrive == arrive then
+        for _, key in ipairs({ "continent", "north", "west", "reached", "way", "nextPlan", "good", "goodAt" }) do
+            entry[key] = old[key]
+        end
+    end
+    show(entry)
     return true
 end
 
@@ -139,6 +148,16 @@ end
 function GGA:Back(owner)
     local entry = routeOf(owner)
     return entry and ns.RouteBack(entry) or false
+end
+
+-- Shows distances in "yards" or "meters". Returns true, or nil and a reason.
+function GGA:SetUnits(units)
+    if units ~= "yards" and units ~= "meters" then
+        return nil, 'units must be "yards" or "meters"'
+    end
+    ns.wantMeters = units == "meters" -- used when the settings are not loaded yet
+    if ns.db then ns.db.meters = ns.wantMeters end
+    return true
 end
 
 -- Removes this owner's target or route. Another owner's shows again if there is one.
@@ -335,6 +354,7 @@ loader:SetScript("OnEvent", function(self, _, name)
     GGADB = type(GGADB) == "table" and GGADB or {}
     ns.db = GGADB
     ns.FillDefaults()
+    if ns.wantMeters ~= nil then ns.db.meters = ns.wantMeters end
     ns.ApplySettings()
     ns.StartPaths()
     ns.Refresh()

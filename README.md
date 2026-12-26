@@ -183,7 +183,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 - Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs, or up stairs.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
-- Settings > Arrow > "Distance" sets yards (default) or meters in the guide window. For the arrow itself, type `/gga units`.
+- Settings > Arrow > "Distance" sets yards (default) or meters in the guide window and on the arrow.
 - Move, lock and resize the arrow with its own commands. Type `/gga` to see them.
 
 ### Corpse run
