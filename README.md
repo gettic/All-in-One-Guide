@@ -1,6 +1,6 @@
 # All-in-One Guide
 
-One leveling guide addon with one guide window. The arrow comes from GGA (Gettic's Guide Arrow), our own arrow addon. It can hold many guides as guide packs, so you only need one guide addon in game.
+One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
 Made for WoW Forever (interface 16001). Version: 0.3.1-beta.11.
 
@@ -178,13 +178,13 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 - A "use an item" step that isn't part of a quest ticks when you use the item.
 - A step inside a dungeon has no arrow, because the game gives no position there.
 
-**The arrow is GGA.** The guide tells GGA where to point, and GGA draws the arrow. It needs GGA 0.3.1 or newer, in the `GGA` folder (see [Install](#install)). Without GGA the guide still works, and says once per login that there is no arrow.
+**The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
-- The arrow points straight at the spot. It doesn't lead round walls, water or cliffs, or up stairs.
+- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs, or up stairs.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
 - Settings > Arrow > "Distance" sets yards (default) or meters in the guide window. For the arrow itself, type `/gga units`.
-- Move, lock and resize the arrow with GGA's own commands. Type `/gga` to see them.
+- Move, lock and resize the arrow with its own commands. Type `/gga` to see them.
 
 ### Corpse run
 
@@ -247,11 +247,10 @@ Use the Addon Manager (v0.24.0 or newer). Install these:
 | Addon | What it is |
 |---|---|
 | All-in-One Guide | The guide window and menu |
-| GGA | The arrow |
 | All-in-One Guide: Alliance | The Alliance routes |
 | All-in-One Guide: Horde | The Horde routes |
 
-Install the guide, GGA and the routes for your faction (or both). The `GGA` folder is in this repository; the Addon Manager doesn't install it yet. Only the routes a character needs are loaded. If a routes addon is missing or turned off, the Guides page and the guide window say so (your progress is kept). To try a beta, switch the Addon Manager to its beta channel for All-in-One Guide; to go back, switch it to stable.
+Install the guide and the routes for your faction (or both). Only the routes a character needs are loaded. If a routes addon is missing or turned off, the Guides page and the guide window say so (your progress is kept). To try a beta, switch the Addon Manager to its beta channel for All-in-One Guide; to go back, switch it to stable.
 
 The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
@@ -396,6 +395,8 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 
 Spots are rounded to whole map percent. Each page also notes your race, realm, game language, addon version and the day. It never records your character name, account, guild, chat or gold total. This data is collected for the developer's own use and kept private; it is never made public. The addon itself sends nothing: the Addon Manager sends it after the game is closed, unless you turn that off there. `/aog data` opens the Game data page: what is kept, the exact lines, **Don't record** (switches recording off) and **Delete recorded data**.
 
+**The arrow remembers where you walk, and this is on by default.** It uses these ways to lead you round walls and hills. It keeps places only, without names or times, on your PC in its own saved table (`GGAPaths`), and sends nothing. `/gga paths off` stops it and `/gga paths clear`, typed twice, deletes what it kept. It also counts what the game lets it read, with the names of dungeon rooms and bosses but no player names (`GGAChecks`). That stays on your PC too.
+
 Reports you press **Send** on are different: they become public issues (see [Report a mistake](#report-a-mistake)). The addon saves its settings and your progress in `AllinOneGuideDB` (account) and `AllinOneGuideCharDB` (per character). Before saved data is updated to a new version, a backup is made; `/aog restore` puts it back, and it goes away by itself a few logins later. If a character gets a paid name change, the guide asks once whether to move the old name's progress to it ("Move" or "Start fresh"). If loading fails twice in a row, the addon starts once in safe mode (defaults, saved data untouched). Numbers and dates follow the language.
 
 ## For people who change the code
@@ -403,7 +404,7 @@ Reports you press **Send** on are different: they become public issues (see [Rep
 | Folder | What is in it |
 |---|---|
 | `AllinOneGuide\` | The addon. Load order is in `AllinOneGuide_Forever.toc` |
-| `GGA\` | The arrow addon, copied unchanged from its own project |
+| `AllinOneGuide\GGA\` | The arrow. It uses nothing from the guide, so it can become its own addon again |
 | `AllinOneGuide_Alliance\`, `AllinOneGuide_Horde\` | The route addons (load on demand). Their `Routes\` folders hold the compiled guide packs. Generated: never edit by hand |
 | `AllinOneGuide\Routes\` | Spawn spots (`Spots.lua`) and the travel table (`Travel.lua`). Generated: never edit by hand |
 | `packs-src\` | Readable guide pack sources. The format is in `packs-src\FORMAT.md` |

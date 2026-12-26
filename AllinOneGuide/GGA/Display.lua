@@ -1,6 +1,9 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
 -- Display: the arrow on screen, its text, dragging and the update timer.
 
-local ADDON_NAME, ns = ...
+local _, addon = ...
+local ns = addon.GGA
 
 local UPDATE_EVERY = 1 / 30 -- seconds
 
@@ -13,8 +16,9 @@ frame:RegisterForDrag("LeftButton")
 frame:Hide()
 
 local arrow = frame:CreateTexture(nil, "ARTWORK")
-arrow:SetAllPoints()
-arrow:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Arrow.tga")
+arrow:SetPoint("CENTER")
+arrow:SetSize(90, 90) -- the game shrinks a texture by about 0.7 when it turns
+arrow:SetTexture(ns.FOLDER .. "Arrow.tga")
 
 local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOP", frame, "BOTTOM", 0, -4)
@@ -90,7 +94,7 @@ local function update()
 
     arrow:SetRotation(result.rotation)
     arrow:Show()
-    detail:SetText(ns.DistanceText(result.distance))
+    detail:SetText(ns.DistanceText(result.walk or result.distance) .. (result.walk and ", known path" or ""))
 end
 
 local elapsedTotal = 0
@@ -98,7 +102,10 @@ frame:SetScript("OnUpdate", function(_, elapsed)
     elapsedTotal = elapsedTotal + elapsed
     if elapsedTotal < UPDATE_EVERY then return end
     elapsedTotal = 0
-    update()
+    if not ns.Guarded(update) then
+        arrow:Hide()
+        detail:SetText("Arrow problem, saved in the checks")
+    end
 end)
 
 -- Called whenever the targets change. A hidden frame runs no updates.

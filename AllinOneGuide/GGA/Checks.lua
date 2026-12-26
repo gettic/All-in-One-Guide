@@ -1,9 +1,12 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
 -- Checks: watches what the game lets GGA read while you play, and saves it.
 -- It runs by itself. The game writes the results to disk on /reload or logout:
---   _forever_\WTF\Account\<account>\SavedVariables\GGA.lua
+--   _forever_\WTF\Account\<account>\SavedVariables\AllinOneGuide.lua
 -- It stores places, counts and boss IDs. It stores no character or player names.
 
-local ADDON_NAME, ns = ...
+local ADDON_NAME, addon = ...
+local ns = addon.GGA
 
 local SAMPLE_EVERY = 0.5 -- seconds
 local MAX_LIST = 200     -- longest list kept
@@ -70,9 +73,10 @@ local function sample()
     entry.samples = entry.samples + 1
 
     local map = C_Map.GetBestMapForUnit("player")
-    local pos = describe(map) == "ok" and C_Map.GetPlayerMapPosition(map, "player")
+    local pos
+    if describe(map) == "ok" then pos = C_Map.GetPlayerMapPosition(map, "player") end
     local x
-    if pos then x = pos:GetXY() end
+    if ns.Readable(pos) then x = pos:GetXY() end
     count(entry.position, describe(x))
 
     local facing = GetPlayerFacing()
@@ -123,13 +127,15 @@ local function recordBoss(id, name, _, _, success)
         success == 1 and "killed" or "wiped"))
 end
 
--- A check that fails is saved as a result instead of showing the player an error.
-local function guarded(fn, ...)
+-- An error is saved as a result instead of being shown to the player many times a second.
+function ns.Guarded(fn, ...)
     local ok, message = pcall(fn, ...)
-    if not ok then
+    if not ok and log then
         addOnce(log.errors, describe(message) == "ok" and tostring(message) or "unreadable error")
     end
+    return ok
 end
+local guarded = ns.Guarded
 
 function ns.CheckArrived()
     if log then log.arrivals = log.arrivals + 1 end

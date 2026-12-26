@@ -10,9 +10,6 @@ ns.Locale.Add("enUS", {
     -- plain names of the addon's parts for ERROR_LINE (Core\Errors.lua maps internal names to these)
     FEAT_WINDOW = "guide window",
     FEAT_STEPS = "guide steps",
-    -- the arrow is the GGA addon (UI\Arrow.lua): said once per login when it can't be used
-    GGA_MISSING = "The arrow addon GGA isn't installed or is turned off, so there is no arrow. The guide works without it.",
-    GGA_OLD = "Your GGA version ({v}) is too old for this guide, so there is no arrow. Update GGA to {need} or newer.",
     FEAT_ARROW = "arrow",
     FEAT_QUESTS = "quest reading",
     FEAT_BAGS = "bag reading",
@@ -20,6 +17,7 @@ ns.Locale.Add("enUS", {
     FEAT_SELFTEST = "self-test",
     FEAT_LINK = "link to other addons",
     FEAT_OTHER = "addon",
+    GGA_TWICE = "the arrow is built into this guide now. Turn off the separate GGA addon, or the two get in each other's way.",
     ERROR_NONE = "no errors this session.",
     ERROR_DETAILS = "error details (copy them from here):",
     SAFE_MODE = "safe mode: the addon didn't start properly last time, so it uses default settings for now. Your saved data is untouched.",
@@ -576,7 +574,7 @@ ns.Locale.Add("enUS", {
     SET_COLORBLIND = "Colour-blind colours",
     SETTIP_COLORBLIND = "Done marks turn blue instead of green",
     SET_ARROW = "Show the arrow",
-    SETTIP_ARROW = "GGA, the arrow addon, points to the current step's spot. Type /gga for its own settings",
+    SETTIP_ARROW = "The arrow points to the current step's spot. Type /gga for its own settings",
     SET_DISTUNIT = "Distance",
     SETTIP_DISTUNIT = "Every distance the guide shows, in yards (the game's own unit) or in meters",
     SET_ARRIVALSOUND = "Sound on arrival",

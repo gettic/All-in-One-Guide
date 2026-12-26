@@ -1,9 +1,16 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
 -- Gettic's Guide Arrow (GGA)
 -- Core: the commands other addons call, who owns which target, and slash commands.
 
-local ADDON_NAME, ns = ...
+local ADDON_NAME, addon = ...
 
-GGA = { version = "0.3.2" }
+-- Everything GGA shares between its files is in this one table, so it can live inside another addon.
+local ns = {}
+addon.GGA = ns
+ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
+
+GGA = { version = "0.4.0" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -84,20 +91,17 @@ function GGA:SetTarget(owner, target)
         return nil, "target.onArrive must be a function"
     end
 
-    local continent, north, west = ns.MapToWorld(target.map, target.x / 100, target.y / 100)
-    if not continent then
-        return nil, "the game has no world position for that map"
-    end
-
     show({
         owner = owner,
         title = target.title and tostring(target.title) or "",
         arrive = arrive,
         onArrive = target.onArrive,
         keep = target.keep and true or false,
-        continent = continent,
-        north = north,
-        west = west,
+        -- The world position is worked out when the arrow first needs it, because the
+        -- game may not have it ready right after login.
+        map = target.map,
+        x = target.x / 100,
+        y = target.y / 100,
     })
     return true
 end
@@ -156,6 +160,7 @@ function GGA:GetStatus()
         state = result.state,
         message = result.message,
         distance = result.distance,
+        walk = result.walk,
         owner = entry.owner,
         title = ns.Title(entry),
         checkpoint = entry.index,
@@ -270,6 +275,28 @@ function commands.fade(rest)
     ns.ApplySettings()
 end
 
+local clearAsked
+
+-- on, off, clear, or nothing to see how much is remembered.
+function commands.paths(rest)
+    rest = rest:lower()
+    if rest == "on" or rest == "off" then
+        ns.db.paths = rest == "on"
+        ns.ForgetPlace()
+        for _, entry in ipairs(entries) do entry.way = nil end
+    elseif rest == "clear" then
+        if not clearAsked or GetTime() - clearAsked > 10 then
+            clearAsked = GetTime()
+            say("Type /gga paths clear again within 10 seconds to forget every path.")
+            return
+        end
+        clearAsked = nil
+        ns.ClearPaths()
+        for _, entry in ipairs(entries) do entry.way = nil end
+    end
+    say(string.format("Paths are %s. %d points remembered.", ns.db.paths and "on" or "off", ns.PathPoints()))
+end
+
 function commands.checks()
     say(ns.CheckSummary())
 end
@@ -288,11 +315,11 @@ SlashCmdList.GGA = function(input)
     if command then
         command(rest)
     else
-        say("/gga test, go X Y, clear, status, lock, size 50-200, fade 20-100, units, checks, reset")
+        say("/gga test, go X Y, clear, status, lock, size 50-200, fade 20-100, units, paths on/off/clear, checks, reset")
     end
 end
 
-local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false, meters = false }
+local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false, meters = false, paths = true }
 
 function ns.FillDefaults()
     for key, value in pairs(defaults) do
@@ -309,5 +336,6 @@ loader:SetScript("OnEvent", function(self, _, name)
     ns.db = GGADB
     ns.FillDefaults()
     ns.ApplySettings()
+    ns.StartPaths()
     ns.Refresh()
 end)

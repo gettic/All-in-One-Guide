@@ -1,15 +1,15 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (C) 2026 gettic
 -- Dungeon: follows a route we wrote, one checkpoint at a time.
 -- The game hides the player's position and facing inside dungeons, so the arrow
 -- shows the checkpoint's own compass direction, with up as north.
 
-local _, ns = ...
+local _, addon = ...
+local ns = addon.GGA
 
 local COMPASS = { N = 0, NW = 1, W = 2, SW = 3, S = 4, SE = 5, E = 6, NE = 7 }
 
-local function readable(v)
-    if issecretvalue and issecretvalue(v) then return false end
-    return v ~= nil
-end
+local readable = ns.Readable
 
 local function isID(v)
     return type(v) == "number" and v > 0 and v % 1 == 0

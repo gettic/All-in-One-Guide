@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 ## Interface: 16001
 ## Title: All-in-One Guide
-## Notes: Leveling guide with one guide window. The arrow is the GGA addon.
+## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
 ## Version: 0.3.1-beta.20
-## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB
+## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
 ## X-License: GPL-3.0-or-later
-## OptionalDeps: GearSet, GGA
+## OptionalDeps: GearSet
 ## AddonCompartmentFunc: AllinOneGuide_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: AllinOneGuide_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AllinOneGuide_OnCompartmentLeave
@@ -97,6 +97,12 @@ UI\Rows.lua
 UI\Window.lua
 UI\OptionalBox.lua
 UI\TickBox.lua
+GGA\Core.lua
+GGA\Outdoor.lua
+GGA\Dungeon.lua
+GGA\Paths.lua
+GGA\Display.lua
+GGA\Checks.lua
 UI\Arrow.lua
 UI\DoneSound.lua
 UI\StepButton.lua
