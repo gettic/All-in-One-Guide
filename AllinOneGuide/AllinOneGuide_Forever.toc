@@ -4,7 +4,7 @@
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
 ## Version: 0.3.1-beta.20
-## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, GGADB, GGAPaths, GGAChecks
+## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
 ## X-License: GPL-3.0-or-later
@@ -132,5 +132,6 @@ UI\NpcHelper.lua
 UI\TooltipStep.lua
 Core\Conflicts.lua
 Dev\Recorder.lua
+Dev\RouteRec.lua
 SelfTest\SelfTest.lua
 Core\Boot.lua
