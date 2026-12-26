@@ -2,13 +2,9 @@
 -- Copyright (C) 2026 gettic
 -- The step button (v0.2 M2): one secure item button for the current step's quest item (or the hearthstone on
 -- a hearth step). The player presses it; the addon never uses an item or casts itself.
---   * SecureActionButtonTemplate with type = "item" or "spell" only (tos plan + tos v0.3.1 P3: never a macro,
---     /target, /cast text or :Click()). "item" = attribute item "item:<number>"; "spell" = attribute spell = a
---     numeric spell id from ns.TravelPick.SPELLS only (Teleport: Moonglade, Astral Recall, the mage city
---     teleports), only while Co.IsPlayerSpell(id) == true
---   * only items named in the step data (`useItem`, a `useitem` step's `item`, 6948 on `hearth` steps); when the
---     step has none (v0.3.1 P3): the smart travel pick's hearthstone (type "item", 6948) or class travel spell
---     (ns.TravelPick.Button(); setting smartTravel). The step's own item always wins
+--   * SecureActionButtonTemplate with type = "item" only (tos plan: never a macro, /target, /cast text or
+--     :Click()), attribute item "item:<number>"
+--   * only items named in the step data (`useItem`, a `useitem` step's `item`, 6948 on `hearth` steps)
 --   * every secure change (item, show, hide, position) goes through the combat queue: never in combat
 --   * parented to UIParent and placed next to the guide window out of combat (not anchored to the window, so
 --     moving the window in combat never moves a secure frame)
@@ -244,22 +240,6 @@ function SB.Wanted()
     -- route uses a little later (or passed a little earlier) that is already in the bags: offer it now
     id, q = SB.NearStarter(top)
     if id then return id, q end
-    -- v0.3.1 P3: nothing of the step's own: the travel pick's hearthstone / class travel spell
-    local kind
-    id, kind = SB.TravelButton()
-    if id then return id, nil, kind end
-    return nil
-end
-
--- The smart travel pick's button (v0.3.1 P3), checked again here: "item" only for the hearthstone, "spell" only for
--- a numeric id in ns.TravelPick.SPELLS that the player knows. id, kind or nil.
-function SB.TravelButton()
-    local TP = ns.TravelPick
-    if not (TP and TP.Button) or ns.Settings.Get("smartTravel") == false then return nil end
-    local kind, id = TP.Button()
-    if type(id) ~= "number" then return nil end
-    if kind == "item" and id == SB.HEARTHSTONE and InBags(id) then return id, "item" end
-    if kind == "spell" and TP.SPELLS and TP.SPELLS[id] and Co.IsPlayerSpell(id) == true then return id, "spell" end
     return nil
 end
 
@@ -300,7 +280,6 @@ local function Build()
     b:SetClampedToScreen(true)   -- never off screen when the window sits at the left edge
     SB.Clicks(b)
     b:SetAttribute("type", "item")
-    SB.kind = "item"
     b:Hide()
     local bg = K.Fill(b, "BACKGROUND", "panel")
     bg:SetAllPoints()
@@ -369,8 +348,8 @@ function SB.Look()
     if not b then return end
     -- while a secure change waits (combat), show what a click really uses: the item still on the button
     local pending = CQ.Pending("stepbutton")
-    local id, kind = SB.item, SB.kind
-    if not pending and SB.want then id, kind = SB.want, SB.wantKind end
+    local id = SB.item
+    if not pending and SB.want then id = SB.want end
     b.wait:SetShown(pending)
     SB.Pulse(b.glow:IsShown())
     if not id then
@@ -378,20 +357,6 @@ function SB.Look()
         return
     end
     b.icon:SetTexCoord(SB.CROP, 1 - SB.CROP, SB.CROP, 1 - SB.CROP)
-    if kind == "spell" then
-        -- v0.3.1 P3 class travel spell: its icon and cooldown; no count, badge or "missing"
-        b.icon:SetTexture(Co.SpellIcon(id) or Th.File("itemUnknown"))
-        b.count:SetText("")
-        b.missing, SB.farming = false, false
-        b.badge:Hide()
-        b.icon:SetDesaturated(false)
-        b.icon:SetAlpha(1)
-        b.border:SetVertexColor(Th.Color(b.glow:IsShown() and "stepReminder" or "stepFrame"))
-        local s, d = Co.SpellCooldown(id)
-        if d and b.cd.SetCooldown then b.cd:SetCooldown(s, d) end
-        b.key:SetText(Co.BindingKey("CLICK " .. SB.NAME .. ":LeftButton") or "")
-        return
-    end
     b.icon:SetTexture(Co.ItemIcon(id) or Th.File("itemUnknown"))
     local n = Co.ItemCount(id)
     b.count:SetText(n > 1 and tostring(n) or "")
@@ -438,30 +403,7 @@ function SB.Tooltip(owner)
     if not tip or not id then return end
     tip:SetOwner(owner, "ANCHOR_RIGHT")
     local L = ns.L
-    -- v0.3.1 P3: the travel pick's hint line under the hearthstone / travel spell it put on the button
-    local tid, tkind = SB.TravelButton()
-    -- (tooltip only: "Saves ~N min on this step" instead of repeating the spell name; the arrow keeps its own hint)
-    local hint
-    if tid == id and tkind == SB.kind and ns.TravelPick.Hint and ns.TravelPick.Hint() then
-        local pk = ns.TravelPick.state and ns.TravelPick.state.pick
-        local save = pk and tonumber(pk.save)
-        if save and save < math.huge then
-            hint = ns.U.Fill(L.BUTTON_SAVES, { n = math.max(1, math.floor(save / 60 + 0.5)) })
-        end
-    end
-    if SB.kind == "spell" then
-        if tip.SetSpellByID then tip:SetSpellByID(id) else tip:SetText(Co.SpellName(id) or "", 1, 1, 1) end
-        if hint then tip:AddLine(hint, Th.Color("tipStep")) end
-        local s, d = Co.SpellCooldown(id)
-        if d and d > 1.5 then
-            tip:AddLine(ns.U.Fill(L.BUTTON_COOLDOWN, { n = math.ceil(math.max(0, s + d - Co.Now()) / 60) }), Th.Color("counter"))
-        end
-        tip:AddLine(L.BUTTON_HINT, Th.Color("counter"))
-        tip:Show()
-        return
-    end
     if tip.SetItemByID then tip:SetItemByID(id) else tip:SetText(Co.ItemName(id) or "", 1, 1, 1) end
-    if hint then tip:AddLine(hint, Th.Color("tipStep")) end
     local q = SB.starts[id]
     local missing = Co.ItemCount(id) == 0
     if q and missing then
@@ -533,7 +475,7 @@ end
 function SB.FollowTarget()
     local b = SB.frame
     if b and b:IsShown() and SB.MisplacedAt(b, SB.SpotIndex()) then
-        CQ.Run("stepbutton", SB.Apply, SB.item, SB.kind)
+        CQ.Run("stepbutton", SB.Apply, SB.item)
     end
 end
 
@@ -551,26 +493,13 @@ local function Place(b)
     SB.placed = { x = x, y = y, scale = s }
 end
 SB.Place = Place
--- Secure part: type + item / spell attribute, place, shown. Only ever called through the combat queue.
--- kind "spell" (v0.3.1 P3): type "spell", attribute spell = the numeric id (ns.TravelPick.SPELLS only); else "item".
-local function Apply(id, kind)
+-- Secure part: type + item attribute, place, shown. Only ever called through the combat queue.
+local function Apply(id)
     local b = SB.frame or Build()
     id = tonumber(id)
-    local TP = ns.TravelPick
-    if kind == "spell" and not (id and TP and TP.SPELLS and TP.SPELLS[id]) then id = nil end   -- never another spell
-    kind = (id and kind == "spell") and "spell" or "item"
-    SB.item, SB.kind = id, kind
-    b:SetAttribute("type", kind)
-    if id and kind == "spell" then
-        b:SetAttribute("item", nil)
-        b:SetAttribute("spell", id)
-    elseif id then
-        b:SetAttribute("spell", nil)
-        b:SetAttribute("item", "item:" .. tonumber(id))
-    else
-        b:SetAttribute("item", nil)
-        b:SetAttribute("spell", nil)
-    end
+    SB.item = id
+    b:SetAttribute("type", "item")
+    b:SetAttribute("item", id and "item:" .. id or nil)
     if id then
         Place(b)
         b:Show()
@@ -585,22 +514,21 @@ SB.Apply = Apply
 -- replace = true (window moved, scaled or laid out again): always queue a re-place, even when the item is
 -- the same (the early return used to leave the button behind when the window was dragged).
 function SB.Update(replace)
-    local id, q, kind = SB.Wanted()
-    kind = id and (kind or "item") or nil
-    if id and kind == "item" then SB.starts[id] = q end   -- look only (badge, tooltip): the quest this item starts, or nil
-    SB.want, SB.wantKind = id, kind
+    local id, q = SB.Wanted()
+    if id then SB.starts[id] = q end   -- look only (badge, tooltip): the quest this item starts, or nil
+    SB.want = id
     if replace and id and SB.frame then
-        CQ.Run("stepbutton", Apply, id, kind)
+        CQ.Run("stepbutton", Apply, id)
         SB.Look()
         return
     end
     -- (messy-play fix: a change queued in combat for another item must be replaced, so only skip when none waits)
-    if id == SB.item and (not id or kind == SB.kind) and not CQ.Pending("stepbutton")
+    if id == SB.item and not CQ.Pending("stepbutton")
         and (not id or (SB.frame and SB.frame:IsShown())) then
         SB.Look()
         return
     end
-    CQ.Run("stepbutton", Apply, id, kind)
+    CQ.Run("stepbutton", Apply, id)
     SB.Look()
 end
 
@@ -618,31 +546,17 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "stepbutton", fn = function(h)
         h.Info("stepbutton: not built (no step with an item yet)")
         return
     end
-    -- allowed types (tos v0.3.1 P3): "item" (attribute "item:<number>") and "spell" (a numeric id from
-    -- ns.TravelPick.SPELLS that the player knows); any other type (a macro, ...) or a spell name is a problem
-    local t = b:GetAttribute("type")
-    if t ~= "item" and t ~= "spell" then h.Problem("stepbutton: type is " .. tostring(t)) end
-    local attr = b:GetAttribute(t == "spell" and "spell" or "item")
-    if t == "spell" then
-        local TP = ns.TravelPick
-        if type(attr) ~= "number" or not (TP and TP.SPELLS and TP.SPELLS[attr]) then
-            h.Problem("stepbutton: spell attribute is " .. tostring(attr) .. " (only a travel spell id)")
-        end
-        if b:GetAttribute("item") ~= nil then h.Problem("stepbutton: spell button still has an item attribute") end
-        if b:IsShown() and Co.IsPlayerSpell(attr) == false then h.Problem("stepbutton: shows a spell the player doesn't know") end
-    else
-        -- tos (use-item button): the item attribute is exactly "item:<number>" of the item the button holds
-        if SB.item and attr ~= "item:" .. SB.item then h.Problem("stepbutton: item attribute is " .. tostring(attr)) end
-        if b:GetAttribute("spell") ~= nil then h.Problem("stepbutton: item button still has a spell attribute") end
-    end
-    if t ~= SB.kind and SB.kind then h.Problem("stepbutton: type " .. tostring(t) .. " but holds a " .. tostring(SB.kind)) end
+    local t, attr = b:GetAttribute("type"), b:GetAttribute("item")
+    if t ~= "item" then h.Problem("stepbutton: type is " .. tostring(t)) end
+    -- tos (use-item button): the item attribute is exactly "item:<number>" of the item the button holds
+    if SB.item and attr ~= "item:" .. SB.item then h.Problem("stepbutton: item attribute is " .. tostring(attr)) end
     if b:IsShown() and not SB.item then h.Problem("stepbutton: shown without an item") end
-    if not Co.InCombat() and not CQ.Pending("stepbutton") and (SB.want ~= SB.item or (SB.want and SB.wantKind ~= SB.kind)) then
+    if not Co.InCombat() and not CQ.Pending("stepbutton") and SB.want ~= SB.item then
         h.Problem("stepbutton: shows another item than the step")
     end
     -- while a change waits, the icon is the item a click uses now (post-check fix)
     if CQ.Pending("stepbutton") and SB.item and b.icon.GetTexture then
-        local want = SB.kind == "spell" and Co.SpellIcon(SB.item) or Co.ItemIcon(SB.item)
+        local want = Co.ItemIcon(SB.item)
         if want and b.icon:GetTexture() ~= want then h.Problem("stepbutton: the icon isn't the item on the button") end
     end
     -- the one window: in the row above the window's top-left at the window's scale (unless the screen top clamps it)
@@ -655,8 +569,7 @@ ns.SelfChecks[#ns.SelfChecks + 1] = { label = "stepbutton", fn = function(h)
         clicks ~= "" and clicks or "none", tostring(b:IsMouseEnabled()), tostring(t), tostring(attr),
         tostring(b:GetFrameLevel()), tostring(ns.UI and ns.UI.frame and ns.UI.frame:GetFrameLevel()),
         top or "nothing of ours"))
-    local k = SB.kind == "spell" and "spell" or "item"
-    local nope = b:IsShown() and not Co.InCombat() and SB.Unclickable(b, k, k)
+    local nope = b:IsShown() and not Co.InCombat() and SB.Unclickable(b, "item", "item")
     if nope then h.Problem("stepbutton: can't be clicked: " .. nope) end
     -- look review #9: the icon is cropped; the glow pulses exactly while it is up (motion on)
     if b.icon.GetTexCoord then
@@ -718,12 +631,10 @@ ns.Bus.On("Login", SB, function()
     ns.Bus.On("BagsChanged", SB, UpUnlessStep, "stepbutton", 75)
     ns.Bus.On("QuestsChanged", SB, UpUnlessStep, "stepbutton", 75)
     ns.Bus.On("CombatQueueChanged", SB, function() SB.Look() end, "stepbutton")
-    -- v0.3.1 P3: the travel pick changed (hearthstone / class travel spell on the button or not)
-    ns.Bus.On("TravelPicked", SB, UpUnlessStep, "stepbutton", 75)
     -- reduced motion on / off: the glow pulse stops / starts at once; itemButton / small: shown or hidden
     ns.Bus.On("SettingsChanged", SB, function(_, key)
         if key == "reducedMotion" then SB.Look() end
-        if key == "itemButton" or key == "small" or key == "smartTravel" then Up() end
+        if key == "itemButton" or key == "small" then Up() end
     end, "stepbutton")
     SB.Update()
 end, "stepbutton", 90)

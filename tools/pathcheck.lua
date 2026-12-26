@@ -168,29 +168,5 @@ function PH.WalkCheck(routes, exploits, sizes)
     return errs
 end
 
--- (tos B9) the live arrow's walks: tools\import\walkmap.lua leaves every node inside a `places` circle out of the
--- walking map and lists the place ("<id>#<n>") in WalkMap<c>.lua's `blocked` line; a place the shipped map doesn't
--- list means the map was made before it was added (rebuild it). Reads only each file's head. Returns errors.
-function PH.WalkMapCheck(exploits, mapDir)
-    local errs, want = {}, {}
-    for _, x in ipairs(exploits or {}) do
-        for k in ipairs(x.places or {}) do want[#want + 1] = tostring(x.id) .. "#" .. k end
-    end
-    if #want == 0 then return errs end
-    local have = {}
-    for _, c in ipairs({ 0, 1 }) do
-        local fh = io.open(mapDir .. "/WalkMap" .. c .. ".lua", "rb")
-        local head = fh and fh:read(4096) or ""
-        if fh then fh:close() end
-        for id in (head:match("blocked = {([^}]*)}") or ""):gmatch('"([^"]+)"') do have[id] = true end
-    end
-    for _, id in ipairs(want) do
-        if not have[id] then
-            errs[#errs + 1] = "known exploit place " .. id .. " is not blocked in the walking map: run tools\\import\\walkmap.lua"
-        end
-    end
-    return errs
-end
-
 if args[1] == "--lib" then return PH end
 print("pathcheck.lua is a library: tools\\packcheck.lua runs it")

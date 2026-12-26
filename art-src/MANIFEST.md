@@ -9,8 +9,6 @@ All files: TGA, 32-bit BGRA, straight alpha, uncompressed (type 2), bottom-left 
 |---|---|---|---|---|---|
 | `logo_64.tga` | 64x64 | 16 KB | `build_logo.py` | .toc `IconTexture`, About page (48 px); not the 16 px title bar (see "Title-bar logo") | v0.1, all themes |
 | `glyphs.tga` | 256x256 | 256 KB | `build_glyphs.py` | step badges, notice glyphs, buttons, states, pins, Hub / report icons (slots below) | v0.1 + v0.2, Dark (Blizzard theme fallback) |
-| `arrow.tga` | 128x128 | 64 KB | `build_arrow.py` | waypoint arrow, shown 64x64 | v0.1, Dark |
-| `arrived.tga` | 128x128 | 64 KB | `build_arrow.py` | arrived marker (tick ring), shown 64x64 | v0.1, Dark |
 | `frames.tga` | 128x64 | 32 KB | `build_frames.py` | step button frame + reminder glow (regions below) | v0.2, Dark |
 | `minimap.tga` | 32x32 | 4 KB | `build_minimap.py` | minimap button (whole round button, full colour) | v0.2, all themes |
 | `glyphs2.tga` | 256x32 | 32 KB | `build_window_art.py` | NOW window + main window buttons: grip, attach, detach, search, resize (cells below); cell 7: the title-bar logo (full colour) | NOW + main window, Dark (Blizzard theme fallback) |
@@ -108,12 +106,6 @@ Four 64x64 shields, full colour, **not tinted**; our own shield shape (arched-in
 |---|---|---|---|---|---|---|---|
 | `frame.stepbutton` | step button frame: rounded square, top-lit bevel, see-through middle | 0.000 | 0.500 | 0.000 | 1.000 | 52x52 centred on the 36x36 button (the hole is ~36 px) | normal #56606D, reminder #2FC4A8, item missing #E0524A |
 | `frame.glow` | reminder glow: soft rounded-square halo, white, alpha only | 0.500 | 1.000 | 0.000 | 1.000 | 72x72 centred on the button, layer below the frame, blend `ADD` (or `BLEND`), pulse with alpha | #2FC4A8 |
-
-## arrow.tga / arrived.tga
-
-- Single image each, texture coordinates (0, 1, 0, 1). White / grey in the file; colour with `SetVertexColor` (ahead #43D18C, side #E8C547, behind #F0625A; arrived #43D18C). Colour-blind scale (v0.2 M4) is tint data only, no new art: blue #4DA3F0 to orange #F08A3C. Corpse arrow: tint #C9D3DF and show `glyph.arrow.corpse` (20 px) under it.
-- `arrow.tga` points **straight up** at rotation 0, rotation centre = texture centre. Everything (dart, 2 px dark rim, soft round shadow) stays inside the inscribed circle, so `SetRotation` or the 8-argument `SetTexCoord` rotation never clips it. Lit left half (white), shaded right half (grey ~70 %).
-- `arrived.tga`: tick inside a ring, over a dark see-through disc (stays dark when tinted), 2 px dark rim, soft round shadow.
 
 ## glyphs.tga slots
 

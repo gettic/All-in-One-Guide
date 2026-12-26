@@ -223,7 +223,6 @@ function UI.ResetPos()
         UI.ApplyPos()
         ns.Bus.Fire("WindowMoved")
     end
-    if ns.Arrow then ns.Arrow.ResetPos() end
 end
 
 -- One-time move from the two windows (NOW window + guide window) to the one window, per character (flag
@@ -903,10 +902,6 @@ end
 
 function UI.DistText(step)
     if not (step and step.map and step.x and step.y) then return nil end
-    -- (2026-12-11 arrow extras) the same number as the arrow: the yards left along its way to this step
-    local A = ns.Arrow
-    local along = A and A.target == step and A.PathYards and A.PathYards()
-    if along then return ns.Locale.Distance(along) end
     local d = ns.Geo.PlayerDistance(step.map, step.x, step.y)
     if not d then return nil end
     return ns.Locale.Distance(d)
@@ -2434,7 +2429,6 @@ function UI.StepMenu(step)
         items[#items + 1] = { text = L().MENU_WAY_CLEAR, fn = function() WP.ClearManual() end }
     end
     -- basics batch: Q3 show the arrow again, P30 the quest's web link, P27 report this step, Q2 undo
-    UI.ArrowAgainRow(items)
     local link = step.quest and UI.WebLink(step.quest)
     if link and ns.Popups and ns.Popups.Copy then
         items[#items + 1] = { text = L().MENU_STEP_WEB, fn = function() ns.Popups.Copy(L().COPY_WEB, link) end }
@@ -2503,15 +2497,6 @@ function UI.UndoRow(items)
     return items
 end
 
--- Q3: "Show the arrow again" while the arrow is hidden until the next step (C's A.ShowAgain; guarded).
-function UI.ArrowAgainRow(items)
-    local A = ns.Arrow
-    if A and A.ShowAgain and A.hiddenFor and A.target == A.hiddenFor then
-        items[#items + 1] = { text = L().MENU_ARROW_SHOW, fn = function() A.ShowAgain() end }
-    end
-    return items
-end
-
 -- P30: the quest's Wowhead Classic page for the copy box (tos 2026-12-10 item 6: plain link, no extra parameters,
 -- only on the player's click); nil for quests outside the classic data (Forever-only quests have no page).
 function UI.WebLink(q)
@@ -2525,10 +2510,6 @@ end
 -- The tail both menus share: the arrow's click-through switch (a click-through arrow can't be right-clicked,
 -- so it's here while it's on) and "Link with Gear Set" (only when Gear Set is loaded, v0.1.1).
 local function TailRows(items)
-    if ns.Settings.Get("arrowClickThrough") then
-        items[#items + 1] = { text = L().MENU_ARROW_CLICK, checked = true,
-            fn = function() ns.Settings.Set("arrowClickThrough", false) end }
-    end
     local gs = ns.GearSet and ns.GearSet.MenuItem()
     if gs then items[#items + 1] = gs end
 end
@@ -2565,7 +2546,6 @@ function UI.MenuItems()
             -- Q4 (basics batch): the arrow on / off here too
             { text = L().MENU_ARROW_ON, checked = S.Get("arrow"), fn = function() S.Set("arrow", not S.Get("arrow")) end },
         }
-        UI.ArrowAgainRow(items)
         TailRows(items)
         UI.UndoRow(items)
         return items

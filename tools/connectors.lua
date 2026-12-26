@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Smart arrow connectors: checks the readable sources (packs-src\connectors\*.lua) and compiles them into
--- AllinOneGuide\Routes\Connectors.lua (one packed text for ns.SmartRoute.Later, unpacked into one Register call per
+-- tools\lib\Connectors.lua (one packed text for ns.SmartRoute.Later, unpacked into one Register call per
 -- area on the arrow's first plan). Same source, same bytes.
 -- Run from the repository folder:
 --   luajit tools/connectors.lua [--check] [--addon AllinOneGuide] [--out <file>]
@@ -639,7 +639,7 @@ function CC.Run(opts)
     opts.addon = opts.addon or "AllinOneGuide"
     opts.src = opts.src or "packs-src/connectors"
     opts.exploits = opts.exploits or "packs-src/known-exploits.lua"
-    opts.out = opts.out or (opts.addon .. "/Routes/Connectors.lua")
+    opts.out = opts.out or "tools/lib/Connectors.lua"
     local list, lerrs = CC.LoadAll(opts.src)
     local maps = LoadData(opts.maps or "tools/data/maps.lua")
     local errs, warns = CC.Check(list, { maps = type(maps) == "table" and maps or nil, keys = CC.LoadKeys(opts.addon),

@@ -6,8 +6,7 @@
 --   external (another addon through AllinOneGuide.API.PointTo, e.g. Gear Set)
 --   show     (the player: "point here" on a step, /way, /aog way)
 --   step     (the current step's spot)
--- (2026-12-11) a "show" set as a ghost beats the corpse until cleared / alive (asGhost); the corpse target carries
--- the way you came as `walk` and a dungeon death points at its entrance (Engine\CorpseRun.lua).
+-- (2026-12-11) a "show" set as a ghost beats the corpse until cleared / alive (asGhost).
 -- "Clear" drops external and show. Targets are copies: { map, x, y (0-1), r, title, source }.
 --   ns.Waypoint.Set(source, target) / Clear(source) / Current() / ClearManual()
 --   ns.Waypoint.ParseWay(text) -> map, x, y, title | nil, why       bus: WaypointChanged(source)
@@ -58,12 +57,7 @@ function WP.Set(source, t)
         if not Valid(t) then return false end
         local c = { map = t.map, x = t.x, y = t.y, r = tonumber(t.r) or 10,
             title = type(t.title) == "string" and ns.U.Utf8Cut(t.title, 60) or nil, source = source, owner = t.owner }
-        if source == "corpse" then
-            -- the way you came (Engine\CorpseRun.lua): a walk like a step's baked one; trail = it is your own trail
-            c.walk = type(t.walk) == "table" and t.walk[1] ~= nil and t.walk or nil
-            c.trail = c.walk and true or nil
-            c.dungeon = t.dungeon == true or nil
-        elseif source == "show" and Co.Dead() and Co.Ghost() then
+        if source == "show" and Co.Dead() and Co.Ghost() then
             c.asGhost = true
         end
         WP.targets[source] = c
@@ -98,20 +92,12 @@ WP.retries = 0
 
 function WP.CheckCorpse()
     if Co.Dead() and Co.Ghost() then
-        -- (2026-12-11 corpse run) died in a dungeon: its entrance from your own trail outside; the walk back = the
-        -- way you came (nil: setting off, no trail, or you left it)
-        local CR = ns.CorpseRun
-        local map, x, y = nil, nil, nil
-        if CR and CR.Dungeon then map, x, y = CR.Dungeon() end
-        local dungeon = map ~= nil
-        if not map then map, x, y = WP.CorpseTarget() end
+        local map, x, y = WP.CorpseTarget()
         if map then
             WP.retries = 0
-            local walk = CR and CR.Walk and CR.Walk() or nil
-            local title = dungeon and ns.L.CORPSE_DUNGEON or ns.L.WAY_CORPSE
             local c = WP.targets.corpse
-            if not (c and c.map == map and c.x == x and c.y == y and c.walk == walk and c.title == title) then
-                WP.Set("corpse", { map = map, x = x, y = y, r = 10, title = title, walk = walk, dungeon = dungeon })
+            if not (c and c.map == map and c.x == x and c.y == y) then
+                WP.Set("corpse", { map = map, x = x, y = y, r = 10, title = ns.L.WAY_CORPSE })
             end
             return
         end

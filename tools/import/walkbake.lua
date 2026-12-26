@@ -104,8 +104,8 @@ do
             return c, wx, wy
         end },
     }
-    assert(loadfile(repo .. "/AllinOneGuide/Engine/SmartRoute.lua"))("AllinOneGuide", sns)
-    local conn = loadfile(repo .. "/AllinOneGuide/Routes/Connectors.lua")
+    assert(loadfile(repo .. "/tools/lib/SmartRoute.lua"))("AllinOneGuide", sns)
+    local conn = loadfile(repo .. "/tools/lib/Connectors.lua")
     if conn then conn("AllinOneGuide", sns) end
     SR = sns.SmartRoute
     SR.Build()

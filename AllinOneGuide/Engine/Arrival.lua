@@ -5,11 +5,11 @@
 --   1. stuck next to the goal = arrived: one tracker for the arrow's current target (fed by UI\Arrow.lua ReadPosition
 --      and the engine's 0.25 s poll through StepTypes Arrived, so it works with the arrow hidden). Counts only when
 --      ALL hold: within STUCK_R (30 yd on foot, 40 mounted; 8 yd or the step's r when the goal is in one of our
---      rooms / roofed on the walking map / you are indoors), no GAIN yd of progress for WINDOW s while running at
+--      rooms / you are indoors), no GAIN yd of progress for WINDOW s while running at
 --      least RUN_S of them (standing, AFK, a vendor never count), been farther than STUCK_R + AWAY since the target
---      came up (kept per step id in the guide save: survives /reload), the arrow aims at the goal itself and the
---      steady arrow's stuck re-routes at the goal are used up, the same room and (when both known) the same level,
---      out of combat (the clock pauses), never dead / a ghost / on a taxi / aboard. Confirmed after CONFIRM reads.
+--      came up (kept per step id in the guide save: survives /reload), the arrow aims at the goal itself (not at a mob
+--      spot), you are indoors when the goal is, out of combat (the clock pauses), never dead / a ghost / on a taxi /
+--      aboard. Confirmed after CONFIRM reads.
 --   2. a goal in a building / cave: StepTypes.ArriveRadius drops its 15 / 25 / 40 yd minimum (TightGoal).
 --   3. (Engine\Guide.lua PassedIt) a goto already left behind on the way to the next one.
 --   4. a non-quest useitem step is done on your own successful cast of the item's spell (UNIT_SPELLCAST_SUCCEEDED for
@@ -28,7 +28,6 @@ local AR = {
     CONFIRM = 2,       -- reads in a row
     MIN_GAP = 0.2,     -- two feeders (arrow 0.25 s, engine 0.25 s): one sample per 0.2 s
     UNDO = 20,         -- the ring of a target that doesn't latch goes this far past STUCK_R
-    ROOF = 4,          -- the walking map's kind of a roofed surface (Ground.lua: GROUND 1, ROAD 2, WATER 3, ROOF 4)
     stats = { samples = 0, arrived = 0, casts = 0 },
 }
 ns.Arrival = AR
@@ -48,75 +47,20 @@ local function Save()
 end
 
 -- ------------------------------------------------------------------ goal and player places
-local tightCache = setmetatable({}, { __mode = "k" })
+-- rooms that are a whole city: their goals are not "in a house"
+local CITY = { ["tb-city"] = true, ["uc-city"] = true, ["sw-city"] = true, ["if-city"] = true, ["org-city"] = true }
 
--- the goal's walking-map cell has only roofed surfaces (a hut, an inn, a cave)
-local function Roofed(t)
-    local G = ns.Ground
-    local c, wx, wy = Geo.World(t.map, t.x, t.y)
-    local M = c and G and G.raw[c] and G.Open(c)
-    if not M then return false end
-    local gx, gy = G.Cell(M, wx, wy)
-    local n = G.Count(M, gx, gy)
-    if not Num(n) or n < 1 then return false end
-    for l = 0, n - 1 do
-        if G.Kind(M, G.Spot(M, gx, gy, l)) ~= AR.ROOF then return false end
-    end
-    return true
-end
+-- the step's place is in a building or a cave (the route names it in `room`)
+local function Tight(t) return type(t.room) == "string" and not CITY[t.room] end
 
--- the goal's room of ours (a step's `room`, else the room its spot is in) and whether the goal is "tight" (in a
--- room that isn't a whole city, or roofed on the walking map). Cached per target table (a spot never moves).
-local function MapLoaded(t)
-    local G = ns.Ground
-    local cw = Geo.World(t.map, t.x, t.y)
-    return G ~= nil and cw ~= nil and type(G.raw[cw]) == "table"
-end
-function AR.GoalPlace(t)
-    local c = tightCache[t]
-    -- (worked out again only once the walking map of its continent came in)
-    if c and not (c.noMap and MapLoaded(t)) then return c.room, c.tight end
-    local SR = ns.SmartRoute
-    local room = type(t.room) == "string" and t.room or nil
-    if not room and SR and SR.RoomAt then room = SR.RoomAt(t.map, t.x, t.y, nil) end
-    local r = room and SR and SR.rooms and SR.rooms[room]
-    local tight = r and not r.grid and true or false
-    local roofed = false
-    if not tight then
-        local ok, v = pcall(Roofed, t)
-        roofed = ok and v == true
-        tight = roofed
-    end
-    c = { room = room, tight = tight, roofed = roofed, noMap = not MapLoaded(t) }
-    tightCache[t] = c
-    return room, tight
-end
-
--- your room (cached for MIN_GAP s: ArriveRadius is asked every frame by the arrow's Draw)
-local hereRoom = { at = -1 }
-function AR.PlayerRoom()
-    local now = Now()
-    if now - hereRoom.at < AR.MIN_GAP then return hereRoom.room end
-    local SR = ns.SmartRoute
-    local pm, px, py = Geo.Player()
-    local room
-    if pm and SR and SR.RoomAt then room = SR.RoomAt(pm, px, py, Co.Indoors and Co.Indoors()) end
-    hereRoom.at, hereRoom.room = now, room
-    return room
-end
-
--- a step's goal in a building / cave you are not in: true (StepTypes.ArriveRadius then drops its minimum)
+-- a step's goal in a building / cave while you are not indoors: true (StepTypes.ArriveRadius then drops its minimum)
 function AR.TightGoal(step)
-    if not (step and Num(step.map) and Num(step.x) and Num(step.y)) then return false end
-    local room, tight = AR.GoalPlace(step)
-    if not tight then return false end
-    if room and AR.PlayerRoom() == room then return false end
-    return true
+    return step ~= nil and Tight(step) and Co.Indoors() ~= true
 end
 
 -- STUCK_R for target t now, and whether it is the tight one
 function AR.Radius(t)
-    local _, tight = AR.GoalPlace(t)
+    local tight = Tight(t)
     local ind = Co.Indoors and Co.Indoors()
     -- (unknown indoors = the tight radius: never wider on a read we can't trust)
     if tight or ind ~= false then return math.max(AR.STUCK_TIGHT, Num(t.r) and t.r or 0), true end
@@ -126,22 +70,11 @@ function AR.Radius(t)
     return AR.STUCK_FOOT, false
 end
 
--- your floor differs from the goal's on the walking map (both known; the new arrow's own floor): true. Unknown =
--- false (the room / radius / aim guards still hold).
-local function OtherLevel(t)
-    local Ld = ns.Lead
-    if Ld and Ld.On and Ld.On() and Ld.state and Ld.state() then return Ld.OtherFloor(t) == true end
-    return false
-end
-AR.OtherLevel = OtherLevel
-
 -- the arrow aims at the goal itself (or it isn't leading this target: hidden, straight, another mode)
 local function AimDone(t)
     local A = ns.Arrow
     if not (A and A.target and Key(A.target) == Key(t) and A.frame and A.frame:IsShown()) then return true end
-    local v = A.via
-    if v and not v.turnGoal then return false end
-    return true
+    return A.via == nil
 end
 
 -- ------------------------------------------------------------------ the tracker
@@ -185,7 +118,6 @@ local function Blocked(t)
     local GS = ns.GameState
     if (GS and (GS.dead or GS.taxi)) or Co.Dead() or Co.OnTaxi() then return true end
     local A = ns.Arrow
-    if A and A.target and Key(A.target) == Key(t) and A.aboard ~= nil then return true end
     local R = ns.Ride
     if R and R.OnBoard and t.type == "ride" and R.OnBoard(t) then return true end
     return false
@@ -238,11 +170,7 @@ function AR.Sample(t)
     if Num(cur) and cur > 0 then c.runS = c.runS + dt end
     local ok = c.away and d <= R and now - c.bestAt >= AR.WINDOW and c.runS >= AR.RUN_S
     if ok then ok = AimDone(t) end
-    if ok then
-        local goalRoom = AR.GoalPlace(t)
-        ok = AR.PlayerRoom() == goalRoom
-    end
-    if ok then ok = not AR.OtherLevel(t) end
+    if ok then ok = not AR.TightGoal(t) end
     if not ok then c.hits = 0 return false end
     c.hits = c.hits + 1
     if c.hits >= AR.CONFIRM then

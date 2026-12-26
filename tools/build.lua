@@ -5,7 +5,7 @@
 -- generated .toc (LoadOnDemand, depends on AllinOneGuide), LICENSE and CREDITS.txt; plus the index
 -- AllinOneGuide\Data\KnownPacks.lua. The pack checker runs first; any error stops the build. Every compiled pack
 -- file must pass the T29 scan (plain data only, packlib ScanOutput). Same source, same bytes (LF line ends).
--- Also builds the smart arrow's connectors (packs-src\connectors\ -> AllinOneGuide\Routes\Connectors.lua,
+-- Also builds the smart arrow's connectors (packs-src\connectors\ -> tools\lib\Connectors.lua,
 -- tools\connectors.lua) and writes each step's connector room (`room`) into its row. The spawn spots
 -- (packs-src\spots\ -> AllinOneGuide\Routes\Spots.lua, tools\import\spots.lua) too. And the travel table (B3:
 -- packs-src\travel\travel.lua -> AllinOneGuide\Routes\Travel.lua, tools\import\travel.lua), whose flight masters
@@ -45,7 +45,7 @@ while i <= #argv do
         i = i + 1
     end
 end
--- the main addon's generated files (Routes\Connectors.lua, Routes\Spots.lua, Data\KnownPacks.lua): in the addon,
+-- the main addon's generated files (Routes\Spots.lua, Data\KnownPacks.lua): in the addon,
 -- or with --out under <out>\AllinOneGuide\
 local mainOut = opts.out and (opts.out .. "/" .. (opts.addon:match("([^/\\]+)$") or opts.addon)) or opts.addon
 if #opts.files == 0 then
@@ -260,14 +260,9 @@ end
 -- the index the guide reads without loading the folders -> <addon>\Data\KnownPacks.lua
 Out(mainOut .. "/Data/KnownPacks.lua", L.KnownPacks(folders, shippedHeaders))
 if not toc:find("Data\\KnownPacks.lua", 1, true) then print("NOTE add 'Data\\KnownPacks.lua' to the main .toc") end
--- smart arrow connectors -> <out>\Connectors.lua (tools\connectors.lua: its own checks; --check compares)
+-- connectors (doors, stairs, lifts) for the build tools -> tools\lib\Connectors.lua (tools\connectors.lua: its own checks; --check compares)
 do
-    if opts.out and not opts.check then
-        local dir = mainOut .. "/Routes"
-        if package.config:sub(1, 1) == "\\" then dir = dir:gsub("/", "\\") end
-        os.execute('mkdir "' .. dir .. '" 2>nul')
-    end
-    local code = PC.CC().Run({ addon = opts.addon, out = mainOut .. "/Routes/Connectors.lua", check = opts.check,
+    local code = PC.CC().Run({ addon = opts.addon, check = opts.check or opts.out ~= nil,
         exploits = opts.exploits })
     if code ~= 0 then failed = failed + 1 end
 end

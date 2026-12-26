@@ -125,14 +125,6 @@ S.schema = {
     { key = "nowScale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = false },
 
     { key = "arrow", scope = "char", kind = "bool", default = true, export = true, page = "arrow" },
-    { key = "arrowScale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = true, page = "arrow" },
-    { key = "arrowAlpha", scope = "char", kind = "number", default = 1, min = 0.3, max = 1, step = 0.1, export = true, page = "arrow" },
-    { key = "arrowClickThrough", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
-    -- basics batch P28: "both" = "120 yd · 0:17" (part C). (2026-12-11 arrow extras, the user: "All suggestions") the
-    -- default is "both" now: the distance + the arrival time while you close in. A saved "time" stays; "yards" was the
-    -- old default, so it was never saved and reads "both" now (a player who wants the distance only picks it again).
-    { key = "arrowUnit", scope = "account", kind = "choice", default = "both", choices = { "yards", "time", "both" }, export = true,
-        page = "arrow", choiceLabels = { yards = "CHOICE_DISTANCE", time = "CHOICE_TIME", both = "CHOICE_BOTH" } },
     -- basics batch P9: keep the arrow when the player hides the guide window (UI.ArrowAllowed, parts A + C)
     { key = "keepArrow", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
     -- v0.2.9: every shown distance in meters or yards; maths stays in yards. Basics batch Q11 ("Yards for everyone"):
@@ -141,18 +133,6 @@ S.schema = {
     { key = "distUnit", scope = "account", kind = "choice", default = "yards", choices = { "meters", "yards" }, export = true,
         page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
-    -- smart arrow: lead through doors, gates and paths (Engine\SmartRoute.lua); off = the straight arrow
-    -- (2026-12-07) the arrow mode: steady = the arrow leads the way, straight = the goal only. (2026-12-19: one arrow; an
-    -- old save's "walk" isn't a choice any more and reads as the default, the same arrow.)
-    -- smartArrow stays for older saves only: smartArrow off and no arrowMode saved reads straight (S.ArrowMode).
-    { key = "arrowMode", scope = "account", kind = "choice", default = "steady", choices = { "steady", "straight" },
-        export = true, page = "arrow", choiceLabels = { steady = "ARROW_MODE_STEADY", straight = "ARROW_MODE_STRAIGHT" } },
-    { key = "smartArrow", scope = "account", kind = "bool", default = true, export = true },
-    -- v0.3.1 P3 smart travel pick (Engine\TravelPick.lua): flights, boats, hearth / class teleport; off = no picks
-    { key = "smartTravel", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
-    -- (2026-12-11 corpse run, Engine\CorpseRun.lua) "Lead me back the way I came": as a ghost the arrow follows the
-    -- way you walked before you died; off = no trail kept, the corpse arrow plans as before
-    { key = "corpseTrail", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     { key = "huntPath", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     -- v0.3 spawn spots (Engine\Spots.lua): "auto" = the step's loop where it has one, the nearest spawn spot elsewhere;
     -- "spots" / "loops" = only that kind. huntPath off still turns both off (a saved off stays off).
@@ -246,22 +226,8 @@ function S.Set(key, value)
     S.pending[key] = nil
     local t = Store(d.scope)
     if value == d.default then rawset(t, key, nil) else rawset(t, key, value) end
-    -- (a mode picked: the old smart-arrow switch no longer turns it straight, S.ArrowMode)
-    if key == "arrowMode" then rawset(t, "smartArrow", nil) end
     ns.Bus.Fire("SettingsChanged", key, value)
     return true
-end
-
--- The arrow mode in use: the saved arrowMode; none saved and the old smart arrow switched off = "straight";
--- else the default ("steady").
-function S.ArrowMode()
-    local root = ns.DB and ns.DB.account
-    local t = type(root) == "table" and root.settings
-    if type(t) ~= "table" then return byKey.arrowMode.default end
-    local v = rawget(t, "arrowMode")
-    if v ~= nil and Valid(byKey.arrowMode, v) then return v end
-    if rawget(t, "smartArrow") == false then return "straight" end
-    return byKey.arrowMode.default
 end
 
 -- A change that waits for the end of combat says so in chat, once per fight (beta.3 fix: the control
@@ -330,7 +296,7 @@ end
 
 -- A number setting's value as shown next to its slider.
 function S.NumberText(d, v)
-    if d.key == "opacity" or d.key == "arrowAlpha" or d.key == "scale" or d.key == "arrowScale"
+    if d.key == "opacity" or d.key == "scale"
         or d.key == "modelScale" then
         return ("%d%%"):format(math.floor(v * 100 + 0.5))
     end

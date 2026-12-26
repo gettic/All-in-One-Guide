@@ -51,7 +51,7 @@ walk tracks of the NPCs our steps use (Data\Walkers.lua, numbers only).
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GPL-3.0.
 Some NPC positions, quest giver/turn-in ids, creature spawn areas
-(grid-snapped), city gate object positions (smart arrow), quest item
+(grid-snapped), city gate object positions (build tools), quest item
 and loot/vendor ids, model display ids, mob names (target button), item names
 (item pictures), quest levels and quest requirements
 (quest giver check), and
@@ -69,13 +69,13 @@ from the game client. (c) Blizzard Entertainment.
 Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
 GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
 walking grid (the floors, heights and steps of the Deathknell start crypt)
-for the smart arrow's stairs points; read with its own decoder, no code or
+for the build tools' stairs points; read with its own decoder, no code or
 files copied. Marked "spf" in the connector sources. Also used (2026-11-30):
 the taxi nodes, boat, zeppelin and Deeprun Tram routes, docks and
 timetables, lift and portal spots and zone regions of its v1.41.0 data
 (Data\Taxi.lua, Routes.lua, Transports.lua, Portals.lua, Zones.lua; its
 inputs: WoW Forever client tables via wago.tools as facts, CMaNGOS
-classic-db), as bare numbers in Routes\Travel.lua and the smart arrow's
+classic-db), as bare numbers in Routes\Travel.lua and the build tools'
 city connectors; names and path points dropped. Converted and changed by
 gettic, 2026-11-30. Also used (2026-12-03): the walking grid of its v1.49.2
 (read with its own decoder, at build time only) to find the walk round
@@ -83,20 +83,15 @@ fences, cliffs and water between route steps, also on several floors (city
 walks, crypts, lifts); only the resulting points (bare coordinates) ship, as
 the steps' walk points in the route files. The lift spots (Undercity, Thunder
 Bluff, Freewind Post, the Great Lift) were re-read from its v1.49.2
-Data\Transports.lua (2026-12-03), as bare numbers in the smart arrow's
+Data\Transports.lua (2026-12-03), as bare numbers in the build tools'
 connectors. The landing spots of Teleport: Moonglade and the mage city
 teleports come from its v1.49.2 Data\Teleports.lua (2026-12-03), as bare
-numbers (map percent) in Engine\TravelPick.lua; its zone regions (v1.49.2
+numbers (map percent) in tools\lib\TravelPick.lua; its zone regions (v1.49.2
 Data\Zones.lua) are used by the build tools only. Also used (2026-12-03):
 the road cover of its v1.49.2 Data\RoadCells.lua (read at build time only),
 so the walks and spawn spot walks follow a road where it leads the same
-way; only the resulting points (bare coordinates) ship. Also used
-(2026-12-04): the walking map in the AllinOneGuide_WalkMap addon is made
-from its v1.49.2 walking grid, ceiling data and road cover by
-tools\import\walkmap.lua (one walking layer per continent: which cells can
-be walked, which are under a roof, water or road, and which steps join
-them), converted and changed by gettic; the smart arrow plans the walk on it
-live. No SPF code ships.
+way; only the resulting points (bare coordinates) ship.
+No SPF code ships.
 
 Polestar (https://github.com/fitzforge/polestar), GPL-3.0-or-later, by
 Fitz: its reviewed list of road ground textures, which Shortest Path

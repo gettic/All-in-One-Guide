@@ -327,17 +327,6 @@ local function Info(st, map, x, y)
     local p = st.pts[st.i]
     local info = { via = true, hunt = true, point = p, hint = Hint(st), color = "arrowHunt", index = st.i, n = st.n,
         route = st.pts }
-    -- (2026-12-21, Gordo's track 45.0,55.2: 93 yd straight at the track's point, into a wall the map knows) a person's
-    -- track is walked by the smart arrow's way to each point, as the hunts' camps are (Engine\Spots.lua Info)
-    local SR = ns.SmartRoute
-    if st.walker and SR and SR.Aim and SR.On() and Num(map) then
-        local ok, a, v = ns.Errors.Call("smartarrow", SR.Aim, p, map, x, y)
-        if ok and a and v then
-            info.point, info.way, info.goalYards = a, v, v.goalYards
-            if not H.inCombat and v.hint then info.hint = ns.U.Fill(ns.L.SPOT_VIA, { spot = info.hint, way = v.hint }) end
-            return a, info
-        end
-    end
     return p, info
 end
 

@@ -427,23 +427,6 @@ function ST.ModelParts()
     }
 end
 
--- The arrow is its own frame (only up while a step has a spot): checked on its own.
-function ST.ArrowParts()
-    local A = ns.Arrow or {}
-    return {
-        { name = "arrow", obj = A.frame, opt = true, shownOnly = true },
-        { name = "arrow.tex", obj = A.tex, opt = true, shownOnly = true, artSelf = true },
-        { name = "arrow.ring", obj = A.arrived, opt = true, shownOnly = true, artSelf = true },
-        -- (2026-12-11 arrow extras) the arrived look's centre dot and its one ripple (the "Goal:" line is gone)
-        { name = "arrow.dot", obj = A.dot, opt = true, shownOnly = true, artSelf = true },
-        { name = "arrow.ripple", obj = A.ripple, opt = true, shownOnly = true, artSelf = true },
-        -- (look polish) the plain ring that breathes over a ring art with its own tick (flag.arrivedHasTick)
-        { name = "arrow.breath", obj = A.breath, opt = true, shownOnly = true, artSelf = true },
-        -- smart arrow: the way line (what it leads to, "+2" when more stops follow)
-        { name = "arrow.via", obj = A.viaText, opt = true, shownOnly = true },
-    }
-end
-
 -- ---------------------------------------------------------------------------
 -- Basics batch (part D, 2026-12-11): one line each for the peek
 -- rows, the warning line, the level chip, the arrow's distance unit, the key bindings, the settings search and the
@@ -550,29 +533,6 @@ ST.BASICS[#ST.BASICS + 1] = { label = "level chip", fn = function(h)
                 if RawText(l) then h.Problem("level chip: " .. k .. " tip line " .. tostring(l)) end
             end
         end
-    end
-end }
-
--- P28: the arrow's unit is one of its choices ("both" too); the distance text it gives has no raw token.
-ST.BASICS[#ST.BASICS + 1] = { label = "arrow unit", fn = function(h)
-    h.Count()
-    local S, L, A = ns.Settings, ns.L, ns.Arrow
-    local d = S.byKey and S.byKey.arrowUnit
-    local unit = S.Get("arrowUnit")
-    if d and d.choices then
-        local ok, both = false, false
-        for _, c in ipairs(d.choices) do
-            if c == unit then ok = true end
-            if c == "both" then both = true end
-        end
-        if not ok then h.Problem("arrow unit: saved " .. tostring(unit) .. " is no choice") end
-        if not both then h.Problem("arrow unit: no \"both\" choice") end
-    end
-    local fill = tostring(L.ARROW_BOTH or "")
-    if not (fill:find("{dist}", 1, true) and fill:find("{time}", 1, true)) then h.Problem("arrow unit: ARROW_BOTH lacks {dist} / {time}") end
-    if A and A.DistanceText then
-        local t = A.DistanceText(120)
-        if RawText(t) then h.Problem("arrow unit: " .. tostring(unit) .. " gives " .. tostring(t)) end
     end
 end }
 
@@ -791,12 +751,6 @@ local function CheckPerf()
     if lod > 0 then Problem("PERF", "modules", lod .. " loaded at login") end
     -- nothing runs per frame while hidden
     Count()
-    local A = ns.Arrow
-    if A and A.frame then
-        local st, shown = Read(A.frame, "IsShown")
-        local s2, script = Read(A.frame, "GetScript", "OnUpdate")
-        if st == "ok" and s2 == "ok" and not shown and script ~= nil then Problem("PERF", "arrow", "OnUpdate while hidden") end
-    end
     local w = Win()
     if w then
         Count()
@@ -817,14 +771,6 @@ local function CheckPerf()
     if acc > BUDGET.accKB * 1024 * SLACK then Problem("PERF", "account save", ("%d KB"):format(math.floor(acc / 1024))) end
     Count()
     if char > BUDGET.charKB * 1024 * SLACK then Problem("PERF", "char save", ("%d KB"):format(math.floor(char / 1024))) end
-end
-
--- The arrow turns with SetRotation (else the 8-argument SetTexCoord fallback is used).
-local function CheckRotation()
-    Count()
-    local tex = (ns.Arrow and ns.Arrow.tex) or (ns.UI and ns.UI.title and ns.UI.title.logo)
-    if type(tex) ~= "table" then return Skip("SetRotation", "(no texture yet)") end
-    if type(tex.SetRotation) ~= "function" then Problem("API", "Texture:SetRotation", "missing (texcoord fallback used)") end
 end
 
 -- The font draws æøå: a string of them must be about as wide as "aoa" (a font without them draws
@@ -922,7 +868,6 @@ local function StepMain()
     if run.ui then
         CheckGroup(ST.MainParts())
         CheckGroup(ST.ButtonParts())
-        CheckGroup(ST.ArrowParts())
         CheckGroup(ST.NpcParts())
         CheckGroup(ST.ModelParts())
         Guard("letters", CheckLetters)
@@ -1046,7 +991,6 @@ function ST:Start(mode)
     Guard("theme", CheckTheme)
     Guard("locale", CheckLocale)
     Guard("perf", CheckPerf)
-    Guard("rotation", CheckRotation)
     -- checks added by later modules (API, Gear Set link, atlases ...)
     local h = { Count = Count, Problem = Problem, Skip = Skip, Info = Info }
     for _, c in ipairs(ns.SelfChecks) do Guard(c.label, c.fn, h) end
