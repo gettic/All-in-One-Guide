@@ -3,7 +3,7 @@
 
 local ADDON_NAME, ns = ...
 
-GGA = { version = "0.3.1" }
+GGA = { version = "0.3.2" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -190,7 +190,18 @@ local function setTestTarget(map, x, y, title)
     end
 end
 
+-- Distances are yards everywhere in GGA. Only the text on screen can be meters.
+function ns.DistanceText(yards)
+    if ns.db.meters then return string.format("%d m", yards * 0.9144) end
+    return string.format("%d yd", yards)
+end
+
 local commands = {}
+
+function commands.units()
+    ns.db.meters = not ns.db.meters
+    say(ns.db.meters and "Distances are in meters." or "Distances are in yards.")
+end
 
 function commands.test()
     local map, x, y = ns.PlayerMapPosition()
@@ -228,7 +239,7 @@ function commands.status()
     local status = GGA:GetStatus()
     local text = status.message or status.state
     if status.distance then
-        text = string.format("%s, %d yards to %s", status.state, status.distance, status.title)
+        text = string.format("%s, %s to %s", status.state, ns.DistanceText(status.distance), status.title)
     end
     say(text)
 end
@@ -277,11 +288,11 @@ SlashCmdList.GGA = function(input)
     if command then
         command(rest)
     else
-        say("/gga test, go X Y, clear, status, lock, size 50-200, fade 20-100, checks, reset")
+        say("/gga test, go X Y, clear, status, lock, size 50-200, fade 20-100, units, checks, reset")
     end
 end
 
-local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false }
+local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false, meters = false }
 
 function ns.FillDefaults()
     for key, value in pairs(defaults) do

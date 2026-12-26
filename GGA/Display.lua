@@ -18,6 +18,8 @@ arrow:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Arrow.tga")
 
 local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOP", frame, "BOTTOM", 0, -4)
+title:SetWidth(220)
+title:SetMaxLines(2) -- long titles wrap once, then end in "..."
 
 local detail = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 detail:SetPoint("TOP", title, "BOTTOM", 0, -2)
@@ -88,7 +90,7 @@ local function update()
 
     arrow:SetRotation(result.rotation)
     arrow:Show()
-    detail:SetText(string.format("%d yd", result.distance))
+    detail:SetText(ns.DistanceText(result.distance))
 end
 
 local elapsedTotal = 0

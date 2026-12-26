@@ -2,7 +2,7 @@
 ## Title: Gettic's Guide Arrow
 ## Notes: An arrow that guides you to the next spot, outdoors and in dungeons. Other addons can tell it where to point.
 ## Author: Gettic
-## Version: 0.3.1
+## Version: 0.3.2
 ## SavedVariables: GGADB, GGAChecks
 
 Core.lua
