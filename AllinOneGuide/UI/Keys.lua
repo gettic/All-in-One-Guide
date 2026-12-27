@@ -31,8 +31,7 @@ Ky.ACTIONS = {
         if not ns.Engine.Undo() then ns.Print(ns.L.UNDO_NONE) end
     end,
     small = function() ns.Settings.Set("small", not ns.Settings.Get("small")) end,
-    -- the arrow at the next step; pressed again: back to the current step. Also brings back an arrow hidden
-    -- "until the next step" (Q3, the arrow's A.ShowAgain when the arrow part has it).
+    -- the arrow at the next step; pressed again: back to the current step
     arrownext = function() Ky.ArrowNext() end,
     guides = function()
         if ns.Hub and ns.Hub.Available() and ns.Hub.IsShown() then ns.Hub.Close() return end
@@ -43,8 +42,7 @@ Ky.ACTIONS = {
 -- P21 "point the arrow at the next step": the same as the arrow menu's "Point at the next step" (a manual "show"
 -- waypoint at the model's next row); a second press clears it (back to the current step).
 function Ky.ArrowNext()
-    local A, WP = ns.Arrow, ns.Waypoint
-    if A and A.ShowAgain and A.hiddenFor and A.target == A.hiddenFor then A.ShowAgain() return "again" end
+    local WP = ns.Waypoint
     if not WP then return nil end
     if Ky.nextShown and WP.targets.show == Ky.nextShown then
         Ky.nextShown = nil

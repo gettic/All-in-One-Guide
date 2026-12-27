@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Travel sweep (v0.3.1 P3, report only): over every walking leg of the shipped routes, where would the arrow's
--- travel pick (Engine\TravelPick.lua) say a flight / boat / hearth / class teleport is faster? Prints one line per
+-- travel pick (tools\lib\TravelPick.lua) say a flight / boat / hearth / class teleport is faster? Prints one line per
 -- pack and a total; --out <file> writes the legs (tab-separated). Also checks TravelPick's islands against the baked
 -- walks: a walk from one land to another means an island outline is wrong (exit 1).
 -- Run (from the repository folder; reads the compiled routes, so build first):

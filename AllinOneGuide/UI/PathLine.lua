@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Path line (2026-11-25): the arrow's way as a dotted trail on the world map and the
--- minimap: player -> the smart arrow's door / cave / gate points still ahead -> the goal (the whole route; a
--- straight line when there is no route; while Engine\HuntPath.lua leads round a step's loop, the loop from its
+-- minimap: player -> the goal, straight (while Engine\HuntPath.lua leads round a step's loop, the loop from its
 -- current point round to it again). Display only: no mouse on any dot, nothing clicks or moves for you.
 -- World map: our own data provider (AddDataProvider only, like UI\Pins.lua) with one holder frame on the canvas
 -- and pooled dot textures, counter-scaled so dots and gaps keep their screen size at any map zoom. Minimap: one
@@ -41,26 +40,15 @@ PL.WorldOn, PL.MiniOn = WorldOn, MiniOn
 local function Target()
     local A = ns.Arrow
     local t = A and A.target
-    if not t or (A.hiddenFor ~= nil and A.hiddenFor == t) then return nil end
+    if not t then return nil end
     if not (ns.UI and ns.UI.IsShown and ns.UI.IsShown()) then return nil end
     return t, A.source
 end
 PL.Target = Target
 
--- v0.3.1 P3: while the travel pick leads to a flight master / dock first, the trail goes there (not across the sea).
-local function Goal(t)
-    local TP = ns.TravelPick
-    return (t and TP and TP.AimFor(t)) or t
-end
-PL.Goal = Goal
-
--- The points after the player: the smart route's points still ahead (its last one is the goal), or the goal
--- alone (smart arrow off, "point straight", no route for this target yet).
+-- The points after the player: the round of mob spots still ahead, or the goal alone.
 local ahead = {}
 local function Ahead(t)
-    t = Goal(t)
-    local SR = ns.SmartRoute
-    local st = SR and SR.state
     for k = #ahead, 1, -1 do ahead[k] = nil end
     ahead.roundFrom = nil
     -- hunt path (v0.3): while the arrow leads round a step's loop, the trail is that loop from the current point;
@@ -71,10 +59,7 @@ local function Ahead(t)
         ahead.roundFrom = loop.roundFrom
         return ahead
     end
-    if SR and SR.On() and SR.straightFor ~= t and st and st.target == t and type(st.route) == "table" and st.i then
-        for k = st.i, #st.route do ahead[#ahead + 1] = st.route[k] end
-    end
-    if #ahead == 0 then ahead[1] = t end
+    ahead[1] = t
     return ahead
 end
 
@@ -84,26 +69,16 @@ local function RouteKey(t)
     if t == nil then return NONE, 0 end
     local H = ns.Hunt
     if H and H.Active(t) then return H.RouteKey() end   -- a loop or (v0.3) the spawn spot list
-    t = Goal(t)
-    local SR = ns.SmartRoute
-    local st = SR and SR.state
-    local on = SR and SR.On() and SR.straightFor ~= t and st and st.target == t
-    return on and st.route or t, on and st.i or 0
+    return t, 0
 end
 
--- The arrow polls SmartRoute while it is shown; while it isn't (world map open, arrow off) we poll it ourselves
--- at the arrow's rate, so the route still moves on as you walk through a door.
+-- UI\Arrow.lua reads the round of mob spots while the arrow shows; while it doesn't (world map open, arrow off) this
+-- does, so the round still moves on.
 local function Poll(t, pm, px, py)
-    local A, SR = ns.Arrow, ns.SmartRoute
-    if not SR or (A and A.frame and A.frame:IsShown()) then return end
-    -- v0.3.1 P6: no route work on a flight (the arrow is hidden for it; the route is planned again on landing)
-    if Co.OnTaxi and Co.OnTaxi() then return end
+    local A = ns.Arrow
+    if A.frame:IsShown() or Co.OnTaxi() then return end
     PL.polls = PL.polls + 1
-    if ns.Hunt then
-        local ok, _, v = ns.Errors.Call("huntpath", ns.Hunt.Aim, t, pm, px, py, A and A.source)
-        if ok and v then return end
-    end
-    ns.Errors.Call("smartarrow", SR.Aim, Goal(t), pm, px, py)
+    ns.Errors.Call("huntpath", ns.Hunt.Aim, t, pm, px, py, A.source)
 end
 
 -- Player + the points ahead (map points), or nil when there is no trail to show.
@@ -625,7 +600,7 @@ function PL.DrawMini()
 end
 
 -- ------------------------------------------------------------------ keeping it current
--- One look: the own SmartRoute poll (every POLL s while the arrow doesn't poll), the minimap when a reading or
+-- One look: the own look at the mob spots (every POLL s while the arrow is hidden), the minimap when a reading or
 -- the route changed, the open world map when the player or the route changed (at most every POLL s).
 -- Returns true when something was placed again.
 local sincePoll, sinceWorld = 0, 0
@@ -636,7 +611,7 @@ function PL.Check(elapsed)
     sincePoll, sinceWorld = sincePoll + elapsed, sinceWorld + elapsed
     local t = Target()
     if not t then
-        -- the target went away without a bus event (arrow menu "Hide until the next step"): drop the dots and
+        -- the target went away without a bus event (cleared elsewhere): drop the dots and
         -- stop the driver; the next target comes with StepChanged / WaypointChanged (Refresh starts it again)
         ClearMini()
         for k in pairs(last) do last[k] = nil end
@@ -765,7 +740,7 @@ local function Later() ns.Errors.Call("pathline", PL.Refresh) end
 ns.Bus.On("Login", PL, function()
     PL.AttachWorld()
     for _, ev in ipairs({ "StepChanged", "WaypointChanged", "WindowToggled", "ZoneChanged", "LookChanged",
-        "SmartRouteChanged", "HuntChanged", "WorldMapShown", "WorldMapHidden" }) do
+        "HuntChanged", "WorldMapShown", "WorldMapHidden" }) do
         ns.Bus.On(ev, PL, Later, "pathline", 95)
     end
     ns.Bus.On("CombatEnded", PL, function()
@@ -775,7 +750,7 @@ ns.Bus.On("Login", PL, function()
         end
     end, "pathline", 95)
     ns.Bus.On("SettingsChanged", PL, function(_, key)
-        if key == "pathMap" or key == "pathMinimap" or key == "smartArrow" or key == "arrowMode" or key == "arrow" then Later() end
+        if key == "pathMap" or key == "pathMinimap" or key == "arrow" then Later() end
     end, "pathline", 95)
     Later()
 end, "pathline", 86)

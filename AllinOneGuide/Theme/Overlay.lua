@@ -26,7 +26,6 @@ Ov.HC = {
     ["color.title"] = { "#FFFFFF", 1 },
     ["color.text.dim"] = { "#C9D1DB", 1 },
     ["color.note"] = { "#C9D1DB", 1 },   -- the step note line, readable on the darker panel
-    ["color.viaPlus"] = { "#D3D9E1", 1 },   -- (2026-12-11) the arrow's "+2", a step brighter like text.dim
     ["color.done"] = { "#B4BDC8", 1 },
     ["color.stepNumber"] = { "#B4BDC8", 1 },
     ["color.counter"] = { "#D3DAE3", 1 },
@@ -45,12 +44,6 @@ Ov.HC = {
 }
 
 Ov.CB = {
-    ["color.arrowAhead"] = { "#3D8BFF", 1 },
-    ["color.arrowSide"] = { "#D9DEE5", 1 },
-    ["color.arrowBehind"] = { "#FF9F1C", 1 },
-    ["color.arrived"] = { "#3D8BFF", 1 },
-    ["color.arrivedText"] = { "#8AB8FF", 1 },
-    ["color.arrowExact"] = { "#A8D0FF", 1 },   -- (2026-12-11) dead ahead: a lighter blue
     ["color.goalDone"] = { "#5AA2FF", 1 },
     ["color.goalDoneBox"] = { "#1C3F73", 1 },
     ["color.goalDoneEdge"] = { "#3D8BFF", 1 },

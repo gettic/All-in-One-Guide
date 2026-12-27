@@ -196,11 +196,7 @@ function R.Compute(step, guide, now)
         return "far"
     end
     local dDock = dock and Geo.Distance(pm, px, py, dock.map, dock.x, dock.y)
-    -- (round 20) still led up a tower's ramp to a dock on its top: not at the dock yet (2-D it is right over you)
-    -- (2026-12-19) from the new arrow's floors (Engine\LeadRide.lua); the old search is gone
-    local LRd = ns.LeadRide
-    local climbing = not st.atDock and LRd and LRd.Leads() and LRd.Climbing(step) or false
-    if dDock and not climbing and dDock <= (dock.r or R.DOCK_R) + (st.atDock and R.DOCK_SLACK or 0) then
+    if dDock and dDock <= (dock.r or R.DOCK_R) + (st.atDock and R.DOCK_SLACK or 0) then
         st.atDock, st.since = true, st.since or now
         st.board, st.boardAt, st.onFoot = nil, nil, nil
         return "dock"

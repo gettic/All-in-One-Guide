@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 ## Interface: 16001
 ## Title: All-in-One Guide
-## Notes: Leveling guide with one guide window and a waypoint arrow.
+## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
 ## Version: 0.3.1-beta.20
-## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuidePlayDB
+## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
 ## X-License: GPL-3.0-or-later
@@ -68,17 +68,6 @@ Engine\Waits.lua
 Engine\Ride.lua
 Engine\Reminders.lua
 Engine\Waypoint.lua
-Engine\CorpseRun.lua
-Engine\Ground.lua
-Engine\Footing.lua
-Engine\Walk.lua
-Engine\Lead.lua
-Engine\LeadCity.lua
-Engine\LeadRide.lua
-Engine\LeadGhost.lua
-Engine\SmartRoute.lua
-Engine\TravelPick.lua
-Engine\LeadCross.lua
 Engine\Arrival.lua
 Engine\Walkers.lua
 Engine\HuntPath.lua
@@ -91,7 +80,6 @@ Engine\LostQuest.lua
 Engine\StartAt.lua
 Engine\FirstAid.lua
 Link\GearSet.lua
-Routes\Connectors.lua
 Routes\Spots.lua
 Routes\Travel.lua
 Theme\Theme.lua
@@ -109,6 +97,12 @@ UI\Rows.lua
 UI\Window.lua
 UI\OptionalBox.lua
 UI\TickBox.lua
+GGA\Core.lua
+GGA\Outdoor.lua
+GGA\Dungeon.lua
+GGA\Paths.lua
+GGA\Display.lua
+GGA\Checks.lua
 UI\Arrow.lua
 UI\DoneSound.lua
 UI\StepButton.lua
@@ -138,6 +132,5 @@ UI\NpcHelper.lua
 UI\TooltipStep.lua
 Core\Conflicts.lua
 Dev\Recorder.lua
-Dev\PlayRec.lua
 SelfTest\SelfTest.lua
 Core\Boot.lua

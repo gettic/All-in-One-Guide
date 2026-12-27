@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 gettic
 # Builds the guide packs: packs-src\*.lua -> AllinOneGuide\Routes\*.lua (readable rows), after the pack checker,
-# and the smart arrow's connectors: packs-src\connectors\*.lua -> AllinOneGuide\Routes\Connectors.lua.
+# and the smart arrow's connectors: packs-src\connectors\*.lua -> tools\lib\Connectors.lua.
 # Needs LuaJIT (https://luajit.org) as `luajit` on the PATH, or -LuaJit <path to luajit.exe>.
 # Run from anywhere:  powershell -NoProfile -File tools\build.ps1 [-Check] [-Words <file>] [-Out <folder>] [-All]
 #   -Check   write nothing; fail when a compiled file is out of date

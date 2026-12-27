@@ -11,8 +11,6 @@ ns.Media = Md
 -- Files (width, height in pixels: the raw texture budget is counted from these).
 Md.FILES = {
     glyphs = { w = 256, h = 256 },
-    arrow = { w = 128, h = 128 },
-    arrived = { w = 128, h = 128 },
     logo_64 = { w = 64, h = 64 },
     -- v0.2 (art agent, 2026-11-25)
     frames = { w = 128, h = 64 },
@@ -62,7 +60,7 @@ Md.SLOT_FILE = { ["glyph.btn.grip"] = "glyphs2", ["glyph.btn.attach"] = "glyphs2
     ["glyph.step.boat"] = "glyphs3", ["glyph.step.zeppelin"] = "glyphs3", ["glyph.step.tram"] = "glyphs3" }
 Md.GRIDS = { glyphs = 8, glyphs2 = 1, glyphs3 = 1 }
 -- Whole-file textures.
-Md.WHOLE = { ["tex.arrow"] = "arrow", ["tex.arrived"] = "arrived", ["tex.logo"] = "logo_64",
+Md.WHOLE = { ["tex.logo"] = "logo_64",
     ["tex.minimap"] = "minimap" }
 -- Regions of other files: key -> { file, l, r, t, b } (frames.tga, MANIFEST "frames.tga regions").
 Md.REGIONS = {

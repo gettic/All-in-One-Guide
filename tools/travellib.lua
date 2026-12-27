@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- The v0.3.1 P3 travel pick on routes, offline (tools\travelsweep.lua, packcheck's travel WARN): runs the addon's own
--- Engine\TravelPick.lua (TP.Best) over every walking leg (tools\walklegs.lua) with what the route itself has done so
+-- tools\lib\TravelPick.lua (TP.Best) over every walking leg (tools\walklegs.lua) with what the route itself has done so
 -- far: flight paths learnt (getfp / fly steps, the pack's knownNodes), the inn bound (sethearth), the hearthstone
 -- used (hearth steps, with a rough clock), Teleport: Moonglade on druid steps. World positions come from
 -- tools\data\zoneregions.lua (zone map regions, from Shortest Path Forever's Data\Zones.lua, GPL-3.0-or-later).
@@ -42,7 +42,7 @@ local ns = {
     L = setmetatable({}, { __index = function(_, k) return k end }),
 }
 do
-    assert(loadfile(repo .. "/AllinOneGuide/Engine/TravelPick.lua"))("AllinOneGuide", ns)
+    assert(loadfile(repo .. "/tools/lib/TravelPick.lua"))("AllinOneGuide", ns)
     local tchunk = loadfile(repo .. "/AllinOneGuide/Routes/Travel.lua")
     if tchunk then tchunk("AllinOneGuide", ns) end
 end

@@ -728,7 +728,7 @@ function PC.LandsCheck(r, Err)
 end
 
 -- v0.3.1 P3 (WARN, for the route-writer): legs the route walks where the arrow's travel pick (tools\travellib.lua,
--- the addon's own Engine\TravelPick.lua) finds a known flight / hearth / boat / class teleport clearly faster, or no
+-- tools\lib\TravelPick.lua) finds a known flight / hearth / boat / class teleport clearly faster, or no
 -- walking way at all. Only the pack's own flight paths count (getfp / fly steps, knownNodes); nil = skipped quietly
 -- (no tools\data\zoneregions.lua or no Routes\Travel.lua).
 local TLmod
@@ -1307,11 +1307,6 @@ function PC.Main(argv)
             if opts.verbose then print(string.format("%s: %d steps, grind %d, zone changes %d, returns %d, backtracks %d, long texts %d, texts not starting with a verb %d, route warnings %d, npc warnings %d, travel %%: %s",
                 f, rep.steps, rep.grind, rep.zoneChanges, rep.returns, rep.backtracks, rep.long, rep.style, #(rep.lint or {}), #(rep.npc or {}), table.concat(travel, " "))) end
         end
-    end
-    -- (tos B9) the live arrow's walking map leaves every known exploit place out (tools\import\walkmap.lua)
-    for _, e in ipairs(PC.PH().WalkMapCheck(exploits, "AllinOneGuide_WalkMap")) do
-        print("ERROR " .. e)
-        total = total + 1
     end
     if not opts.verbose then
         local TL = assert(loadfile(Here("textlint.lua")))("--lib", toolsDir)

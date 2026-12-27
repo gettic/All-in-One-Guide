@@ -641,8 +641,6 @@ function Guide:PassedIt()
         and not s.quest and s.map and s.x and s.y) then return false end
     if self.reached[s.id] or GS.dead or GS.taxi or ns.Compat.OnTaxi() then return false end
     if ns.Ride and ns.Ride.OnBoard and ns.Ride.OnBoard(s) then return false end
-    local A = ns.Arrow
-    if A and A.target == s and A.aboard ~= nil then return false end
     local n
     for j = self.pos + 1, math.min(self:Count(), self.pos + Guide.AHEAD_RAW) do
         local t = self:Step(j)
