@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.1" }
+GGA = { version = "0.5.2" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -64,9 +64,11 @@ function ns.Routes()
 end
 
 -- Points the arrow at one place outdoors.
--- target = { map, x, y (0 to 100), title, arrive (yards), onArrive, keep }
+-- target = { map, x, y (0 to 100), title, arrive (yards), onArrive, keep, open }
 -- The target goes away on arrival. With keep = true it remains, showing "You're here",
 -- until the owner sets another or clears it. onArrive runs once either way.
+-- open = true is for a place on open ground, such as a mob spot: outdoors the arrow then
+-- follows ways walked before only when they are not much longer than the straight line.
 -- Returns true, or nil and a reason.
 function GGA:SetTarget(owner, target)
     if not isOwner(owner) then
@@ -97,6 +99,7 @@ function GGA:SetTarget(owner, target)
         arrive = arrive,
         onArrive = target.onArrive,
         keep = target.keep and true or false,
+        open = target.open and true or false,
         -- The world position is worked out when the arrow first needs it, because the
         -- game may not have it ready right after login.
         map = target.map,

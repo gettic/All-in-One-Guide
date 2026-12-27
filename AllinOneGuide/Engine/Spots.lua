@@ -55,6 +55,10 @@ local SP = {
     SLOW_S = 30,         -- s of walking (+ the camp's distance / SLOW_YPS) on one camp at most = skipped
     SLOW_YPS = 4,
     MOVED = 0.5,         -- yards a poll: walking (the stuck clocks only run while you walk)
+    EXACT_R = 15,        -- yards: a step with a circle this small and no mob of its own names one exact thing ...
+    EXACT_FAR = 120,     -- ... the places known for its quest that all lie farther than this from it are others' ...
+    EXACT_WAIT = 20,     -- s ... so you get this long there before the hunt starts ...
+    THING_YD = 8,        -- yards: a thing to pick up counts as reached this close (you have to walk right up to it)
     SKIP_KEEP = 300,     -- s a skipped camp (or one the arrow left without you reaching it) stays out of the plan
     RECENT = 5,          -- the last camps led to: none of them leads again while another camp is open ...
     FAR_X = 1.5,         -- ... about as near: within FAR_X x + FAR_YD yd of the nearest open one
@@ -319,6 +323,7 @@ function SP.For(t)
     local camps
     if #list > 0 then camps = Camps(Kept(list, SP.tours[key]), t.map, key, b and 0 or nil) end
     if camps and camps[1] then camps.tourKey = key end
+    for _, c in ipairs(camps or {}) do c.thing = c.spots[1].mob < 0 end
     if b and camps and camps[1] then
         camps.brought, camps.broughtId = b, bid
         for _, c in ipairs(camps) do c.brings = true end
@@ -1665,6 +1670,29 @@ local function OnFloor(c, pwx, pwy)
     return false
 end
 
+-- A step at one exact place (a small circle, its mobs only looked up by quest). True while the step's own place leads:
+--   * for one objective of the quest (one stone to touch, one tablet to read): always, the others have their own steps;
+--   * every place known for the quest is far from it: until you stood there for EXACT_WAIT.
+local function OwnPlaceOnly(t)
+    return not (Num(t.npc) or Num(t.targetNpc) or t.standIn) and Num(t.r) and t.r <= SP.EXACT_R
+end
+
+local function OwnPlaceFirst(st, t, sd, now)
+    if not st.spot or not OwnPlaceOnly(t) then return false end
+    if t.obj then return true end
+    if st.ownFar == nil then
+        local near = math.huge
+        for _, c in ipairs(st.spots) do
+            for _, s in ipairs(c.spots) do near = math.min(near, Yards(st.spot, s) or math.huge) end
+        end
+        st.ownFar = near
+    end
+    if st.ownFar <= SP.EXACT_FAR then return false end
+    if SP.lead and SP.lead.key == st.key then return false end   -- (the hunt had started before a /reload)
+    if sd and sd <= SP.ARRIVE then st.ownAt = st.ownAt or now end
+    return st.ownAt == nil or now - st.ownAt < SP.EXACT_WAIT
+end
+
 function SP.Aim(t, map, x, y)
     local camps = SP.For(t)
     if not camps then
@@ -1748,7 +1776,7 @@ function SP.Aim(t, map, x, y)
     -- camp you are at (two camps' spots may both be within reach)
     for at = 1, #st.spots do
         local c = st.spots[at]
-        if not c.place and reach[at] and reach[at] <= SP.ARRIVE and not SP.Cleared(c) and (reach[at] <= SP.ONLY_YD or not OnlyThere(st, at))
+        if not c.place and reach[at] and reach[at] <= (c.thing and SP.THING_YD or SP.ARRIVE) and not SP.Cleared(c) and (reach[at] <= SP.ONLY_YD or not OnlyThere(st, at))
             and OnFloor(c, pwx, pwy) then
             Clear(c)
             SP.skipped[c.id], SP.left[c.id] = nil, nil
@@ -1768,7 +1796,9 @@ function SP.Aim(t, map, x, y)
     if not st.active then
         if not st.spot and Num(t.x) and Num(t.y) then st.spot = { map = t.map, x = t.x, y = t.y } end
         local sd = st.spot and Yards(player, st.spot)
-        local r = Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS
+        -- (never smaller than ARRIVE: the arrow says you are there up to 15 yd off, and stood still at a 10 yd circle)
+        local r = math.max(Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS, SP.ARRIVE)
+        if OwnPlaceFirst(st, t, sd, now) then return nil end
         local li, la = Resume(st, player)
         if not ((sd and sd <= r) or near <= SP.ACTIVE or li) then return nil end
         if SP.inCombat then return nil end   -- no new target in combat

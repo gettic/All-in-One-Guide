@@ -69,6 +69,7 @@ local function Send(aim, hunt)
         map = aim.map, x = aim.x * 100, y = aim.y * 100, title = title,
         arrive = hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
         keep = true,
+        open = hunt ~= nil,
         -- a round of mob spots plays no sound at each spot
         onArrive = not hunt and PlayArrived or nil,
     })
