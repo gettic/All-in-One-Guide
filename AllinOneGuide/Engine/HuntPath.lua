@@ -410,7 +410,7 @@ function H.Aim(t, map, x, y, source)
     if not st.active then
         if not st.spot and Num(t.x) and Num(t.y) then st.spot = { map = t.map, x = t.x, y = t.y } end
         local spot = st.spot and Yards(player, st.spot)
-        local r = Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS
+        local r = math.max(Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS, ns.Spots.ARRIVE)
         if (spot and spot <= r) or near <= st.r + H.ENTER then
             local l = H.lead
             H.lead = nil

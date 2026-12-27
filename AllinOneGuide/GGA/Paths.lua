@@ -48,6 +48,8 @@ local SAME_FLOOR = 9      -- those points are on one floor when the walk between
 local TOGETHER = 10       -- outdoors, two ways this close to each other lead the same way
 local OFF_TRAIL = 3       -- how much worse ground nobody walked counts
 local TOO_FAR = 2.5       -- a way longer than this times the straight line is not used
+local OPEN_FAR = 1.4      -- the same for a target on open ground, such as the next mob spot
+local TURN_BACK = 25      -- yards along such a way after which it must not have led away from the target
 local NEARLY_STRAIGHT = 1.1
 local LOOK_AHEAD = 12     -- yards along the way that the arrow aims at
 local LOST = 20           -- yards off the way before a new one is looked for
@@ -457,6 +459,30 @@ local function sharedStart(web, ids, others)
     return #ids
 end
 
+-- Whether you and every known end of the way are outdoors.
+local function allOutdoors(web, groups)
+    if isInside(web.kind[cursor.id]) then return false end
+    for _, group in ipairs(groups) do
+        for id in pairs(group) do
+            if isInside(web.kind[id]) then return false end
+        end
+    end
+    return true
+end
+
+-- Whether a way starts by going away from the target.
+local function leadsAway(way, entry)
+    local yards = 0
+    for i = 2, #way.north do
+        yards = yards + distance(way.north[i - 1], way.west[i - 1], way.north[i], way.west[i])
+        if yards >= TURN_BACK then
+            return distance(way.north[i], way.west[i], entry.north, entry.west)
+                > distance(way.north[1], way.west[1], entry.north, entry.west)
+        end
+    end
+    return false
+end
+
 -- The shortest known way (A*), as { north = {...}, west = {...} } from the player to
 -- the target, or nil. When the target may be on more than one floor, the way ends where
 -- the ways to those floors part, and the arrow points straight from there.
@@ -469,6 +495,8 @@ local function plan(entry, north, west)
     if #groups == 0 then return end
     local straight = distance(north, west, entry.north, entry.west)
     local limit = straight * TOO_FAR + 40
+    local onOpenGround = entry.open and allOutdoors(web, groups)
+    if onOpenGround then limit = straight * OPEN_FAR + 10 end
 
     local cost, from, heap, closed = {}, {}, {}, {}
     local function open(id, c, previous)
@@ -532,6 +560,8 @@ local function plan(entry, north, west)
     for i = 1, shared do add(web.north[ids[i]], web.west[ids[i]]) end
     add(entry.north, entry.west)
     if length > limit or length < straight * NEARLY_STRAIGHT then return end
+    -- On open ground your own trail must not turn you round to a place in front of you.
+    if onOpenGround and leadsAway(way, entry) then return end
     return way
 end
 
