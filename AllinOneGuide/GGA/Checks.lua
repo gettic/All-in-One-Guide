@@ -141,6 +141,13 @@ function ns.CheckArrived()
     if log then log.arrivals = log.arrivals + 1 end
 end
 
+-- The first few problems, for /gga status.
+function ns.CheckErrors()
+    local lines = {}
+    for i = 1, math.min(3, log and #log.errors or 0) do lines[i] = log.errors[i] end
+    return lines
+end
+
 function ns.CheckSummary()
     local dungeons, rooms = 0, 0
     for _, dungeon in pairs(log.dungeons) do

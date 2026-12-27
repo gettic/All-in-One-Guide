@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.0" }
+GGA = { version = "0.5.1" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -220,6 +220,27 @@ function ns.DistanceText(yards)
     return string.format("%d yd", yards)
 end
 
+local function spot(map, x, y)
+    if not map then return "unknown" end
+    return string.format("map %d, %.1f, %.1f", map, x * 100, y * 100)
+end
+
+-- What the arrow works with, in one line, for a report when it points wrong.
+function ns.Details()
+    local entry, map, x, y = ns.Current(), ns.PlayerMapPosition()
+    local facing = GetPlayerFacing()
+    local parts = {
+        "GGA " .. GGA.version,
+        "you: " .. spot(map, x, y),
+        "facing: " .. (ns.Readable(facing) and string.format("%d", math.deg(facing)) or "unknown"),
+    }
+    if entry and not entry.checkpoints then
+        parts[#parts + 1] = "target: " .. spot(entry.map, entry.x, entry.y)
+        parts[#parts + 1] = entry.way and "on a known way" or "straight"
+    end
+    return table.concat(parts, "; ")
+end
+
 local commands = {}
 
 function commands.units()
@@ -266,6 +287,8 @@ function commands.status()
         text = string.format("%s, %s to %s", status.state, ns.DistanceText(status.distance), status.title)
     end
     say(text)
+    say(ns.Details())
+    for _, line in ipairs(ns.CheckErrors()) do say("problem: " .. line) end
 end
 
 function commands.lock()
