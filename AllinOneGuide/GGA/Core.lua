@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.4.1" }
+GGA = { version = "0.5.0" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -301,6 +301,7 @@ function commands.paths(rest)
     rest = rest:lower()
     if rest == "on" or rest == "off" then
         ns.db.paths = rest == "on"
+        ns.ForgetLogin()
         ns.ForgetPlace()
         for _, entry in ipairs(entries) do entry.way = nil end
     elseif rest == "clear" then

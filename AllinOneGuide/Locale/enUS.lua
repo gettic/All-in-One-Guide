@@ -708,6 +708,16 @@ ns.Locale.Add("enUS", {
     REC_CLEARED = "recorder: {n} records deleted.",
     REC_USAGE = "recorder: /aog rec on, off, export [part], clear or status.",
 
+    -- /aog route (Dev\RouteRec.lua)
+    HELP_ROUTE = "write down the way you level, for making guide routes (on, off, status, clear)",
+    ROUTE_ON = "route recorder on, for all your characters, until you type /aog route off. Just play. It stays on this PC.",
+    ROUTE_OFF = "route recorder off. What it wrote down is kept.",
+    ROUTE_STATUS = "route recorder {state}: {n} lines from {runs} characters.",    -- {state} = SET_ON / SET_OFF
+    ROUTE_FULL = "the route recorder is full. Nothing new is written down until you type /aog route clear.",
+    ROUTE_CLEAR_ASK = "type /aog route clear again within 10 seconds to delete everything it wrote down.",
+    ROUTE_CLEARED = "route recorder: everything deleted.",
+    ROUTE_USAGE = "route recorder: /aog route on, off, status or clear.",
+
     -- /aog debug
     DEBUG_ON = "debug log on.",
     DEBUG_OFF = "debug log off.",

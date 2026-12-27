@@ -181,6 +181,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 **The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
 - Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs, or up stairs.
+- The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
 - Settings > Arrow > "Distance" sets yards (default) or meters in the guide window and on the arrow.
@@ -338,6 +339,7 @@ When a quest-map addon that draws its own quest pins (Questie, pfQuest or Classi
 | `/aog config` | Open the settings |
 | `/aog minimap` | Show or hide the minimap button |
 | `/aog model` | Show or hide the 3D view |
+| `/aog route on`, `off` | Write down the way you level, for making guide routes (off until you turn it on; `/aog route` shows how much is kept, `/aog route clear` typed twice deletes it) |
 | `/aog where` | Print your map id, zone and position, the selected quest's id and your target's NPC or object id |
 | `/aog restore` | Put back the saved-data backup (asks first; then type `/reload`) |
 | `/aog resetpos` | Put the window back in its start place |
@@ -395,7 +397,9 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 
 Spots are rounded to whole map percent. Each page also notes your race, realm, game language, addon version and the day. It never records your character name, account, guild, chat or gold total. This data is collected for the developer's own use and kept private; it is never made public. The addon itself sends nothing: the Addon Manager sends it after the game is closed, unless you turn that off there. `/aog data` opens the Game data page: what is kept, the exact lines, **Don't record** (switches recording off) and **Delete recorded data**.
 
-**The arrow remembers where you walk, and this is on by default.** It uses these ways to lead you round walls and hills. It keeps places only, without names or times, on your PC in its own saved table (`GGAPaths`), and sends nothing. `/gga paths off` stops it and `/gga paths clear`, typed twice, deletes what it kept. It also counts what the game lets it read, with the names of dungeon rooms and bosses but no player names (`GGAChecks`). That stays on your PC too.
+**The arrow remembers where you walk, and this is on by default.** It uses these ways to lead you round walls and hills. It keeps places only, without names or times, on your PC in its own saved table (`GGAPaths`), and sends nothing. For each character it also keeps the spot where you logged out (`GGAPlace`), so it knows which floor you are on when you come back. `/gga paths off` stops both and deletes the logout spot. `/gga paths clear`, typed twice, deletes everything it kept. It also counts what the game lets it read, with the names of dungeon rooms and bosses but no player names (`GGAChecks`). That stays on your PC too.
+
+**The route recorder is off until you type `/aog route on`.** It is meant for making our own guides. Unlike the game data it keeps the exact places of your quests, goals and flights in the order you did them, with the creatures on the way and the seconds since you logged in. The ways you walk are not in it: the arrow already remembers those. It never notes a player's name, yours included. It stays on your PC in its own saved table (`AllinOneGuideRouteDB`): it is in no page, report or export, so nothing sends it.
 
 Reports you press **Send** on are different: they become public issues (see [Report a mistake](#report-a-mistake)). The addon saves its settings and your progress in `AllinOneGuideDB` (account) and `AllinOneGuideCharDB` (per character). Before saved data is updated to a new version, a backup is made; `/aog restore` puts it back, and it goes away by itself a few logins later. If a character gets a paid name change, the guide asks once whether to move the old name's progress to it ("Move" or "Start fresh"). If loading fails twice in a row, the addon starts once in safe mode (defaults, saved data untouched). Numbers and dates follow the language.
 
@@ -410,7 +414,7 @@ Reports you press **Send** on are different: they become public issues (see [Rep
 | `packs-src\` | Readable guide pack sources. The format is in `packs-src\FORMAT.md` |
 | `packs-src\connectors\` | Doors, caves, gates and lifts per area, used by the build tools (FORMAT.md section 8) |
 | `packs-src\walks\` | Baked walks round obstacles, one file per pack (FORMAT.md section 8, "Baked walks"). Generated by `tools\import\walkbake.lua` |
-| `tools\` | The pack checker, the build script, the connector tool (`connectors.lua`), the text checker (`textlint.lua`), `packdiff.lua`, `recmerge.lua` and the data importer (`import\`) |
+| `tools\` | The pack checker, the build script, the connector tool (`connectors.lua`), the text checker (`textlint.lua`), `packdiff.lua`, `recmerge.lua`, `routebuild.lua` (makes a pack source from what `/aog route` wrote down) and the data importer (`import\`) |
 | `art-src\` | Scripts that draw the addon's own art (`MANIFEST.md` lists it) |
 | `.github\ISSUE_TEMPLATE\` | The bug report and mistake report forms |
 

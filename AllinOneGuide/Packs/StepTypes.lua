@@ -20,7 +20,15 @@ function ST.Get(name) return ST.types[name] or ST.types.manual end
 
 -- Objective step: the listed objectives (or all), "any N", or an item count.
 local function ObjectivesDone(step)
-    if step.item then return GS.ItemCount(step.item) >= (step.count or 1) end
+    if step.item then
+        if GS.ItemCount(step.item) >= (step.count or 1) then return true end
+        -- used up or handed in: the step stays done once its quest is complete
+        local iq = step.quest
+        if not iq then return false end
+        if GS.IsDone(iq) then return true end
+        local iqs = GS.Quest(iq)
+        return iqs ~= nil and iqs.complete == true
+    end
     local q = step.quest
     if not q then return false end
     if GS.IsDone(q) then return true end
