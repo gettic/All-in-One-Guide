@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", faction = "Alliance", formatVersion = 3, id = "alliance-tanaris", kind = "route", knownNodes = { 2, 4, 5, 6, 7, 8, 12, 14, 16, 19, 32, 37, 80 }, levels = { 40, 50 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-tanaris.lua at the matching GitHub tag", title = "Alliance 40-50: Tanaris, Feralas and Searing Gorge", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Riverglades|", "28|Farholde and the farms|", "83|The Twilight camps|", "158|The goblin port|", "249|Swamp of Sorrows|", "271|Booty Bay and the ruins|", "316|To Tanaris|", "351|Tanaris|", "399|Feralas|", "518|Darnassus|", "535|The Hinterlands|", "592|The Bloodsail captains|", "610|Searing Gorge|", "722|The Blasted Lands|", "782|Back to Feralas|", "823|Tanaris again|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Riverglades|", "28|Farholde and the farms|", "83|The Twilight camps|", "158|The goblin port|", "249|Swamp of Sorrows|", "271|Booty Bay and the ruins|", "316|To Tanaris|", "351|Tanaris|", "399|Feralas|", "518|Darnassus|", "535|The Hinterlands|", "592|The Bloodsail captains|", "610|Searing Gorge|", "715|The Blasted Lands|", "775|Back to Feralas|", "816|Tanaris again|" }, rows = {
         "ta-start|sethearth||6740|1453|60.4|75.3||Set your hearthstone to Stormwind with Innkeeper Allison||||cmg|confirmed=0;inn=Stormwind City;seen=2026-12",
         "ta-fly-wf1|fly|||1436|56.6|52.6||Fly from Stormwind to Sentinel Hill||||own|node=4;why=Grimbooze in the south of Westfall wants a drink made from things you pass on the way",
         "ta-road-wf|goto|||1436|51.5|74|35|Go south from Sentinel Hill to the Dust Plains||||own|",
@@ -643,7 +643,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-acc-4450|accept|4450||1427|65.5|62.2||Accept {quest} from the Wooden Outhouse||||att|confirmed=0;minLevel=43;seen=2026-12",
         "ta-obj-4450.1|objective|4450||1427|65.4|62.1|10|Take the Goodsteel Ledger beside the outhouse||||att|confirmed=0;obj=1;seen=2026-12",
         "ta-obj-4450.2|objective|4450||1427|62.4|71.1|170|Kill Glassweb Spiders and take their crystal legs. More are north of the outhouse||||att|confirmed=0;obj=2;seen=2026-12",
-        "ta-acc-3379|accept|3379|8439|1427|41|75||Accept {quest} from Nilith Lokrav||||att|confirmed=0;minLevel=40;seen=2026-12",
         "ta-road-sg2-1|goto|||1427|62.8|50.6|35|Follow the rim north and west to Thorium Point||||own|",
         "ta-road-sg2-2|goto|||1427|66.4|40.3|35|Follow the rim north and west to Thorium Point||||own|",
         "ta-road-sg2-3|goto|||1427|63.7|34.1|35|Follow the rim north and west to Thorium Point||||own|",
@@ -670,7 +669,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-lvl48|grind|||1427|27.2|48.6|60|Kill Greater Lava Spiders in the west until you are level 48||||own|level=48;why=Only if you are not level 48 yet: the next quests need it",
         "ta-road-sg3-1|goto|||1427|32.6|53|35|Follow the rim back east||||own|",
         "ta-road-sg3-2|goto|||1427|52|37|35|Follow the rim back east||||own|",
-        "ta-obj-3379|objective|3379||1427|59.6|25.3|60|Kill Shadowsilk Poachers in the north-east||||att|confirmed=0;seen=2026-12",
         "ta-ramp|goto|||1427|64.2|37.3|25|Go to the ramp that leads down into the pit||||own|",
         "ta-obj-3442.1|objective|3442||1427|55.6|43.9|170|Kill Magma Elementals and Blazing Elementals and take Hearts of Flame||||att|confirmed=0;obj=1;seen=2026-12",
         "ta-road-sg4-1|goto|||1427|47.2|53.1|35|Go on along the ground of the pit||||own|",
@@ -714,15 +712,10 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-ti-7701|turnin|7701|14634|1427|37.6|26.6||Hand in {quest} to Lookout Captain Lolo Longstriker||optional,group||cmg|confirmed=0;seen=2026-12",
         "ta-ti-7728|turnin|7728|14626|1427|38.8|27.8||Hand in {quest} to Taskmaster Scrange||||cmg|confirmed=0;seen=2026-12",
         "ta-ti-7729|turnin|7729|14626|1427|38.8|27.8||Hand in {quest} to Taskmaster Scrange||||cmg|confirmed=0;seen=2026-12",
-        "ta-road-sg7-1|goto|||1427|34.6|32.1|35|Follow the rim east again||||own|why=The last quests are in the east and south",
-        "ta-road-sg7-2|goto|||1427|49.9|37.7|35|Follow the rim east again||||own|why=The last quests are in the east and south",
-        "ta-road-sg7-3|goto|||1427|64.2|37.3|35|Follow the rim east again||||own|why=The last quests are in the east and south",
-        "ta-road-sg7-4|goto|||1427|62.8|50.6|35|Follow the rim east again||||own|why=The last quests are in the east and south",
-        "ta-ti-3379|turnin|3379|8439|1427|41|75||Hand in {quest} to Nilith Lokrav||||cmg|confirmed=0;seen=2026-12",
-        "ta-acc-3385|accept|3385|8439|1427|41|75||Accept {quest} from Nilith Lokrav||optional,group||att|confirmed=0;minLevel=40;seen=2026-12",
-        "ta-obj-3385|objective|3385||1427|34.7|52|60|Kill Trade Master Kovic and Clunk, down in the west of the pit, and take the satchel||optional,group||att|confirmed=0;seen=2026-12",
-        "ta-ti-3385|turnin|3385|8439|1427|41|75||Hand in {quest} to Nilith Lokrav||optional,group||cmg|confirmed=0;seen=2026-12",
-        "ta-acc-3402|accept|3402|8439|1427|41|75||Accept {quest} from Nilith Lokrav||optional,group||att|confirmed=0;minLevel=40;seen=2026-12",
+        "ta-road-sg7-1|goto|||1427|34.6|32.1|35|Follow the rim east again||||own|why=The last quest there is in the east",
+        "ta-road-sg7-2|goto|||1427|49.9|37.7|35|Follow the rim east again||||own|why=The last quest there is in the east",
+        "ta-road-sg7-3|goto|||1427|64.2|37.3|35|Follow the rim east again||||own|why=The last quest there is in the east",
+        "ta-road-sg7-4|goto|||1427|62.8|50.6|35|Follow the rim east again||||own|why=The last quest there is in the east",
         "ta-acc-3367|accept|3367|8284|1427|63.8|60.8||Accept {quest} from Dorius Stonetender||||att|confirmed=0;minLevel=40;seen=2026-12;waitMin=15;waits=escort;why=Dorius starts to walk at once",
         "ta-obj-3367|objective|3367||1427|74.5|19.3|30|Walk with Dorius along the rim to the north-east and keep him alive||||att|confirmed=0;seen=2026-12",
         "ta-ti-3367|turnin|3367||1427|74.5|19.3||Read the Singed Letter on the ground to hand in {quest}||||cmg|confirmed=0;seen=2026-12",
@@ -830,7 +823,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-road-du4-4|goto|||1445|64.2|45.9|35|Go back east to Theramore||||own|why=From there you can fly to Tanaris",
         "ta-fly-gz|fly|||1446|51|29.3||Fly from Theramore to Gadgetzan||||own|node=39;why=Tanaris has many quests for level 48 to 50",
         "ta-ti-4450|turnin|4450|5411|1446|51.5|28.8||Hand in {quest} to Krinkle Goodsteel||||cmg|confirmed=0;seen=2026-12",
-        "ta-ti-3402|turnin|3402|6568|1446|51|27.3||Hand in {quest} to Vizzklick||optional,group||cmg|confirmed=0;seen=2026-12",
         "ta-acc-82|accept|82|7724|1446|50.2|27.5||Accept {quest} from Senior Surveyor Fizzledowser||||att|confirmed=0;minLevel=39;seen=2026-12",
         "ta-acc-3362|accept|3362|7876|1446|51.6|26.8||Accept {quest} from Tran'rek||||att|confirmed=0;minLevel=45;seen=2026-12",
         "ta-acc-5863|accept|5863|11758|1446|52.8|27.4||Accept {quest} from Andi Lynn||||att|confirmed=0;minLevel=44;seen=2026-12",
