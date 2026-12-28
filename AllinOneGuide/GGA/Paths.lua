@@ -54,6 +54,7 @@ local NEARLY_STRAIGHT = 1.1
 local LOOK_AHEAD = 12     -- yards along the way that the arrow aims at
 local LOST = 20           -- yards off the way before a new one is looked for
 local PLAN_EVERY = 3      -- seconds
+local LINE_OFF = 1.5      -- yards a drawn line may be beside the way
 
 local CELL = 16
 local grids = {}          -- continent -> cell -> list of points
@@ -596,7 +597,7 @@ end
 -- Where the arrow should aim to follow a known way, and the yards along it. Returns nil
 -- when the arrow should point straight.
 function ns.KnownWay(entry, north, west)
-    if not ns.db or not ns.db.paths then return end
+    if not ns.db or not ns.db.paths or entry.direct then return end
     if entry.way then
         local aimNorth, aimWest, yards = follow(entry, north, west)
         if aimNorth then return aimNorth, aimWest, yards end
@@ -609,6 +610,54 @@ function ns.KnownWay(entry, north, west)
     if entry.way then return follow(entry, north, west) end
 end
 
+-- Marks the points of a way that a drawn line needs to stay within a yard or so of it.
+local function simplify(way)
+    local keep, stack = {}, { { 1, #way.north } }
+    while #stack > 0 do
+        local first, last = unpack(table.remove(stack))
+        local most, at = LINE_OFF, nil
+        for i = first + 1, last - 1 do
+            local d = toSegment(way.north[i], way.west[i], way.north[first], way.west[first],
+                way.north[last], way.west[last])
+            if d > most then most, at = d, i end
+        end
+        if at then
+            keep[at] = true
+            stack[#stack + 1] = { first, at }
+            stack[#stack + 1] = { at, last }
+        end
+    end
+    return keep
+end
+
+local drawn -- an entry like the arrow's, for a place the arrow is not showing
+
+-- See GGA:WayTo.
+function ns.WayPoints(map, x, y, open, direct)
+    local here, px, py = ns.PlayerMapPosition()
+    if not here then return end
+    local continent, north, west = ns.MapToWorld(here, px, py)
+    local entry = ns.Current()
+    if not entry or entry.checkpoints or not entry.continent or entry.map ~= map or entry.x ~= x or entry.y ~= y
+        or entry.open ~= open or entry.direct ~= direct then
+        entry = drawn
+        if not entry or entry.map ~= map or entry.x ~= x or entry.y ~= y or entry.open ~= open
+            or entry.direct ~= direct then
+            entry = { map = map, x = x, y = y, open = open, direct = direct }
+            entry.continent, entry.north, entry.west = ns.MapToWorld(map, x, y)
+            drawn = entry
+        end
+    end
+    if not entry.continent or entry.continent ~= continent or not ns.KnownWay(entry, north, west) then return end
+    local way = entry.way
+    way.keep = way.keep or simplify(way)
+    local points = {}
+    for i = way.at + 1, #way.north - 1 do
+        if way.keep[i] then points[#points + 1] = { continent, way.north[i], way.west[i] } end
+    end
+    return points, way
+end
+
 -- ---------------------------------------------------------------- saved data and start
 
 function ns.PathPoints()
@@ -617,6 +666,7 @@ end
 
 function ns.ClearPaths()
     GGAPaths = {}
+    drawn = nil
     grids, total = {}, 0
     ns.ForgetLogin()
     ns.ForgetPlace()

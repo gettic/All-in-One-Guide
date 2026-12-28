@@ -72,6 +72,7 @@ end
 
 -- the arrow aims at the goal itself (or it isn't leading this target: hidden, straight, another mode)
 local function AimDone(t)
+    if ns.WayIn and ns.WayIn.OtherFloor(t) then return false end
     local A = ns.Arrow
     if not (A and A.target and Key(A.target) == Key(t) and A.frame and A.frame:IsShown()) then return true end
     return A.via == nil

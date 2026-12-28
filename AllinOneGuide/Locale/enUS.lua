@@ -333,6 +333,7 @@ ns.Locale.Add("enUS", {
     VIA_CLEFT_RAMP = "Ramp down to the Cleft of Shadow",
     VIA_THE_DRAG = "Along the Drag",
     VIA_HOLD_DOOR = "Into Grommash Hold",
+    VIA_OUT_DOOR = "Out through the door",
     VIA_KIND_DOOR = "Through the door",           -- fallbacks by kind when a point has no own text
     VIA_KIND_CAVE = "Through the cave mouth",
     VIA_KIND_RAMP = "Take the ramp",
@@ -356,6 +357,8 @@ ns.Locale.Add("enUS", {
     -- (SPOT_COUNT below), {way} = the smart arrow's hint on the way there
     SPOT_VIA = "{spot}: {way}",
     ARROW_NEXT_STEP = "To this step's place",
+    ARROW_GOAL_UPSTAIRS = "Upstairs from here",
+    ARROW_GOAL_DOWNSTAIRS = "Downstairs, in the cellar",
     ARROW_NEXT_WAYPOINT = "To your waypoint",
     ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
