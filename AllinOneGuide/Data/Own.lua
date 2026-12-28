@@ -62,5 +62,8 @@ ns.Travel = {
     Leg = {
         ["undercity>orgrimmar"] = { kind = "zeppelin", dock = { 1420, 61.23, 58.81, 20 }, to = { 1411, 51.03, 13.92, 60 } },
         ["orgrimmar>undercity"] = { kind = "zeppelin", dock = { 1411, 51.03, 13.92, 20 }, to = { 1420, 61.23, 58.81, 60 } },
+        -- the tram's gates in Tinker Town and the Dwarven District (inside, the game gives no position)
+        ["ironforge>stormwind"] = { kind = "tram", dock = { 1455, 76.5, 51.1, 20 }, to = { 1453, 69, 30.9, 60 } },
+        ["stormwind>ironforge"] = { kind = "tram", dock = { 1453, 69, 30.9, 20 }, to = { 1455, 76.5, 51.1, 60 } },
     },
 }

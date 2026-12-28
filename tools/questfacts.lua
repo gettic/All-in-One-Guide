@@ -83,14 +83,32 @@ function QF.Read(path, names)
         end
     end
     local list = {}
+    -- { allianceQuestData = q(..), hordeQuestData = q(..), lvl = .., groups = .. }: one quest per side, the rest holds for both
+    local function Sides(t)
+        for _, e in ipairs(type(t) == "table" and t or {}) do
+            for side, races in pairs(type(e) == "table" and { allianceQuestData = "=ALLIANCE_ONLY", hordeQuestData = "=HORDE_ONLY" } or {}) do
+                local own = rawget(e, side)
+                own = type(own) == "table" and rawget(own, "ownQuest")
+                if own then
+                    for k, v in pairs(e) do
+                        if k ~= "allianceQuestData" and k ~= "hordeQuestData" and own[k] == nil then own[k] = v end
+                    end
+                    if own.races == nil then own.races = races end
+                end
+            end
+        end
+    end
     local stub
     stub = setmetatable({}, { __index = function() return stub end, __newindex = function() end,
         __call = function(_, a, b)
+        Sides(a)
+        Sides(b)
         return type(b) == "table" and b or type(a) == "table" and a or setmetatable({}, { __concat = function() return "" end })
     end })
     local map = setmetatable({}, { __index = function(_, k) return Named(k) end })
     local env = setmetatable({ MAP = map, NEUTRAL = 0, HONORED = 9000, REVERED = 21000,   -- some files count with these
-        q = function(id, t) list[#list + 1] = { id = id, t = type(t) == "table" and t or {}, file = path } return {} end,
+        q = function(id, t) list[#list + 1] = { id = id, t = type(t) == "table" and t or {}, file = path }
+            return { ownQuest = list[#list].t } end,
         objective = function(n, t) t = type(t) == "table" and t or {} t.goal = n return t end,
     }, { __index = function(_, k) return k:match("^[A-Z][A-Z_%d]+$") and Named(k) or stub end,
         __newindex = function() end })
@@ -251,6 +269,14 @@ local function Main(argv)
         for i = #(q.pre or {}), 1, -1 do if not all[q.pre[i]] and QF.GONE[q.pre[i]] then table.remove(q.pre, i) end end
         if q.pre and #q.pre == 0 then q.pre = nil end
     end
+    -- AllTheThings often leaves out what comes first: there the old game's order holds (unless NO_PRE says it can't be)
+    local old = assert(loadfile(here .. "/data/oldorder.lua"))()
+    for id, first in pairs(old) do
+        local q = all[id]
+        if q and not q.pre and not q.any and not QF.NO_PRE[id] then
+            q[#first > 1 and "any" or "pre"], q.old = first, true
+        end
+    end
     if show then
         for _, id in ipairs(order) do QF.Show(all[id], names) end
         return
@@ -267,6 +293,17 @@ local function Main(argv)
                     end
                     if st.npc and not st.quest then people[#people + 1] = st.npc end
                 end
+            end
+        end
+    end
+    -- a quest no route has would hold its follow-up back for good: only say so then
+    for _, id in ipairs(Sorted(used)) do
+        local q, n = used[id], 0
+        if q.old then
+            for _, p in ipairs(q.pre or q.any) do if used[p] then n = n + 1 end end
+            if n == 0 then
+                io.stderr:write(("quest %d needs %s first in the old game, which is in no route\n"):format(id, Join(q.pre or q.any)))
+                q.pre, q.any = nil, nil
             end
         end
     end
