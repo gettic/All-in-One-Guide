@@ -21,7 +21,8 @@ local MP = {
     INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
         [425] = true, [435] = true, [863] = true, [452] = true, [6394] = true, [1516] = true, [794] = true,
         [827] = true, [5726] = true, [21] = true, [47] = true, [60] = true, [62] = true, [76] = true,
-        [83] = true, [87] = true },
+        [83] = true, [87] = true, [218] = true, [287] = true, [312] = true, [313] = true, [433] = true, [1599] = true,
+        [483] = true, [916] = true, [917] = true, [932] = true, [2438] = true, [2541] = true, [2561] = true, [4161] = true },
     RESPAWN = 30,   -- tens of seconds: the facts don't have it
     SAME = 0.2,     -- percent: the same place twice
 }
