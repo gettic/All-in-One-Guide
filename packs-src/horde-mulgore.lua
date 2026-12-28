@@ -678,7 +678,7 @@ return {
                   text = "Hand in {quest} at the Control Console", src = "cmg", seen = "2026-12", confirmed = false },
                 { id = "mu-acc-902", type = "accept", quest = 902, map = 1413, x = 52.41, y = 11.6, minLevel = 10,
                   text = "Accept {quest} from the Control Console", src = "att", seen = "2026-12", confirmed = false },
-                { id = "mu-obj-903", type = "objective", quest = 903, map = 1413, x = 53.7, y = 15.7, r = 80,
+                { id = "mu-obj-903", type = "objective", quest = 903, map = 1413, x = 54, y = 15.2, r = 80,
                   text = "Collect Prowler Claws from the Savannah Prowlers", src = "att", seen = "2026-12", confirmed = false },
                 { id = "mu-obj-896", type = "objective", quest = 896, map = 1413, x = 60.3, y = 3.7, r = 60,
                   text = "Collect the Cats Eye Emerald from the Venture Co. overseers and enforcers in the mine", src = "att", seen = "2026-12", confirmed = false },

@@ -320,7 +320,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "mu-obj-901|objective|901|3471|1413|52.8|10.4|15|Kill Tinkerer Sniggles and take the Console Key||||att|confirmed=0;seen=2026-12",
         "mu-ti-901|turnin|901||1413|52.41|11.6||Hand in {quest} at the Control Console||||cmg|confirmed=0;seen=2026-12",
         "mu-acc-902|accept|902||1413|52.41|11.6||Accept {quest} from the Control Console||||att|confirmed=0;minLevel=10;seen=2026-12",
-        "mu-obj-903|objective|903||1413|53.7|15.7|80|Collect Prowler Claws from the Savannah Prowlers||||att|confirmed=0;seen=2026-12",
+        "mu-obj-903|objective|903||1413|54|15.2|80|Collect Prowler Claws from the Savannah Prowlers||||att|confirmed=0;seen=2026-12",
         "mu-obj-896|objective|896||1413|60.3|3.7|60|Collect the Cats Eye Emerald from the Venture Co. overseers and enforcers in the mine||||att|confirmed=0;seen=2026-12",
         "mu-acc-858|accept|858|3439|1413|56.52|7.45||Accept {quest} from Wizzlecrank's Shredder||||att|confirmed=0;minLevel=13;seen=2026-12",
         "mu-obj-858|objective|858|3445|1413|56.2|8.6|20|Kill Supervisor Lugwizzle on the platform and take the Ignition Key||||att|confirmed=0;seen=2026-12",
