@@ -63,6 +63,7 @@ Engine\WayIn.lua
 Data\WaysIn.lua
 Engine\Round.lua
 Data\Squares.lua
+Data\WaysThunderBluff.lua
 Engine\Walkers.lua
 Engine\HuntPath.lua
 Engine\Spots.lua

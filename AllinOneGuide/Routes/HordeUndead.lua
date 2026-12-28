@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", formatVersion = 3, id = "horde-undead", kind = "route", levels = { 1, 20 }, license = "GPL-3.0-or-later", minFormat = 1, oldEnd = "ud-ti-445", renamedSteps = { ["ud-acc-90902"] = "ud-acc-98389" }, source = "packs-src/horde-undead.lua at the matching GitHub tag", title = "Undead 1-20: Tirisfal, Silverpine and the Barrens", version = "0.2.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Deathknell|", "62|The road to Brill|", "69|Brill, first round|", "109|North of Brill|", "124|The bulwark road and the south|", "138|Undercity, first visit|", "143|The mills and the coast|", "171|East of Brill|", "194|The lich's helper|", "204|Level 10|", "250|On to Silverpine Forest|", "252|The Sepulcher, first round|", "272|The Sepulcher, second round|", "314|Through the Undercity to the zeppelin|", "333|Orgrimmar and the road to the Crossroads|", "339|The Crossroads, first round|", "366|West of the Crossroads|", "382|Ratchet|", "401|North of the Crossroads|", "424|South of the Crossroads|", "454|Camp Taurajo|", "465|Back over Orgrimmar|", "484|Silverpine, the south|", "502|Silverpine, the lake|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Deathknell|", "62|The road to Brill|", "69|Brill, first round|", "109|North of Brill|", "125|The bulwark road and the south|", "139|Undercity, first visit|", "144|The mills and the coast|", "172|East of Brill|", "195|The lich's helper|", "205|Level 10|", "251|On to Silverpine Forest|", "253|The Sepulcher, first round|", "273|The Sepulcher, second round|", "315|Through the Undercity to the zeppelin|", "334|Orgrimmar and the road to the Crossroads|", "340|The Crossroads, first round|", "367|West of the Crossroads|", "383|Ratchet|", "402|North of the Crossroads|", "425|South of the Crossroads|", "455|Camp Taurajo|", "466|Back over Orgrimmar|", "485|Silverpine, the south|", "503|Silverpine, the lake|" }, rows = {
         "ud-acc-363|accept|363|1568|1420|30.2|71.6||Accept {quest} from Undertaker Mordo, outside the crypt you wake up in||||att|confirmed=0;seen=2026-12",
         "ud-ti-363|turnin|363|1569|1420|30.8|66.2||Hand in {quest} to Shadow Priest Sarvis in the chapel||||att|confirmed=0;seen=2026-12",
         "ud-acc-364|accept|364|1569|1420|30.8|66.2||Accept {quest} from Shadow Priest Sarvis||||att|confirmed=0;seen=2026-12",
@@ -122,7 +122,8 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ud-acc-426|accept|426|1496|1420|58.21|51.45||Accept {quest} from Deathguard Dillinger||||att|confirmed=0;minLevel=6;seen=2026-12",
         "ud-acc-367|accept|367|1518|1420|59.5|52.4||Accept {quest} from Apothecary Johaan||||att|confirmed=0;minLevel=6;seen=2026-12",
         "ud-obj-5482|objective|5482||1420|56.6|43.2|60|Pick Doom Weeds at the graves where the gnolls dig||||att|confirmed=0;seen=2026-12",
-        "ud-obj-358|objective|358||1420|55.6|42.4|60|Kill Graverobbers and Mongrels, and collect Embalming Ichor||||att|confirmed=0;seen=2026-12",
+        "ud-obj-358|objective|358||1420|55.6|42.4|60|Kill Rot Hide Graverobbers at the graves. Keep the Embalming Ichor you find||||att|confirmed=0;obj=1;seen=2026-12",
+        "ud-obj-358b|objective|358||1420|58.6|34|70|Kill Rot Hide Mongrels, and collect the rest of the Embalming Ichor||||att|confirmed=0;obj=2,3;seen=2026-12",
         "ud-obj-398|objective|398|1753|1420|58.6|31.6|30|Kill Maggot Eye and take Maggot Eye's Paw||||att|confirmed=0;seen=2026-12",
         "ud-ti-5482|turnin|5482|10665|1420|58.2|49.8||Hand in {quest} to Junior Apothecary Holland||||att|confirmed=0;seen=2026-12",
         "ud-acc-99142|accept|99142|10665|1420|58.2|49.8||Accept {quest} from Junior Apothecary Holland||||att|confirmed=0;minLevel=5;seen=2026-12",
@@ -416,7 +417,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ud-obj-901|objective|901|3471|1413|52.8|10.4|15|Kill Tinkerer Sniggles and take the Console Key||||att|confirmed=0;seen=2026-12",
         "ud-ti-901|turnin|901||1413|52.41|11.6||Hand in {quest} at the Control Console||||cmg|confirmed=0;seen=2026-12",
         "ud-acc-902|accept|902||1413|52.41|11.6||Accept {quest} from the Control Console||||att|confirmed=0;minLevel=10;seen=2026-12",
-        "ud-obj-903|objective|903||1413|53.7|15.7|80|Collect Prowler Claws from the Savannah Prowlers||||att|confirmed=0;seen=2026-12",
+        "ud-obj-903|objective|903||1413|54|15.2|80|Collect Prowler Claws from the Savannah Prowlers||||att|confirmed=0;seen=2026-12",
         "ud-obj-896|objective|896||1413|60.3|3.7|60|Collect the Cats Eye Emerald from the Venture Co. overseers and enforcers in the mine||||att|confirmed=0;seen=2026-12",
         "ud-acc-858|accept|858|3439|1413|56.52|7.45||Accept {quest} from Wizzlecrank's Shredder||||att|confirmed=0;minLevel=13;seen=2026-12",
         "ud-obj-858|objective|858|3445|1413|56.2|8.6|20|Kill Supervisor Lugwizzle on the platform and take the Ignition Key||||att|confirmed=0;seen=2026-12",

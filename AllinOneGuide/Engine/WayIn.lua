@@ -57,6 +57,9 @@ local W = {
     LOOK = 12,      -- yards from a door not known exactly: from here on the arrow points into the house
     HOUSE = 25,     -- yards between two goals that may be in one room
     SAME = 0.0004,  -- of the map: the same place
+    FROM = 3,       -- a yard to the first point of an "F" way counts as so many
+    FAR = 130,      -- yards to the first point of an "F" way: farther ones are left out for now
+    OTHER = 8,      -- yards beside a way in the open: when another one starts where you are, it goes on along that one
     CITY = 40,      -- yards from the door, already inside a place with a lift: led on from there ("F": no farther than this)
     OWN_EVERY = 3,  -- seconds between two looks for a way you walked yourself
     REACHED = 12,   -- yards from someone you talk to
@@ -235,43 +238,57 @@ end
 
 local Nearest
 
+-- One way to a step, from its text. nil = the game has no world position ready.
+local function OneWay(t, map, text)
+    local flags = text:match("^%s*([OF%?!%^]*)")
+    local points, lift = {}, false
+    for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([LPo]?)") do
+        local p = Point(map, x / 10000, y / 10000, tonumber(h))
+        if not p then return nil end
+        if l == "L" or l == "P" then p.lift = l == "P" and "portal" or true lift = p.lift end
+        p.sky = l == "o" or nil
+        points[#points + 1] = p
+    end
+    local goal = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
+    if not goal or not points[1] then return nil end
+    points[#points + 1] = goal
+    local open = flags:find("O") ~= nil
+    local real = not open and not flags:find("F") and RealDoor(points, flags:find("!", 1, true))
+    local exact = flags:find("!", 1, true) ~= nil
+    local line = Line(points, exact)
+    line.look = not (open or real or lift or flags:find("!", 1, true) or flags:find("F"))
+    if not line.look and not open and not lift and points[2] then
+        local _, at = Nearest(line, points[2].wx, points[2].wy, 0, line.len, 0)
+        line.door = at
+    end
+    -- (the squares are too coarse to check such a way: it counts as right)
+    if exact then line.exact, line.sure = true, false end
+    line.stairs = flags:find("^", 1, true) ~= nil or open or lift
+    line.lift, line.goal = lift, true
+    line.open, line.from, line.unsure = flags:find("O") ~= nil, flags:find("F") ~= nil, flags:find("?", 1, true) ~= nil
+    return line
+end
+
 -- The ways to a step, or nil. The game may have no world position ready right after login; then it is asked again.
-local function Ways(t)
+-- wx, wy = you: "F" ways that start far from there are left out (Thunder Bluff has a hundred), second result = true.
+local function Ways(t, wx, wy)
     local place = Known(t)
     local entry = place and place.way
     -- (a step can be led to another place than its own, such as a nearer trainer: no way in is known there)
     if not entry or t.map ~= entry.map or abs(t.x - place.x) > 0.001 or abs(t.y - place.y) > 0.001 then return nil end
-    local list = {}
+    local list, more = {}, false
     for text in entry.text:gmatch("[^|]+") do
-        local flags = text:match("^%s*([OF%?!%^]*)")
-        local points, lift = {}, false
-        for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([LPo]?)") do
-            local p = Point(entry.map, x / 10000, y / 10000, tonumber(h))
-            if not p then return nil end
-            if l == "L" or l == "P" then p.lift = l == "P" and "portal" or true lift = p.lift end
-            p.sky = l == "o" or nil
-            points[#points + 1] = p
+        local x, y = text:match("^%s*O?F%D*(%d+),(%d+)")
+        local first = x and Point(entry.map, x / 10000, y / 10000, 0)
+        if first and Dist(wx, wy, first.wx, first.wy) > W.FAR then
+            more = true
+        else
+            local line = OneWay(t, entry.map, text)
+            if not line then return nil end
+            list[#list + 1] = line
         end
-        local goal = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
-        if not goal or not points[1] then return nil end
-        points[#points + 1] = goal
-        local open = flags:find("O") ~= nil
-        local real = not open and not flags:find("F") and RealDoor(points, flags:find("!", 1, true))
-        local exact = flags:find("!", 1, true) ~= nil
-        local line = Line(points, exact)
-        line.look = not (open or real or lift or flags:find("!", 1, true) or flags:find("F"))
-        if not line.look and not open and not lift and points[2] then
-            local _, at = Nearest(line, points[2].wx, points[2].wy, 0, line.len, 0)
-            line.door = at
-        end
-        -- (the squares are too coarse to check such a way: it counts as right)
-        if exact then line.exact, line.sure = true, false end
-        line.stairs = flags:find("^", 1, true) ~= nil or open or lift
-        line.lift, line.goal = lift, true
-        line.open, line.from, line.unsure = flags:find("O") ~= nil, flags:find("F") ~= nil, flags:find("?", 1, true) ~= nil
-        list[#list + 1] = line
     end
-    return list
+    return list, more
 end
 
 -- ------------------------------------------------------------------ your place on the line
@@ -331,7 +348,7 @@ end
 -- where the next stairs begin (s itself when you are on them), or the end of the line
 local function StairsAt(line, s)
     for k = 2, #line do
-        if line[k].steep and line[k].s > s then return max(s, line[k - 1].s) end
+        if line[k].steep and not line[k].lift and line[k].s > s then return max(s, line[k - 1].s) end
     end
     return huge
 end
@@ -361,7 +378,9 @@ local function Pick(st, wx, wy)
     local best, yards
     for _, line in ipairs(st.ways or {}) do
         local door = Dist(wx, wy, line[1].wx, line[1].wy)
-        local d = door + line.len
+        -- (in the open there may be a cliff in between: rather one that starts close by, and the one you stand on first of all)
+        local d = door * (line.from and W.FROM or 1) + line.len
+        if line.from and door <= W.DOOR then d = door - 1e6 end
         if line == st.line then d = d - W.SWITCH end
         if (not line.from or door <= W.CITY) and (not yards or d < yards) then best, yards = line, d end
     end
@@ -419,7 +438,7 @@ local function Enter(st, wx, wy, indoors)
     local _, last = Floor(line, 0)
     if line.open then
         local d, s = Nearest(line, wx, wy, 0, last)
-        if d and d <= W.OPEN then Start(st, s) end
+        if d and d <= (line.from and W.OTHER or W.OPEN) then Start(st, s) end
         return
     end
     if indoors == true then
@@ -515,7 +534,8 @@ end
 local function State(t, map, wx, wy, indoors)
     local st = W.state
     if st and st.id == t.id and st.x == t.x and st.y == t.y and st.map == t.map then return st end
-    st = { id = t.id, text = t.text, map = t.map, x = t.x, y = t.y, type = t.type, ways = Ways(t), wx = wx, wy = wy }
+    st = { id = t.id, text = t.text, map = t.map, x = t.x, y = t.y, type = t.type, wx = wx, wy = wy, atX = wx, atY = wy }
+    st.ways, st.more = Ways(t, wx, wy)
     W.state = st
     Outside(st)
     local back = Back(st, t, indoors)
@@ -582,6 +602,11 @@ end
 local function Walk(st, map, wx, wy, indoors)
     st.moved = min(Dist(wx, wy, st.wx, st.wy), 30)
     st.wx, st.wy = wx, wy
+    if st.more and Dist(wx, wy, st.atX, st.atY) > W.FAR - W.CITY then
+        -- (other ways start near here)
+        st.atX, st.atY = wx, wy
+        st.ways, st.more = Ways(st, wx, wy)
+    end
     if st.out then
         Pick(st, wx, wy)
         InCity(st, map, wx, wy, indoors)
@@ -607,6 +632,17 @@ local function Walk(st, map, wx, wy, indoors)
     if line.look and st.s < W.LOOK and d > W.DOOR and indoors == false and not st.indoors then return Outside(st) end
     -- (a door known exactly: only once you are through it)
     if line.exit and st.s >= line.len - (line.real and indoors ~= false and 1 or W.DOOR) then return Leave(st, map, wx, wy, indoors) end
+    if line.open and d > W.OTHER and st.ways then
+        -- (you took the other lift, or another street)
+        for _, other in ipairs(st.ways) do
+            if other ~= line and other.from and Dist(wx, wy, other[1].wx, other[1].wy) <= W.DOOR then
+                st.line = other
+                Start(st, 0)
+                line, d = other, 0
+                break
+            end
+        end
+    end
     if d > W.LOST * (line.open and 2 or 1) then
         -- far off: from the nearest piece on this floor, else from the door
         return Leave(st, map, wx, wy, indoors)
@@ -850,7 +886,7 @@ function W.Learned()
     if not (st and st.ways) then return end
     local at
     for i, line in ipairs(st.ways) do if line == st.line then at = i end end
-    local ways = Ways(st)
+    local ways = Ways(st, st.wx, st.wy)
     if not ways then return end
     st.ways, st.ownAt = ways, nil
     if at and not st.out then
