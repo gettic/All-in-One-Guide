@@ -235,10 +235,7 @@ function Guide:Held(q, depth)
     if QG.Marked(q) then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if not GS.IsDone(p) and self:Held(p, depth + 1) then return true end
-    end
-    return false
+    return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Held(p, depth + 1) end)
 end
 
 -- A lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua), or one that follows it: that one
@@ -248,10 +245,7 @@ function Guide:Lost(q, depth)
     if ns.Lost.Held(q) then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if not GS.IsDone(p) and self:Lost(p, depth + 1) then return true end
-    end
-    return false
+    return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Lost(p, depth + 1) end)
 end
 
 -- Quest giver check: quest q may be offered again. Its accept step ahead of the current step needs nothing
@@ -295,6 +289,28 @@ function Guide:PreMap()
     return map
 end
 
+-- True when test(p) holds for a quest in `pre` of q, or for every one of its `any` that this character can still take
+-- on this route (the others are another race's or class's).
+function Guide:FollowsOne(q, test)
+    for _, p in ipairs(self:PreMap()[q] or {}) do
+        if test(p) then return true end
+    end
+    local r = type(ns.QuestReq) == "table" and ns.QuestReq[q]
+    local hit = false
+    for _, p in ipairs(type(r) == "table" and type(r.any) == "table" and r.any or {}) do
+        if GS.IsDone(p) or GS.InLog(p) then return false end
+        for _, i in ipairs(self:AcceptsOf()[p] or {}) do
+            local a = self:Step(i)
+            if a and self:Applicable(a, true) then
+                if not test(p) then return false end
+                hit = true
+                break
+            end
+        end
+    end
+    return hit
+end
+
 -- Anything dropped or skipped by hand at all (cheap; asked before Dropped, which walks the follow-ups).
 function Guide:AnyDropped()
     return next(self.save.skips) ~= nil or (self.save.notDoing ~= nil and next(self.save.notDoing) ~= nil)
@@ -318,17 +334,14 @@ end
 function Guide:Dropped(q, depth)
     local nd = self.save.notDoing
     if nd and nd[q] then return true end
-    local open = not GS.quests[q] and not GS.IsDone(q)
+    local open = not GS.InLog(q) and not GS.IsDone(q)
     if open and self:PassedByHand(q, "accept") then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if open or (nd and next(nd)) then
-            if self:Dropped(p, depth + 1) then return true end
-            if open and not GS.IsDone(p) and self:PassedByHand(p, "turnin") then return true end
-        end
-    end
-    return false
+    if not open and not (nd and next(nd)) then return false end
+    return self:FollowsOne(q, function(p)
+        return self:Dropped(p, depth + 1) or (open and not GS.IsDone(p) and self:PassedByHand(p, "turnin"))
+    end)
 end
 
 function Guide:NotDoing(q, on)
@@ -649,11 +662,22 @@ local function QuestStep(s)
     return s.quest ~= nil and (t == "accept" or t == "turnin" or t == "objective" or t == "useitem")
 end
 
+-- An innkeeper or trainer you're standing close to, not done yet: a quest taken or handed in first at
+-- the same place doesn't move the guide past it (it never came back, and every later hearthstone step was wrong).
+Guide.HERE_NEAR = 150
+local HERE = { sethearth = true, learn = true, train = true }
+function Guide:HereFirst(s)
+    if not (HERE[s.type] and s.map and s.x and s.y) or s.flags.optional or self:Done(s) then return false end
+    local d = ns.Geo.PlayerDistance(s.map, s.x, s.y)
+    return d ~= nil and d <= Guide.HERE_NEAR
+end
+
 -- Is the guide waiting on a step a later done step may move it past? (also used for the engine's event wiring)
 function Guide:WatchesAhead()
     if self:Finished() then return false end
     local s = self:Step(self.pos)
     if not s or s.anyOrder then return false end
+    if not self.pinned and self:HereFirst(s) then return false end
     if self.pinned then return self.pinDone or Passable(s) end
     return Passable(s)
 end
@@ -671,6 +695,9 @@ function Guide:DoneAhead()
         a = { pos = i, id = s.id, seen = {}, items = {} }   -- items: counted item ids ahead (the engine watches them)
         self.ahead = a
     end
+    -- arrived at this step's own place: a later flight or hearthstone to the same place is done by it too,
+    -- but the stops in between (a trainer, a shop) are still to do. The guide goes on to the next one as always.
+    local landed = not QuestStep(s) and self:Done(s)
     local hit, looked = nil, 0
     for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
         local t = self:Step(j)
@@ -679,11 +706,12 @@ function Guide:DoneAhead()
             if looked > Guide.AHEAD then break end
             local quest = QuestStep(t)
             if not quest and not Passable(t) then break end   -- level / grind / unknown: the watch ends
+            if self:HereFirst(t) then break end
             if t.item then a.items[t.item] = true end
             -- (a set-hearth step ahead is never asked: "the bind changed while it showed" starts when it shows)
             if t.type ~= "sethearth" then
                 local d = self:Done(t)
-                if a.seen[j] == false and d then hit = j end
+                if a.seen[j] == false and d and (quest or not landed) then hit = j end
                 a.seen[j] = d
                 if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)
             end
@@ -1000,7 +1028,7 @@ function Guide:Load()
         -- v0.3 B1: started at the player's level: route quests in the log come along from behind the start spot
         if self.save.startAt then self:StartBack() end
     elseif self.save.finished then
-        -- (messy-play fix) a finished route stays finished after /reload, also when it was finished by picking the
+        -- a finished route stays finished after /reload, also when it was finished by picking the
         -- last step and pressing Next (no current step is saved then)
         -- and one that has become longer since goes on after its old end (older saves hold only `true`: then the
         -- pack's `oldEnd` names it)
