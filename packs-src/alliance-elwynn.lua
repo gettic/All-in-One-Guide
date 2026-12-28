@@ -15,6 +15,7 @@ return {
     levels = { 1, 11 },
     conditions = "faction=Alliance",
     entry = "race=Human",
+    joins = { pack = "alliance-westfall", step = "wf-acc-36" },
     formatVersion = 3, minFormat = 1,
     version = "0.1.0",
     license = "GPL-3.0-or-later",

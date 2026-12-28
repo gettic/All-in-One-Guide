@@ -5,7 +5,7 @@
 -- Row fields: id|type|quest|npc|map|x|y|r|text|da|flags|cond|src|extra
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
-AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", formatVersion = 3, id = "alliance-elwynn", kind = "route", levels = { 1, 11 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-elwynn.lua at the matching GitHub tag", title = "Human 1-11: Elwynn Forest", version = "0.1.0" }, {
+AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", formatVersion = 3, id = "alliance-elwynn", joins = { pack = "alliance-westfall", step = "wf-acc-36" }, kind = "route", levels = { 1, 11 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-elwynn.lua at the matching GitHub tag", title = "Human 1-11: Elwynn Forest", version = "0.1.0" }, {
     { id = "normal", title = "Normal", sections = { "1|Northshire Valley|", "56|Goldshire|", "67|The farms and the Fargodeep Mine|", "87|Goldshire, second visit|", "104|East to the bridge|", "122|Goldshire, third visit|", "135|West to the garrison|", "146|Level 10|", "160|Stormwind|", "180|Back to the east|" }, rows = {
         "ew-acc-783|accept|783|823|1429|48.17|42.94||Accept {quest} from Deputy Willem, in front of the abbey||||att|confirmed=0;seen=2026-12",
         "ew-ti-783|turnin|783|197|1429|48.9|41.6||Hand in {quest} to Marshal McBride, just inside the abbey||||cmg|confirmed=0;seen=2026-12",
