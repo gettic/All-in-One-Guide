@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The Hub's "Data guide" page (/aog dataguide), for players who want to help: what it is and what is sent, "Start
--- helping", then the quests that need them (Show me = the arrow), what they found, and how to send it.
+-- The Hub's "Data guide" page (/aog dataguide): what it is and what is sent (until there is an answer), "Stop
+-- helping" / "Start helping", then the quests that need them (Show me = the arrow), what they found, and how to send it.
 -- The work is in Engine\DataGuide.lua.
 --   ns.HubHelp.Refresh(), .Copy(), .page
 local _, ns = ...
@@ -80,7 +80,8 @@ function HH.Refresh()
     for _, r in ipairs(p.rows) do r:Hide() end
     local bh = p.toggle:GetHeight()
     local y = p.top
-    if not on then
+    local all, wait = #D.Finds(), #D.Waiting()
+    if not on or all == 0 then
         y = Line(p.intro, y, L().DG_INTRO)
         y = Line(p.what, y, L().DG_WHAT, 10)
     end
@@ -102,7 +103,6 @@ function HH.Refresh()
         end
     end
     -- (the answers first: sending them is what gets forgotten)
-    local all, wait = #D.Finds(), #D.Waiting()
     if on or wait > 0 then
         At(p.found, y)
         y = y + Th.LineHeight("header") + 6

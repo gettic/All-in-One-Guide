@@ -409,6 +409,7 @@ ns.Locale.Add("enUS", {
     VIA_STAIRS_DOWN_NEAR = "To the stairs down",
     VIA_LOOK_FOR_STAIRS = "Inside: look for the stairs",
     VIA_LOOK_FOR_DOOR = "Look for the way in",
+    VIA_NO_WAY = "Way not known here: this is only the direction",
     VIA_LOOK_STAIRS_UP = "Look for the stairs up",
     VIA_LOOK_STAIRS_DOWN = "Look for the stairs down",
     -- a stairwell with a turn (Deathknell crypt): one line per leg, shown under the arrow
@@ -957,11 +958,13 @@ ns.Locale.Add("enUS", {
     DATA_DELETED = "Recorded game data deleted.",
     -- the data guide (Engine\DataGuide.lua, UI\HubHelp.lua)
     FEAT_DATAGUIDE = "the data guide",
-    HELP_DATAGUIDE = "the data guide: help us find what our quest data is missing",
+    HELP_DATAGUIDE = "the data guide (on or off): help us find what our quest data is missing",
     HUB_DATAGUIDE = "Data guide",
     DG_TITLE = "Help make the guide better",
     DG_INTRO = "Some quests are missing a fact, like who takes them back. This guide leads you to them. Play the quest, and the answer is written down by itself.",
     DG_WHAT = "Each answer is the quest, the person's number and the spot on the map. It is part of the game data your guide records. Stop any time.",
+    DG_ON = "Your guide notes quest facts we're missing while you play. You can stop it any time.",
+    DG_ON_OPEN = "Look",
     DG_START = "Start helping",
     DG_STOP = "Stop helping",
     DG_DATA = "What is recorded",
@@ -998,7 +1001,6 @@ ns.Locale.Add("enUS", {
     DG_REMIND_ONE = "{n} answer to send. Close WoW and open the Addon Manager.",
     DG_REMIND_MANY = "{n} answers to send. Close WoW and open the Addon Manager.",
     DG_NOTICE_SEND = "How",
-
     DATA_KIND_ACCEPT = "quest pick-up spots",
     DATA_KIND_TURNIN = "quest hand-in spots",
     DATA_KIND_QXP = "quest XP and money",
