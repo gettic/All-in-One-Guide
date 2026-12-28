@@ -81,6 +81,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+EG Link output, by Efficient Games
+(https://github.com/jivescorp/eg-link-output-wowf).
+Data from Efficient Games (https://efficient.games), licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: players'
+recordings of who takes a quest back and where they stand. Changed: picked
+out, combined and rounded for this addon in December 2026.
+
+DonData (https://github.com/wow-forever-addons/dondata), its quest file
+Data/Extra_Quests.lua, GNU GPL version 3. Used: who takes a quest back and
+where they stand, picked out and converted for this addon in December 2026.
+It is built from CMaNGOS classic-db, players' recordings and ForeverDB.net.
+Data from ForeverDB.net (https://foreverdb.net), Copyright (C) 2026
+ForeverDB.net, GNU GPL version 3.
+
 Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
 GPL-3.0-or-later, by Cillian Berragan. Used: its baked walking grid, for the
 ways into buildings, up and down stairs (Data\WaysIn.lua), for which squares
