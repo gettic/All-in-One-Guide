@@ -7,7 +7,7 @@ ns.KnownPacks = {
     folders = {
     },
     packs = {
-        ["alliance-dunmorogh"] = { conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", kind = "route", levels = { 1, 15 }, title = "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan" },
+        ["alliance-dunmorogh"] = { conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", joins = { pack = "alliance-westfall", step = "wf-fp-2" }, kind = "route", levels = { 1, 15 }, title = "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan" },
         ["alliance-elwynn"] = { conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", joins = { pack = "alliance-westfall", step = "wf-acc-36" }, kind = "route", levels = { 1, 11 }, title = "Human 1-11: Elwynn Forest" },
         ["alliance-teldrassil"] = { conditions = "faction=Alliance", entry = "race=NightElf", faction = "Alliance", kind = "route", levels = { 1, 19 }, title = "Night Elf 1-19: Teldrassil and Darkshore" },
         ["alliance-westfall"] = { conditions = "faction=Alliance", faction = "Alliance", kind = "route", levels = { 11, 20 }, title = "Alliance 11-20: Westfall, Redridge and Duskwood" },

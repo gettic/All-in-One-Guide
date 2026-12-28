@@ -11,6 +11,7 @@
 --   ns.WayIn.Add(map, "places", "ways")   places = "@x,y @x,y", or "id@x,y" for one step only (x, y in 1/10000 of the map)
 --       ways = "x,y,h x,y,h ... H|...": from outside the door on, h = yards above (+) or below (-) the first point, H =
 --       the same for the step's place, "|" between ways through other doors. "x,y,hL" = a lift takes you to this point,
+--       "x,y,hP" = a portal does,
 --       "x,y,ho" = open to the sky there, but still on the way in,
 --       "O" before the first point = a wide way in the open (streets, a road): near its line is on it,
 --       "F" too = only from here: for who already stands near its first point (landed on a tower),
@@ -96,10 +97,13 @@ local function Known(t)
     if not t then return nil end
     if t.id and W.ids[t.id] then return W.ids[t.id] end
     if not (t.x and t.y) then return nil end
+    -- (the nearest one: two people can stand over each other, one of them upstairs)
+    local best, off
     for _, p in ipairs(W.places[t.map] or {}) do
-        if abs(p.x - t.x) <= W.SAME and abs(p.y - t.y) <= W.SAME then return p end
+        local dx, dy = abs(p.x - t.x), abs(p.y - t.y)
+        if dx <= W.SAME and dy <= W.SAME and (not off or dx + dy < off) then best, off = p, dx + dy end
     end
-    return nil
+    return best
 end
 
 local function Point(map, x, y, h)
@@ -241,10 +245,10 @@ local function Ways(t)
     for text in entry.text:gmatch("[^|]+") do
         local flags = text:match("^%s*([OF%?!%^]*)")
         local points, lift = {}, false
-        for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([Lo]?)") do
+        for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([LPo]?)") do
             local p = Point(entry.map, x / 10000, y / 10000, tonumber(h))
             if not p then return nil end
-            if l == "L" then p.lift, lift = true, true end
+            if l == "L" or l == "P" then p.lift = l == "P" and "portal" or true lift = p.lift end
             p.sky = l == "o" or nil
             points[#points + 1] = p
         end
@@ -439,7 +443,7 @@ end
 -- it goes on from the nearest piece of the way below, never back up to the door.
 local function InCity(st, map, wx, wy, indoors)
     local line = st.line
-    if not (line and line.lift and st.out and indoors == true and map == st.map) then return end
+    if not (line and line.lift and line.lift ~= "portal" and st.out and indoors == true and map == st.map) then return end
     if Dist(wx, wy, line[1].wx, line[1].wy) <= W.CITY then return end
     local below = 0
     for _, p in ipairs(line) do if p.lift then below = p.s end end
@@ -459,7 +463,7 @@ local function Back(st, t, indoors)
     local here, goal = old[#old], Point(t.map, t.x, t.y, 0)
     if not goal or goal.wc ~= here.wc then return nil end
     -- (no way is known to a goal in the same city: straight there, not up and out of the city)
-    if not st.ways and old.lift and t.map == old[1].map then return nil end
+    if not st.ways and old.lift and old.lift ~= "portal" and t.map == old[1].map then return nil end
     if not st.ways and Dist(goal.wx, goal.wy, here.wx, here.wy) < W.HOUSE then return nil end
     local place = At(old, s)
     local back = { Between(place, place, 0) }
@@ -485,7 +489,7 @@ local function Back(st, t, indoors)
                         -- (up to the shared point over a lift, or on from it by one: that landing's mark stays its own)
                         if list[i + 1] and list[i + 1].lift and passed[i + 1] * scale < s - 1 then
                             local on = Between(q, q, 0)
-                            on.lift = true
+                            on.lift = list[i + 1].lift
                             back[#back - (#new.points - j)] = on
                         end
                         local line = Line(Pruned(back), old.exact)
@@ -495,7 +499,8 @@ local function Back(st, t, indoors)
                 end
             end
             local q = Between(p, p, 0)
-            q.lift = list[i + 1] and list[i + 1].lift and passed[i + 1] * scale < s - 1 or nil
+            q.lift = list[i + 1] and passed[i + 1] * scale < s - 1 and list[i + 1].lift or nil
+            q.sky = p.sky
             back[#back + 1] = q
         end
     end
@@ -688,6 +693,7 @@ local function Hint(st)
             local rise = line[last].h - line[i - 1].h
             if p.lift then
                 local to = line[i - 1].s - s
+                if p.lift == "portal" then return L.VIA_KIND_PORTAL, max(0, to) end
                 if to > 8 then return L.VIA_KIND_LIFT, max(0, to) end
                 return rise > 0 and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE, max(0, p.s - s)
             end
