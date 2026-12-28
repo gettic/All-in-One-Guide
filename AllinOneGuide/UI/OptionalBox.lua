@@ -2,9 +2,10 @@
 -- Copyright (C) 2026 gettic
 -- The optional box (2026-12-06, the user's pick "Own box under the step"): every background goal ("as you go",
 -- whileUntil) and every optional step or line gets its own box under the current step, apart from the step's own
--- goals. Per box: the header "OPTIONAL - do it at the same time", the quest's name with its XP, a why line worked out
+-- goals. Per box: the header "OPTIONAL - do it at the same time", the counters (item name left, count right), the quest's
+-- name with its XP, a why line worked out
 -- from the data (which creatures drop the items, "Kill them as you meet them" / "Pick them up as you pass"; the
--- step's own text when nothing is known), the counters (item name + count) and a plain [Skip it] button (the same as
+-- step's own text when nothing is known) and a plain [Skip it] button (the same as
 -- "Not doing this quest"; undo works as usual; never a secure button, fine in combat). At most OB.MAX boxes, then
 -- "+n more optional". Small mode: one compact line per box (title, counts, Skip).
 --   ns.OptBox.Model(top, step) -> boxes, more;  ns.OptBox.Draw(row, d, h, reserve) -> h;  ns.OptBox.Hide(row)
@@ -58,7 +59,7 @@ local function Single(w) return (w:lower():gsub("s$", "")) end
 -- The item's name from a counter's text ("Scavenger Paw: 0/6" -> "Scavenger Paw").
 local function ItemName(text)
     local t = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    t = t:gsub("%s*:%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    t = t:gsub("%s*:%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%s*%d+%s*/%s*%d+%s+", ""):gsub("^%s+", ""):gsub("%s+$", "")
     return t
 end
 
@@ -455,24 +456,6 @@ function OB.Draw(row, d, h, reserve)
             bx.head:SetText(L().OPTBOX_HEAD)
             bx.head:Show()
             y = y + LS
-            bx.title:ClearAllPoints()
-            bx.title:SetPoint("TOPLEFT", row, "TOPLEFT", x0 + PX, -y)
-            bx.title:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(xr + PX), -y)
-            bx.title:SetHeight(LG)
-            bx.title:SetWordWrap(false)
-            bx.title:SetText(TitleText(box))
-            bx.title:Show()
-            y = y + LG
-            if type(box.why) == "string" and box.why ~= "" then
-                y = y + Wrapped(bx.why, box.why, y, x0 + PX, xr + PX, row, LG, OB.WHY_MAX)
-            else
-                bx.why:Hide()
-            end
-            for k, text in ipairs(box.texts or {}) do
-                local t = TextLine(row, bx, k)
-                K.Color(t, "goal")
-                y = y + Wrapped(t, text, y, x0 + PX, xr + PX, row, LG, 3)
-            end
             for k, c in ipairs(box.counters or {}) do
                 local ln = Counter(row, bx, k)
                 ln.tile.base:SetSize(ts, ts)
@@ -499,6 +482,24 @@ function OB.Draw(row, d, h, reserve)
                 K.Color(ln.text, c.done and "goalDone" or "goal")
                 ln.text:Show()
                 y = y + LG
+            end
+            bx.title:ClearAllPoints()
+            bx.title:SetPoint("TOPLEFT", row, "TOPLEFT", x0 + PX, -y)
+            bx.title:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(xr + PX), -y)
+            bx.title:SetHeight(LG)
+            bx.title:SetWordWrap(false)
+            bx.title:SetText(TitleText(box))
+            bx.title:Show()
+            y = y + LG
+            if type(box.why) == "string" and box.why ~= "" then
+                y = y + Wrapped(bx.why, box.why, y, x0 + PX, xr + PX, row, LG, OB.WHY_MAX)
+            else
+                bx.why:Hide()
+            end
+            for k, text in ipairs(box.texts or {}) do
+                local t = TextLine(row, bx, k)
+                K.Color(t, "goal")
+                y = y + Wrapped(t, text, y, x0 + PX, xr + PX, row, LG, 3)
             end
             bx.right:Hide()
             -- [Skip it] at the bottom right

@@ -15,10 +15,55 @@ frame:SetMovable(true)
 frame:RegisterForDrag("LeftButton")
 frame:Hide()
 
-local arrow = frame:CreateTexture(nil, "ARTWORK")
-arrow:SetPoint("CENTER")
-arrow:SetSize(90, 90) -- the game shrinks a texture by about 0.7 when it turns
-arrow:SetTexture(ns.FOLDER .. "Arrow.tga")
+-- The arrow lies flat like a real thing, so it is drawn from 60 sides, straight ahead round to straight back
+-- (art-src/build_arrow.py). Left turns are the same pictures mirrored. The first 60 cells are grey and get the
+-- colour, the next 60 are the light on top.
+local CELL_W, CELL_H, COLUMNS, SIDES, SHEET = 100, 84, 10, 60, 1024
+local GREEN, YELLOW, RED = { .26, .82, .55 }, { .91, .77, .28 }, { .94, .38, .35 }
+
+local function layer(sub)
+    local texture = frame:CreateTexture(nil, "ARTWORK", nil, sub)
+    texture:SetPoint("CENTER")
+    texture:SetSize(CELL_W, CELL_H)
+    texture:SetTexture(ns.FOLDER .. "Arrow.tga")
+    return texture
+end
+local arrow, light = layer(1), layer(2)
+
+local function cell(texture, k, mirrored)
+    local left, top = k % COLUMNS * CELL_W, math.floor(k / COLUMNS) * CELL_H
+    local right = left + CELL_W
+    if mirrored then left, right = right, left end
+    texture:SetTexCoord(left / SHEET, right / SHEET, top / SHEET, (top + CELL_H) / SHEET)
+end
+
+-- Green ahead, yellow to the side, red behind, with a soft change between them.
+local function colour(degrees)
+    local from, to, part = GREEN, YELLOW, (degrees - 30) / 30
+    if degrees > 85 then from, to, part = YELLOW, RED, (degrees - 110) / 30 end
+    part = math.max(0, math.min(1, part))
+    return from[1] + (to[1] - from[1]) * part, from[2] + (to[2] - from[2]) * part, from[3] + (to[3] - from[3]) * part
+end
+
+local shown -- the picture on screen: its number, minus for a left turn
+
+-- turn: radians to the left of straight ahead, nil hides the arrow. plain: always green (a dungeon route points on
+-- the map, not from where the player looks).
+local function point(turn, plain)
+    frame.turned = turn
+    arrow:SetShown(turn ~= nil)
+    light:SetShown(turn ~= nil)
+    if not turn then return end
+    turn = (turn + math.pi) % (2 * math.pi) - math.pi
+    local k = math.floor(math.abs(turn) / math.pi * (SIDES - 1) + .5)
+    local id = turn > 0 and -k or k
+    if id ~= shown then
+        shown = id
+        cell(arrow, k, turn > 0)
+        cell(light, k + SIDES, turn > 0)
+    end
+    arrow:SetVertexColor(colour(plain and 0 or math.deg(math.abs(turn))))
+end
 
 local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOP", frame, "BOTTOM", 0, -4)
@@ -71,8 +116,7 @@ local function update()
     forward:SetShown(result.state == "route")
 
     if result.state ~= "pointing" then
-        arrow:SetShown(result.rotation ~= nil)
-        if result.rotation then arrow:SetRotation(result.rotation) end
+        point(result.rotation, true)
         detail:SetText(result.message)
         return
     end
@@ -86,14 +130,13 @@ local function update()
             ns.Finish(entry, entry.onArrive)
             return
         end
-        arrow:Hide()
+        point(nil)
         detail:SetText("You're here")
         if first and entry.onArrive then ns.CallSafely(entry.onArrive) end
         return
     end
 
-    arrow:SetRotation(result.rotation)
-    arrow:Show()
+    point(result.rotation)
     detail:SetText(ns.DistanceText(result.walk or entry.left or result.distance) .. (result.walk and ", known path" or ""))
 end
 
@@ -103,7 +146,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
     if elapsedTotal < UPDATE_EVERY then return end
     elapsedTotal = 0
     if not ns.Guarded(update) then
-        arrow:Hide()
+        point(nil)
         detail:SetText("Arrow problem, saved in the checks")
     end
 end)
