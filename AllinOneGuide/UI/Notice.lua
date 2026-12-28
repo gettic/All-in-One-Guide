@@ -108,7 +108,7 @@ end
 
 -- "Why am I seeing this?": which part sent it and its off switch (lines for the hover tooltip).
 local SOURCE = { reminders = "STEPS", logfull = "QUESTS", undo = "STEPS", lang = "OTHER", selftest = "SELFTEST", conflicts = "LINK",
-    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS", startat = "STEPS" }
+    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS", startat = "STEPS", dataguide = "DATAGUIDE" }
 function N.Why(n)
     local L = ns.L
     local part = SOURCE[n.source or ""] or SOURCE[n.id] or SOURCE[n.kind] or "OTHER"

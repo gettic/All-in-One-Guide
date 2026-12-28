@@ -146,6 +146,40 @@ function Guide:Skipped(step)
         if self:Lost(q) then return true end
         -- v0.3 B1: a quest from before the "start at my level" spot that was never taken (and its follow-ups)
         if self.save.startAt and self:BeforeStart(q) then return true end
+        if self:MissedBefore(q) then return true end
+    end
+    return false
+end
+
+-- A quest that follows one from an earlier part of the way (its pack takes it, this one doesn't) that the player
+-- gave up or passed over there: nobody offers it. Each part keeps its own skips, so Dropped doesn't know about it.
+-- It comes back by itself once the quest before it is done. (Outside: does q or a quest before it need one from
+-- outside this route at all? Built once per quest, so most quests cost one look.)
+function Guide:Outside(q, depth)
+    self.outside = self.outside or {}
+    local o = self.outside[q]
+    if o ~= nil then return o end
+    o = false
+    if (depth or 0) <= 10 then
+        for _, p in ipairs(self:PreMap()[q] or {}) do
+            local acc = self:AcceptsOf()[p]
+            if not (acc and #acc > 0) or self:Outside(p, (depth or 0) + 1) then o = true break end
+        end
+    end
+    self.outside[q] = o
+    return o
+end
+
+function Guide:MissedBefore(q, depth)
+    if type(q) ~= "number" or (depth or 0) > 10 or not self:Outside(q) then return false end
+    if GS.InLog(q) or GS.IsDone(q) or not ns.Compat.CanQuestFlagged() then return false end
+    for _, p in ipairs(self:PreMap()[q] or {}) do
+        local acc = self:AcceptsOf()[p]
+        if acc and #acc > 0 then
+            if self:MissedBefore(p, (depth or 0) + 1) then return true end
+        elseif not GS.InLog(p) and not GS.IsDone(p) then
+            return true
+        end
     end
     return false
 end
@@ -659,7 +693,23 @@ function Guide:TravelDone(step, i)
         end
     end
     if not target or not self:Applicable(target) then return false end
-    return self:Done(target)
+    return self:Done(target) and not (LONG[step.type] and not step.leadsTo and self:StillOver(i))
+end
+
+-- The quest behind a flight or ship is done already (taken on an earlier visit), but the next thing to do lies on
+-- another continent: the way there is still needed. (A hearthstone before it works from anywhere.)
+function Guide:StillOver(i)
+    local a = self:Scan()
+    for j = i + 1, self:Count() do
+        if a.type[j] == "hearth" and not a.bg[j] then return false end
+        if a.has[j] and not a.bg[j] and not ST.Get(a.type[j]).travel then
+            local s = self:Step(j)
+            if self:Applicable(s) and not self:Skipped(s) and not self:Done(s) then
+                return a.map[j] and a.x[j] and ns.Geo.PlayerDistance(a.map[j], a.x[j], a.y[j]) == nil or false
+            end
+        end
+    end
+    return false
 end
 
 function Guide:IsStop(step, i)
@@ -766,6 +816,15 @@ function Guide:DoneAhead()
     -- a trainer, innkeeper or flight master still to do: walking over a later "go to" spot on the way there
     -- (the same street) doesn't move the guide past it, only a quest, a flight or a hearthstone does
     local stop = HERE[s.type] and not s.flags.optional and not self:Done(s)
+    -- the person of the last quest step before this one: a quest they give right after a hand-in (often taken by itself)
+    -- says nothing about the trainer or flight master the guide sends the player to in between
+    local before
+    if stop then
+        for j = i - 1, math.max(1, i - Guide.AHEAD_RAW), -1 do
+            local t = self:Step(j)
+            if t and t.quest and t.npc and self:Applicable(t, true) then before = t.npc break end
+        end
+    end
     local hit, looked = nil, 0
     for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
         local t = self:Step(j)
@@ -780,7 +839,8 @@ function Guide:DoneAhead()
             if t.type ~= "sethearth" then
                 local d = self:Done(t)
                 if a.seen[j] == false and d and (quest or not landed)
-                    and not (stop and (t.type == "goto" or t.type == "ride")) then hit = j end
+                    and not (stop and (t.type == "goto" or t.type == "ride"
+                        or t.type == "accept" and before ~= nil and t.npc == before)) then hit = j end
                 a.seen[j] = d
                 stop = stop or (HERE[t.type] and not d)
                 if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)

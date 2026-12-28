@@ -171,6 +171,8 @@ S.schema = {
     -- v0.3 game data recording (Data\Gather.lua): on your PC only; off = "Don't record" (tos T3a). No settings page row:
     -- the switch is on the Game data page (only there while ns.GATHER is on)
     { key = "gatherData", scope = "account", kind = "bool", default = true, export = false },
+    -- the data guide (Engine\DataGuide.lua): off until the player presses "Start helping" on its page
+    { key = "dataGuide", scope = "account", kind = "bool", default = false, export = false },
 
     -- not in the panel
     { key = "hintLang", scope = "account", kind = "bool", default = false, export = false },   -- first-run "Dansk?" hint shown

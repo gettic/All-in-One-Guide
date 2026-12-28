@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", faction = "Alliance", formatVersion = 3, id = "alliance-duskwood", joins = { pack = "alliance-stranglethorn", step = "sv-fly-if0" }, kind = "route", levels = { 20, 30 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-duskwood.lua at the matching GitHub tag", title = "Alliance 20-30: Wetlands and Duskwood", version = "0.3.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Stonetalon and Ashenvale|", "149|The way to Menethil Harbor|", "173|Murlocs near the harbor|", "200|The Greenwarden|", "211|The dig site|", "220|Over the sea to Ashenvale|", "274|Windshear Crag|", "332|Furbolgs of Ashenvale|", "385|The raptors of the dig site|", "427|Back to the city|", "479|Orcs above Lakeshire|", "512|Darkshire|", "542|Raven Hill|", "583|The old teacher|", "637|The hermit and the hunter|", "688|An old letter|", "712|The Charred Vale and the rod|", "843|The cursed ship|", "872|Dragonmaw and Dark Iron|", "958|The missing diplomat|", "992|The last secrets of Duskwood|", "1040|Level 30|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Stonetalon and Ashenvale|", "149|The way to Menethil Harbor|", "173|Murlocs near the harbor|", "200|The Greenwarden|", "211|The dig site|", "220|Over the sea to Ashenvale|", "274|Windshear Crag|", "332|Furbolgs of Ashenvale|", "385|The raptors of the dig site|", "427|Back to the city|", "479|Orcs above Lakeshire|", "512|Darkshire|", "541|Raven Hill|", "583|The old teacher|", "637|The hermit and the hunter|", "688|An old letter|", "712|The Charred Vale and the rod|", "843|The cursed ship|", "872|Dragonmaw and Dark Iron|", "958|The missing diplomat|", "992|The last secrets of Duskwood|", "1040|Level 30|" }, rows = {
         "dw-acc-1070n|accept|1070|4079|1440|34.9|49.8||Accept {quest} from Sentinel Thenysil|||race=NightElf|att|confirmed=0;minLevel=17;seen=2026-12",
         "dw-acc-1056n|accept|1056|3996|1440|35.6|49.2||Accept {quest} from Faldreas Goeth'Shael|||race=NightElf|att|confirmed=0;minLevel=18;seen=2026-12",
         "dw-acc-1134n|accept|1134|3845|1440|34.7|48.9||Accept {quest} from Shindrell Swiftfire|||race=NightElf|att|confirmed=0;minLevel=18;seen=2026-12",
@@ -531,7 +531,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "dw-acc-66|accept|66|265|1431|75.8|45.3||Accept {quest} from Madame Eva||||att|confirmed=0;minLevel=22;seen=2026-12",
         "dw-acc-101|accept|101|265|1431|75.8|45.3||Accept {quest} from Madame Eva||||att|confirmed=0;minLevel=18;seen=2026-12",
         "dw-ti-66|turnin|66|267|1431|72.5|46.9||Hand in {quest} to Clerk Daltry||||cmg|confirmed=0;seen=2026-12",
-        "dw-acc-67|accept|67|267|1431|72.5|46.9||Accept {quest} from Clerk Daltry||||att|confirmed=0;minLevel=22;seen=2026-12",
         "dw-acc-90|accept|90|272|1431|73.8|43.5||Accept {quest} from Chef Grual||||att|confirmed=0;minLevel=18;seen=2026-12",
         "dw-acc-174|accept|174|276|1431|79.8|48||Accept {quest} from Viktori Prism'Antras||||att|confirmed=0;minLevel=20;seen=2026-12",
         "dw-acc-96137|accept|96137|268|1431|72.6|47.6||Accept {quest} from Sirra Von'Indi||||att|confirmed=0;minLevel=18;seen=2026-12",
@@ -574,6 +573,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "dw-ti-96137|turnin|96137|268|1431|72.6|47.6||Hand in {quest} to Sirra Von'Indi||||egl|confirmed=0;seen=2026-12",
         "dw-ti-79362|turnin|79362|268|1431|72.6|47.6||Hand in {quest} to Sirra Von'Indi||||egl|confirmed=0;seen=2026-12",
         "dw-ti-79363|turnin|79363|268|1431|72.6|47.6||Hand in {quest} to Sirra Von'Indi||||don|confirmed=0;seen=2026-12",
+        "dw-acc-67|accept|67|267|1431|72.5|46.9||Accept {quest} from Clerk Daltry||||att|confirmed=0;minLevel=22;seen=2026-12",
         "dw-acc-96138|accept|96138|268|1431|72.6|47.6||Accept {quest} from Sirra Von'Indi||||att|confirmed=0;minLevel=18;seen=2026-12",
         "dw-ti-90|turnin|90|272|1431|73.8|43.5||Hand in {quest} to Chef Grual||||cmg|confirmed=0;seen=2026-12",
         "dw-ti-101|turnin|101|265|1431|75.8|45.3||Hand in {quest} to Madame Eva||||cmg|confirmed=0;seen=2026-12",
