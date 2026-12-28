@@ -12,7 +12,7 @@
 --   .frame is an empty frame that is shown while the arrow points (Data\GatherMore.lua follows it).
 local _, ns = ...
 local Co = ns.Compat
-local A = { POLL = 0.25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
+local A = { POLL = 0.25, WAIT = 4, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
 ns.Arrow = A
 
 -- Why the arrow is hidden although there may be a target, or nil.
@@ -141,11 +141,29 @@ end
 function A.Find(t, map, x, y, source)
     -- running, but not getting anywhere: something is in the way there that we don't know of
     local c, wx, wy = ns.Geo.World(map, x, y)
-    if c and ns.Round.Stuck(wx, wy) and not ns.WayIn.Stuck() and A.sent then
+    if c and ns.Round.Stuck(wx, wy) and (A.onFoot or not ns.WayIn.Stuck()) and A.sent then
         local _, sx, sy = ns.Geo.World(A.sent.map, A.sent.x, A.sent.y)
         if sx then ns.Round.Shut(c, wx, wy, sx, sy) end
     end
     local point, info = ns.WayIn.Aim(t, map, x, y, source)
+    local foot, piece = ns.WayIn.OnFoot(t)
+    A.onFoot = foot ~= nil
+    if foot then
+        -- in a house with a way known exactly: over the ground there, round every wall
+        A.walked = false
+        local on, yards = ns.Round.Aim(map, x, y, foot, piece)
+        if on then
+            return on, { via = true, round = true, wayIn = true, outside = info and info.outside, hint = info and info.hint,
+                yards = info and info.hint and info.yards or yards, point = on }
+        elseif yards == "free" and foot == t then
+            ns.WayIn.InSight(t)
+            return nil
+        elseif yards == "free" then
+            return foot, { via = true, wayIn = true, hint = info and info.hint, yards = info and info.yards, point = foot }
+        elseif yards == "search" then
+            return point, info, not point
+        end
+    end
     if point and not info.outside then return point, info end
     A.walked = not (info and info.straight)
     if not A.walked then return point, info end
@@ -156,8 +174,8 @@ function A.Find(t, map, x, y, source)
     A.walked = not (c and c == ct and ns.Round.Knows(c, wx, wy, tx, ty)) and WalkedTo(to, info ~= nil and not info.wayIn)
     if A.walked then return point, info end
     -- a house in between: past its corner
-    local corner, yards = ns.Round.Aim(map, x, y, point or t)
-    if not corner then return point, info end
+    local corner, yards = ns.Round.Aim(map, x, y, point or t, info and info.piece)
+    if not corner then return point, info, yards == "search" end
     return corner, { via = info ~= nil or nil, round = true, wayIn = info and info.wayIn, outside = info and info.outside,
         hint = info and info.hint, yards = yards, point = corner }
 end
@@ -182,7 +200,15 @@ function A.Update()
     end
 
     local aim, hunt = t, nil
-    local ok, point, info = ns.Errors.Call("huntpath", A.Find, t, map, x, y, A.source)
+    local ok, point, info, wait = ns.Errors.Call("huntpath", A.Find, t, map, x, y, A.source)
+    -- the way to a new place is still being looked for: the arrow stays as it is for that moment, and doesn't point at
+    -- the wall in between
+    if not (ok and wait and A.sent and A.sent.target ~= t) then
+        A.waited = nil
+    elseif not A.waited or ns.Compat.Now() - A.waited < A.WAIT then
+        A.waited = A.waited or ns.Compat.Now()
+        return
+    end
     if ok and point and info then aim, hunt = point, info end
     A.via = hunt and hunt.via and hunt or nil
     A.bearing, A.yards = ns.Geo.Bearing(map, x, y, aim.map, aim.x, aim.y)

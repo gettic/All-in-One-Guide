@@ -685,7 +685,8 @@ local function AheadOf(st, wx, wy, indoors)
     local best = least
     -- (the walls we know of are those on the ground floor)
     local level = At(line, s).h
-    if abs(level) >= W.FLOOR or not Sure(line) then level = nil end
+    -- (nor on a way known exactly, while you are on it)
+    if abs(level) >= W.FLOOR or line.exact and Dist(wx, wy, on.wx, on.wy) <= W.BULGE or not Sure(line) then level = nil end
     for yards = floor(least) + 1, W.AHEAD do
         if s + yards > line.len + 1 then break end
         local to = At(line, min(line.len, s + yards))
@@ -802,6 +803,53 @@ local function Own(st, t)
     return st.own
 end
 
+-- The pieces of the ground (Engine\Round.lua) at the end of the way and at its start, or nil when it can't be walked there.
+local function Pieces(line)
+    local c = line[1].wc
+    if line.piece == nil or line.age ~= ns.Round.Age(c) then
+        local piece, start = ns.Round.Trace(c, line.points)
+        line.piece, line.start, line.age = piece or false, start, ns.Round.Age(c)
+    end
+    if line.piece then return line.piece, line.start end
+end
+
+-- For Engine\Round.lua, which knows the ground inside too: once you are in the house it leads you to this place on this
+-- piece of the ground (to the goal, or out of the door when the goal is somewhere else). nil = not here: you are still
+-- outside, and the way goes to the door first; or by a lift; or a way in that isn't known for sure.
+function W.OnFoot(t)
+    local st = W.state
+    local line = st and t and st.id == t.id and not st.own and st.line
+    if not line or not line.exact or line.lift or line.look or line.unsure or line.open then return nil end
+    if not Pieces(line) then return nil end
+    local sure = ns.Compat.Indoors and ns.Compat.Indoors() == true
+    st.roof = st.roof or sure
+    if st.out then
+        -- Inside all the same: a piece of the way behind the door is in sight (clearly so, where the game doesn't say that
+        -- you are inside: a tree house has no walls). Once it leads you there it goes on, until you are away from the way
+        -- (well away in a place without a roof: there may be a shorter one).
+        local on = st.foot == line
+        local d, s = Nearest(line, st.wx, st.wy, 2, line.len)
+        if not d or d > (on and not st.roof and 2 * W.LOST or (on or sure) and W.INSIDE or W.INNER) then return nil end
+        local p = At(line, s)
+        if not on and not ns.Round.Free(p.wc, st.wx, st.wy, p.wx, p.wy, not sure) then return nil end
+    end
+    st.foot = line
+    return line.exit and line.points[#line.points] or t, line.piece
+end
+
+-- The goal is in sight from here, on its own floor: all the way in, whichever way you came.
+function W.InSight(t)
+    local st = W.state
+    local line = st and t and st.id == t.id and st.line
+    if not line or not line.goal then return end
+    local goal = line[#line]
+    if Dist(st.wx, st.wy, goal.wx, goal.wy) <= W.THERE and (st.out or st.s < line.len - W.THERE) then
+        local seen = st.indoors
+        Start(st, line.len)
+        st.indoors = seen
+    end
+end
+
 local function StairsLeft(line, s)
     local from
     for k = 2, #line do
@@ -849,11 +897,18 @@ function W.Aim(t, map, x, y, source)
             return door, { via = true, wayIn = true, outside = true, point = door, hint = ns.L.VIA_LOOK_FOR_DOOR, yards = d }
         end
         local front, aside = Front(line, wx, wy)
-        if front and front < 1 and aside > 2 then
-            -- beside the house or behind it: first to the open ground before the door, not along its wall
+        if front and front < 1 and aside > 2 and not (line.exact and ns.Round.Knows(c, wx, wy, door.wx, door.wy)) then
+            -- beside the house or behind it: first to the open ground before the door, not along its wall (where we know
+            -- the ground, Engine\Round.lua finds the way round)
             local before = Between(door, line.points[2], -W.BEFORE / max(1, Dist(door.wx, door.wy, line.points[2].wx, line.points[2].wy)))
             return before, { via = true, wayIn = true, outside = true, point = before, hint = ns.L.VIA_KIND_DOOR, yards = d,
-                straight = front >= -2 and d <= W.STRAIGHT or nil }
+                straight = front >= -2 and d <= W.STRAIGHT and ns.Round.Free(c, wx, wy, before.wx, before.wy, true) or nil }
+        end
+        -- (a door over or under other ground, up in a tree: to the one on its floor)
+        local _, floor
+        if line.exact and not line.lift then _, floor = Pieces(line) end
+        if floor and ns.Round.Floors(c, door.wx, door.wy) > 1 then
+            return door, { via = true, wayIn = true, outside = true, point = door, hint = not line.open and ns.L.VIA_KIND_DOOR or nil, yards = d, piece = floor }
         end
         -- close to the door and before it: already a little into it, so the arrow doesn't swing at the last step
         local to, p = At(line, 4), door
@@ -861,7 +916,7 @@ function W.Aim(t, map, x, y, source)
             p = At(line, max(0, 10 - d))
         end
         return p, { via = true, wayIn = true, outside = true, point = p, hint = not line.open and ns.L.VIA_KIND_DOOR or nil, yards = d,
-            straight = front and front >= 1 and d <= W.STRAIGHT or nil }
+            straight = front and front >= 1 and d <= W.STRAIGHT and ns.Round.Free(c, wx, wy, p.wx, p.wy, true) or nil }
     end
     if line.unsure and st.s > W.DOOR and indoors ~= false then
         -- (words instead of a guess)
