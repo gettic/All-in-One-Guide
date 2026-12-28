@@ -9,7 +9,8 @@ local CR = {}
 
 -- src tag -> the site's link as CREDITS.txt writes it (none: own, rec, lookup and client need no entry)
 CR.SRC_SITES = { att = "github.com/attwowaddon/allthethings", fdb = "github.com/foreverfraddons/forever-db",
-    cmg = "github.com/cmangos/classic-db" }
+    cmg = "github.com/cmangos/classic-db", egl = "github.com/jivescorp/eg-link-output-wowf",
+    don = "github.com/wow-forever-addons/dondata" }
 
 -- The site part of a URL: the host, and for GitHub the owner / repository too (two projects can share the host).
 function CR.SiteOf(url)
