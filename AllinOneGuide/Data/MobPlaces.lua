@@ -411,7 +411,7 @@ ns.Spots.Register("own", {
 ns.QuestObjects[151] = { 2724 }
 ns.QuestObjects[315] = { 276 }
 ns.QuestObjects[489] = { 1673 }
-ns.QuestObjects[771] = { 2910 }
+ns.QuestObjects[771] = { 2912 }
 ns.QuestObjects[815] = { 3240 }
 ns.QuestObjects[825] = { 3236 }
 ns.QuestObjects[834] = { 3290 }
