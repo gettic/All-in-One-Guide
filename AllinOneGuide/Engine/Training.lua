@@ -426,7 +426,7 @@ function TG.Decide(cause)
         local p = TG.Plan()
         if not (p and #p.afford > 0) then return false end
         TG.stats.decides = TG.stats.decides + 1
-        local t, secs, yd = TG.Near(cur)
+        local t = TG.Near(cur)
         if not t then return false end
         local id = ("%d_%d_%.2f_%.2f"):format(t.id, t.map, t.x * 100, t.y * 100)
         local before = cur.id
@@ -437,8 +437,7 @@ function TG.Decide(cause)
         local now = child:CurrentId()
         if ns.Brain then ns.Brain.Note(child, before, now, "train") end
         local L = ns.L
-        local why = (yd and yd <= 40) and ns.U.Fill(L.TRAIN_WHY_NEAR, { yd = math.floor(yd + 0.5) })
-            or ns.U.Fill(L.TRAIN_WHY, { s = math.max(1, math.floor(secs + 0.5)) })
+        local why = L.TRAIN_WHY   -- (never more than NEAR_SECONDS away, so no number)
         E.UndoLine(why, { kind = "fn", label = why, fn = function()
             local d = TrainDetour(g)
             if d then g:PopDetour() end
