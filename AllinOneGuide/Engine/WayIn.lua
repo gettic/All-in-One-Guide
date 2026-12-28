@@ -826,12 +826,17 @@ function W.OnFoot(t)
     if line and line.lift == true and ns.Round.Lift(t.map, line[1].map, line[#line].map) then return t end
     -- (in the open, or where no way in is known exactly: when the floor of the goal is known, over the ground as well.
     -- The words "look for the door" stay)
-    if line and line.goal and not line.lift and not line.exit and (line.open or not line.exact) then
+    if line and line.goal and not line.lift and not line.exit and (line.open or line.unsure or not line.exact) then
         if line.sureOf == nil then line.sureOf = ns.Round.Sure(t.map, t.x, t.y) end
         if line.sureOf then
             st.foot = line
             return t
         end
+    end
+    -- (out of a house whose way isn't known exactly: over the ground, which you came in by)
+    if line and not st.out and (line.exit or line.back) and not line.exact and not line.lift and not line.open then
+        st.foot = line
+        return t
     end
     if not line or not line.exact or line.lift or line.look or line.unsure or line.open then return nil end
     if not Pieces(line) then return nil end

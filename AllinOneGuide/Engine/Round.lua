@@ -338,7 +338,7 @@ end
 -- The piece you are on: walked on to from the last one, so that you stay on your floor and on your side of a wall. The
 -- game doesn't tell how high you are, so where floors lie over each other every one counts at first ("all"), until your
 -- steps go where one of them has a wall.
-local here = { all = {} }
+local here = { all = {}, wrong = {} }
 
 -- The piece nearest to x, y among those you can get to from piece id within a few yards.
 local function Round(net, id, x, y, reach)
@@ -479,14 +479,18 @@ function R.Sure(map, x, y)
     local net = R.nets[c]
     if not net then return false end
     if Known(net, wx, wy) then return true end
-    local all = Find(net, wx, wy, 1.5)
-    for k = 2, #all do
-        local beside = false
-        for i = net.first[all[k]], net.first[all[k] + 1] - 1 do
-            for j = 1, k - 1 do beside = beside or net.next[i] == all[j] end
+    -- (all of them parts of one floor, next to each other?)
+    local all, one, k = Find(net, wx, wy, 1.5), {}, 1
+    local list = { all[1] }
+    for _, id in ipairs(all) do one[id] = false end
+    while list[k] do
+        for i = net.first[list[k]], net.first[list[k] + 1] - 1 do
+            local to = net.next[i]
+            if to and one[to] == false and to ~= all[1] then one[to], list[#list + 1] = true, to end
         end
-        if not beside then return false end
+        k = k + 1
     end
+    if #list < #all then return false end
     return all[1] ~= nil
 end
 
@@ -542,20 +546,22 @@ function R.Shut(c, wx, wy, x, y)
         l.tight, l.way, l.none = ns.Compat.Now(), nil, nil
         return
     end
-    if here.all[2] then
-        -- (you are on another floor, then)
-        table.remove(here.all, 1)
+    -- (perhaps you are on another floor: one you didn't run into a wall on yet)
+    local now, other = ns.Compat.Now(), {}
+    here.wrong[n] = now
+    for _, list in ipairs({ here.all, Floors(net, wx, wy, 1) }) do
+        for _, id in ipairs(list) do
+            if not here.wrong[id] or now - here.wrong[id] >= R.SHUT then other[#other + 1] = id end
+        end
+        if other[1] then break end
+    end
+    if other[1] then
+        here.all = other
     else
+        here.wrong = {}
         local at = l.on and l.on[n]
         local next = at and l.pieces[at + 1]
-        local other = {}
-        for _, id in ipairs(Floors(net, wx, wy, 1)) do
-            if id ~= n then other[#other + 1] = id end
-        end
-        if other[1] then
-            -- (perhaps on another floor after all)
-            here.all = other
-        elseif next then net.shut[min(next, n) * 1e7 + max(next, n)] = ns.Compat.Now() end
+        if next then net.shut[min(next, n) * 1e7 + max(next, n)] = now end
     end
     l.way, l.none = nil, nil
 end
