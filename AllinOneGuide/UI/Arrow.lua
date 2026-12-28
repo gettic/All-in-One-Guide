@@ -3,8 +3,8 @@
 -- Sends the guide's current spot to GGA (Gettic's Guide Arrow, the GGA folder), which draws the arrow. Engine\Waypoint.lua
 -- picks the target (corpse, another addon, a spot you picked, the step). On kill and collect steps
 -- Engine\HuntPath.lua picks the mob spot to go to; into and out of buildings Engine\WayIn.lua picks the door, the
--- stairs and the bends. GGA leads along ways you walked before, or points
--- straight at the spot.
+-- stairs and the bends; round the houses in between Engine\Round.lua picks the corner.
+-- GGA leads along ways you walked before, or points straight at the spot.
 -- Every POLL seconds, while there is a target, this file checks whether the arrow may show and where it should
 -- point. GGA is only called when the spot or its text changes. The guide uses GGA's public commands only (the global
 -- GGA, as another addon would), so the GGA folder can become its own addon again.
@@ -12,7 +12,7 @@
 --   .frame is an empty frame that is shown while the arrow points (Data\GatherMore.lua follows it).
 local _, ns = ...
 local Co = ns.Compat
-local A = { POLL = 0.25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, FLOOR_NEAR = 40, TITLE_MAX = 60 }
+local A = { POLL = 0.25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
 ns.Arrow = A
 
 -- Why the arrow is hidden although there may be a target, or nil.
@@ -69,17 +69,20 @@ end
 
 local function Send(aim, hunt)
     local title = Title(hunt)
-    local direct = A.source == "step" and ns.WayIn.Direct(A.target)
+    -- GGA follows only ways you walked all the way to the place, not one that ends at the other side of its wall
+    local direct = hunt ~= nil and hunt.round ~= nil or A.source == "step" and (ns.WayIn.Direct(A.target) or A.walked == false)
+    local left = hunt and hunt.yards and math.floor(hunt.yards + 0.5) or nil
     local s = A.sent
     if s and s.target == A.target and s.map == aim.map and s.x == aim.x and s.y == aim.y and s.title == title
-        and s.direct == direct and s.over == (hunt ~= nil) then return true end
-    local wayIn = hunt and hunt.wayIn
+        and s.direct == direct and s.left == left and s.over == (hunt ~= nil) then return true end
+    local wayIn = hunt and (hunt.wayIn or hunt.round)
     local ok, why = GGA:SetTarget(A.OWNER, {
         map = aim.map, x = aim.x * 100, y = aim.y * 100, title = title,
         arrive = (wayIn or not hunt and A.source == "step" and (ns.WayIn.TextFloor(A.target) or ns.QuestPlace.Guess(A.target))) and A.WAY_ARRIVE or hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
         keep = true,
         open = hunt ~= nil and not wayIn,
         direct = direct,
+        left = left,   -- yards along the way, not to the place the arrow points at just now
         -- a round of mob spots plays no sound at each spot
         onArrive = not hunt and PlayArrived or nil,
     })
@@ -87,7 +90,7 @@ local function Send(aim, hunt)
         ns.Errors.Debug("arrow: %s", tostring(why))
         return false
     end
-    A.sent = { target = A.target, map = aim.map, x = aim.x, y = aim.y, title = title, direct = direct,
+    A.sent = { target = A.target, map = aim.map, x = aim.x, y = aim.y, title = title, direct = direct, left = left,
         over = hunt ~= nil }
     return true
 end
@@ -97,11 +100,39 @@ local function StopTicker()
     A.ticker = nil
 end
 
+-- True when GGA knows a way you walked there yourself: it leads along that one.
+local walked = {}
+local function WalkedTo(p, open)
+    local now = Co.Now()
+    if walked.map ~= p.map or walked.x ~= p.x * 100 or walked.y ~= p.y * 100 or now - walked.at >= A.OWN_EVERY then
+        walked.map, walked.x, walked.y, walked.at = p.map, p.x * 100, p.y * 100, now
+        walked.yes = ns.WayIn.Walked(p, A.OWN_END, open)
+    end
+    return walked.yes
+end
+
 -- Where to go for target t from here: a door, stairs, a mob spot, or nil for the target itself.
 function A.Find(t, map, x, y, source)
+    -- running, but not getting anywhere: something is in the way there that we don't know of
+    local c, wx, wy = ns.Geo.World(map, x, y)
+    if c and ns.Round.Stuck(wx, wy) and not ns.WayIn.Stuck() and A.sent then
+        local _, sx, sy = ns.Geo.World(A.sent.map, A.sent.x, A.sent.y)
+        if sx then ns.Round.Shut(c, wx, wy, sx, sy) end
+    end
     local point, info = ns.WayIn.Aim(t, map, x, y, source)
-    if point then return point, info end
-    return ns.Hunt.Aim(t, map, x, y, source)
+    if point and not info.outside then return point, info end
+    A.walked = true
+    if not point and ns.WayIn.OwnWay(t) then return nil end
+    if not point then point, info = ns.Hunt.Aim(t, map, x, y, source) end
+    local to = point or t
+    local ct, tx, ty = ns.Geo.World(to.map, to.x, to.y)
+    A.walked = not (c and c == ct and ns.Round.Knows(c, wx, wy, tx, ty)) and WalkedTo(to, info ~= nil and not info.wayIn)
+    if A.walked then return point, info end
+    -- a house in between: past its corner
+    local corner, yards = ns.Round.Aim(map, x, y, point or t)
+    if not corner then return point, info end
+    return corner, { via = info ~= nil or nil, round = true, wayIn = info and info.wayIn, outside = info and info.outside,
+        hint = info and info.hint, yards = yards, point = corner }
 end
 
 function A.Update()
@@ -126,7 +157,7 @@ function A.Update()
     local aim, hunt = t, nil
     local ok, point, info = ns.Errors.Call("huntpath", A.Find, t, map, x, y, A.source)
     if ok and point and info then aim, hunt = point, info end
-    A.via = hunt
+    A.via = hunt and hunt.via and hunt or nil
     A.bearing, A.yards = ns.Geo.Bearing(map, x, y, aim.map, aim.x, aim.y)
     ns.Errors.Call("ui", ns.Arrival.Sample, t)
     if not Send(aim, hunt) then return Hide() end

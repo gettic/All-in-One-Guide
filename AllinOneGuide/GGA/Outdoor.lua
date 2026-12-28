@@ -54,6 +54,24 @@ end
 
 local LEAVE = 3 -- yards past the arrival distance before "You're here" goes away
 
+local TURN = 0.35 -- seconds in which the arrow makes about two thirds of a turn
+local NEAR = 2    -- yards: this close, the direction means nothing, so the arrow keeps the last one
+
+-- The arrow turns to a new direction smoothly. Your own turning is never delayed.
+local shown, shownAt
+local function calm(angle, distance)
+    local now = GetTime()
+    local passed = shownAt and now - shownAt
+    shownAt = now
+    if not shown or passed > 0.5 then
+        shown = angle
+    elseif distance > NEAR then
+        local turn = (angle - shown + math.pi) % (2 * math.pi) - math.pi
+        shown = shown + turn * (1 - math.exp(-passed / TURN))
+    end
+    return shown
+end
+
 local messages = {
     arrived = "You're here",
     continent = "Target is on another continent",
@@ -104,7 +122,7 @@ function ns.Measure(entry)
         walk = walk,
         -- Facing is 0 at north and grows counterclockwise, and so does this
         -- angle and the texture's rotation.
-        rotation = math.atan2(dWest, dNorth) - facing,
+        rotation = calm(math.atan2(dWest, dNorth), math.sqrt(dNorth * dNorth + dWest * dWest)) - facing,
     }
     return entry.good
 end

@@ -383,6 +383,10 @@ ns.Locale.Add("enUS", {
     -- (B13, 2026-12-14, the user: "Shore, up to 40 yd") the camp is in the water: the arrow leads to the shore next to it
     SPOT_SHORE = "Pull from the shore",
     VIA_KIND_STAIRS = "Take the stairs",
+    -- (Engine\WayIn.lua) the stairs' points can be a few yards off: up or down is always said
+    VIA_STAIRS_UP_NEAR = "To the stairs up",
+    VIA_STAIRS_DOWN_NEAR = "To the stairs down",
+    VIA_LOOK_FOR_STAIRS = "Inside: look for the stairs",
     -- a stairwell with a turn (Deathknell crypt): one line per leg, shown under the arrow
     VIA_STAIRS_UP = "Up the stairs",
     VIA_STAIRS_TURN_LEFT = "Turn left on the landing",

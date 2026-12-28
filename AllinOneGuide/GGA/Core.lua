@@ -71,6 +71,8 @@ end
 -- follows ways walked before only when they are not much longer than the straight line.
 -- direct = true never follows ways walked before, such as inside a house whose doors and
 -- stairs the owner knows.
+-- left = yards still to walk, shown in place of the straight distance, for an owner that leads
+-- along a way of its own and moves the target ahead of the player.
 -- Returns true, or nil and a reason.
 function GGA:SetTarget(owner, target)
     if not isOwner(owner) then
@@ -103,6 +105,7 @@ function GGA:SetTarget(owner, target)
         keep = target.keep and true or false,
         open = target.open and true or false,
         direct = target.direct and true or false,
+        left = isNumber(target.left) and target.left or nil,
         -- The world position is worked out when the arrow first needs it, because the
         -- game may not have it ready right after login.
         map = target.map,

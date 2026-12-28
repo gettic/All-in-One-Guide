@@ -51,7 +51,13 @@ local TOO_FAR = 2.5       -- a way longer than this times the straight line is n
 local OPEN_FAR = 1.4      -- the same for a target on open ground, such as the next mob spot
 local TURN_BACK = 25      -- yards along such a way after which it must not have led away from the target
 local NEARLY_STRAIGHT = 1.1
-local LOOK_AHEAD = 12     -- yards along the way that the arrow aims at
+local LOOK_AHEAD = 12     -- yards along the way that the arrow aims at ...
+local LOOK_NEAR = 5       -- ... at least this far; further only while the way stays ...
+local LOOK_BESIDE = 2     -- ... but only this far when you are more than ...
+local BESIDE = 1.5        -- ... so many yards beside it
+local BULGE = 1.5         -- ... this close to the straight line, so the arrow does not cut a corner
+local NEXT = 6            -- a piece of the way more than so many yards further on ...
+local FURTHER = 4         -- ... has to be up to this many yards nearer to be where you are
 local LOST = 20           -- yards off the way before a new one is looked for
 local PLAN_EVERY = 3      -- seconds
 local LINE_OFF = 1.5      -- yards a drawn line may be beside the way
@@ -570,18 +576,47 @@ end
 local function follow(entry, north, west)
     local way = entry.way
     local last = #way.north
-    local best, at, part = math.huge, nil, nil
+    local best, at, part, least = math.huge, nil, nil, math.huge
+    -- (a piece further on may be the other side of a wall: only when it is clearly nearer)
+    local along = 0
     for i = way.at, math.min(way.at + 10, last - 1) do
         local d, t = toSegment(north, west, way.north[i], way.west[i], way.north[i + 1], way.west[i + 1])
-        if d < best then best, at, part = d, i, t end
+        local c = d + math.max(0, math.min(FURTHER, 0.3 * (along - NEXT)))
+        if c < least then best, at, part, least = d, i, t, c end
+        along = along + distance(way.north[i], way.west[i], way.north[i + 1], way.west[i + 1])
     end
     if best > LOST then return end
     way.at = at
 
     local n = way.north[at] + part * (way.north[at + 1] - way.north[at])
     local w = way.west[at] + part * (way.west[at + 1] - way.west[at])
-    local ahead, yards = LOOK_AHEAD, best
+    local ahead, yards = LOOK_NEAR, best
     local aimNorth, aimWest
+    -- the bends on the way to each place further ahead have to stay beside the straight line there
+    -- (well beside the way: first back to it, there may be a door post in between)
+    local far, pastN, pastW, passed = math.max(LOOK_BESIDE, LOOK_NEAR - math.max(0, best - BESIDE) * 1.5), { n }, { w }, 0
+    do
+        local fromN, fromW, i = n, w, at + 1
+        while far < LOOK_AHEAD and i <= last do
+            local length = distance(fromN, fromW, way.north[i], way.west[i])
+            local step = math.max(length, 0.01)
+            local try = math.min(LOOK_AHEAD, passed + step)
+            if try > far then
+                local toN = fromN + (try - passed) / step * (way.north[i] - fromN)
+                local toW = fromW + (try - passed) / step * (way.west[i] - fromW)
+                for k = 1, #pastN do
+                    if toSegment(pastN[k], pastW[k], north, west, toN, toW) > BULGE then toN = nil break end
+                end
+                if not toN then break end
+                far = try
+            end
+            passed = passed + length
+            fromN, fromW = way.north[i], way.west[i]
+            pastN[#pastN + 1], pastW[#pastW + 1] = fromN, fromW
+            i = i + 1
+        end
+    end
+    ahead = far
     for i = at + 1, last do
         local length = distance(n, w, way.north[i], way.west[i])
         if not aimNorth and length >= ahead and length > 0 then

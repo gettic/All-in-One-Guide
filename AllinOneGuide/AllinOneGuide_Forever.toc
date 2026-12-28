@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
-## Version: 0.3.1-beta.27
+## Version: 0.3.1-beta.28
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -60,6 +60,8 @@ Engine\Flights.lua
 Engine\Arrival.lua
 Engine\WayIn.lua
 Data\WaysIn.lua
+Engine\Round.lua
+Data\Squares.lua
 Engine\Walkers.lua
 Engine\HuntPath.lua
 Engine\Spots.lua
