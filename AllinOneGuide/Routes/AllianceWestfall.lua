@@ -64,7 +64,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "wf-learn12.pri|learn||376|1453|49.52|44.59||Learn your level 12 spells from High Priestess Laurena|||class=PRIEST and not race=Dwarf,Gnome,NightElf|cmg|confirmed=0;minLevel=12;seen=2026-12",
         "wf-learn12.mag|learn||5497|1453|49.5|85.8||Learn your level 12 spells from Jennea Cannon. Up the ramp of the mage tower, then through the portal|||class=MAGE and not race=Dwarf,Gnome,NightElf|cmg|confirmed=0;minLevel=12;seen=2026-12",
         "wf-learn12.wlk|learn||5495|1453|39.88|84.2||Learn your level 12 spells from Ursula Deline|||class=WARLOCK and not race=Dwarf,Gnome,NightElf|cmg|confirmed=0;minLevel=12;seen=2026-12",
-        "wf-learn12.dru|learn||5504|1453|35.84|67.38||Learn your level 12 spells from Sheldras Moontree|||class=DRUID and race=Human|cmg|confirmed=0;minLevel=12;seen=2026-12",
+        "wf-learn12.dru|learn||5504|1453|35.84|67.38||Learn your level 12 spells from Sheldras Moontree|||class=DRUID and not race=Dwarf,Gnome,NightElf|cmg|confirmed=0;minLevel=12;seen=2026-12",
         "wf-acc-399|accept|399|1646|1453|57.7|47.9||Accept {quest} from Baros Alexston, by the cathedral|||not race=Dwarf,Gnome,NightElf|att|confirmed=0;minLevel=10;seen=2026-12",
         "wf-ti-6261|turnin|6261|352|1453|70.9|72.5||Hand in {quest} to Dungar Longdrink|||race=Human|cmg|confirmed=0;seen=2026-12",
         "wf-acc-6285|accept|6285|352|1453|70.9|72.5||Accept {quest} from Dungar Longdrink|||race=Human|att|confirmed=0;minLevel=10;seen=2026-12",

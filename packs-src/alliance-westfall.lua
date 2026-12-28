@@ -140,7 +140,7 @@ return {
                   text = "Learn your level 12 spells from Jennea Cannon. Up the ramp of the mage tower, then through the portal", src = "cmg", seen = "2026-12", confirmed = false },
                 { id = "wf-learn12.wlk", type = "learn", npc = 5495, map = 1453, x = 39.88, y = 84.2, cond = "class=WARLOCK and not race=Dwarf,Gnome,NightElf", minLevel = 12,
                   text = "Learn your level 12 spells from Ursula Deline", src = "cmg", seen = "2026-12", confirmed = false },
-                { id = "wf-learn12.dru", type = "learn", npc = 5504, map = 1453, x = 35.84, y = 67.38, cond = "class=DRUID and race=Human", minLevel = 12,
+                { id = "wf-learn12.dru", type = "learn", npc = 5504, map = 1453, x = 35.84, y = 67.38, cond = "class=DRUID and not race=Dwarf,Gnome,NightElf", minLevel = 12,
                   text = "Learn your level 12 spells from Sheldras Moontree", src = "cmg", seen = "2026-12", confirmed = false },
                 { id = "wf-acc-399", type = "accept", quest = 399, npc = 1646, map = 1453, x = 57.7, y = 47.9, cond = "not race=Dwarf,Gnome,NightElf", minLevel = 10,
                   text = "Accept {quest} from Baros Alexston, by the cathedral", src = "att", seen = "2026-12", confirmed = false },
