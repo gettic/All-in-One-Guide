@@ -780,7 +780,7 @@ function Guide:Advance()
         -- a step passed over only for its level comes back once the level is there (see Refresh)
         if s and LowForAccept(self, s) then
             self:LevelWait(i, s)
-        elseif s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) then
+        elseif s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) and self:Applicable(s, true) then
             self.levelWait = self.levelWait or {}
             self.levelWait[i] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then
@@ -872,7 +872,7 @@ function Guide:ScanBehind(i)
         -- steps passed over for their level
         if s and LowForAccept(self, s) then
             self:LevelWait(j, s)
-        elseif s and s.minLevel and not self:Applicable(s) then
+        elseif s and s.minLevel and not self:Applicable(s) and self:Applicable(s, true) then
             self.levelWait = self.levelWait or {}
             self.levelWait[j] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then

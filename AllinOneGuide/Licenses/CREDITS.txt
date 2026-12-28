@@ -85,8 +85,9 @@ EG Link output, by Efficient Games
 (https://github.com/jivescorp/eg-link-output-wowf).
 Data from Efficient Games (https://efficient.games), licensed under
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used: players'
-recordings of who takes a quest back and where they stand. Changed: picked
-out, combined and rounded for this addon in December 2026.
+recordings of who takes a quest back and where they stand, where quest
+goals and mobs are, and the corners of three maps worked out from them. Changed: picked out, combined and
+rounded for this addon in December 2026.
 
 DonData (https://github.com/wow-forever-addons/dondata), its quest file
 Data/Extra_Quests.lua, GNU GPL version 3. Used: who takes a quest back and
