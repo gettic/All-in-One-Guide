@@ -94,7 +94,7 @@ local function update()
 
     arrow:SetRotation(result.rotation)
     arrow:Show()
-    detail:SetText(ns.DistanceText(result.walk or result.distance) .. (result.walk and ", known path" or ""))
+    detail:SetText(ns.DistanceText(result.walk or entry.left or result.distance) .. (result.walk and ", known path" or ""))
 end
 
 local elapsedTotal = 0

@@ -79,10 +79,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
-GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
-walking grid, for the ways into buildings, up and down stairs
-(Data\WaysIn.lua), and for where the zeppelins land (Data\Own.lua). Only the resulting points ship: bare coordinates and the
-height above the door, converted and changed by gettic, 2026-12-28. None of
+GPL-3.0-or-later, by Cillian Berragan. Used: its baked walking grid, for the
+ways into buildings, up and down stairs (Data\WaysIn.lua), for which squares
+of 8 yards can be walked between round the places of our route
+(Data\Squares.lua), and for where the zeppelins land (Data\Own.lua). Only
+coordinates, heights above the door and which squares join ship, converted and
+changed by gettic, 2026-12-28. None of
 its code or files ship. This addon is under the same licence, see LICENSE.
 
 

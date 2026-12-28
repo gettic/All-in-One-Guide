@@ -1,51 +1,67 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Way in: a goal inside a house, on another floor or in a cave is led to through its door and stairs, one point after
--- the other, then to the goal itself. Being over or under the goal is not being there: the goal counts only after its
--- stairs. Coming from a goal inside, it leads back the same way: down or up the stairs, then on or out of the door.
--- The game tells addons no height, so the floor you are on is known from the points you passed. The ways are in
--- Data\WaysIn.lua. A way you walked to the goal yourself (GGA\Paths.lua) goes first. Where no way is known, a step
--- whose text names a floor only says so on the arrow (TextFloor). Display only: the player's own position and "am I
--- indoors"; nothing moves for you.
+-- Way in: a goal inside a house, on another floor or in a cave is led to through its door and stairs, along one line
+-- from outside the door to the goal. The guide keeps your place on that line and the arrow points a few yards ahead of
+-- it, so it turns with the way instead of jumping from point to point. Being over or under the goal is not being there:
+-- the game tells addons no height, so another floor counts only after you walked as far as its stairs are long. When you
+-- leave the house, the arrow leads to the door again. From a goal inside to the next one it leads back along the line.
+-- The ways are in Data\WaysIn.lua. A way you walked to the goal yourself (GGA\Paths.lua) goes first. Where no way is
+-- known, a step whose text names a floor only says so on the arrow (TextFloor). Display only: the player's own position
+-- and "am I indoors"; nothing moves for you.
 --   ns.WayIn.Add(map, "places", "ways")   places = "@x,y @x,y", or "id@x,y" for one step only (x, y in 1/10000 of the map)
---       ways = "x,y,h x,y,h ... H|...": the door first, h = yards above (+) or below (-) the ground outside, H = the
---       same for the step's place, "|" between ways through other doors. "x,y,hL" = a lift takes you to this point,
+--       ways = "x,y,h x,y,h ... H|...": from outside the door on, h = yards above (+) or below (-) the first point, H =
+--       the same for the step's place, "|" between ways through other doors. "x,y,hL" = a lift takes you to this point,
+--       "x,y,ho" = open to the sky there, but still on the way in,
 --       "O" before the first point = a wide way in the open (streets, a road): near its line is on it,
---       "F" too = only from here: for who already stands near its first point (landed on a tower)
---   ns.WayIn.Aim(t, map, x, y, source) -> point, info | nil   (nil = no way known, or all of it passed)
+--       "F" too = only from here: for who already stands near its first point (landed on a tower),
+--       "?" = the stairs are not known well enough to point at: the arrow leads to the door, words say the rest
+--   ns.WayIn.Aim(t, map, x, y, source) -> point, info | nil   (nil = no way known, or straight to the goal from here)
 --   ns.WayIn.Ahead(t) -> the points still ahead, without the goal | nil      .RouteKey(t) -> key, index | nil
---   ns.WayIn.Direct(t) -> true from the door on: the arrow then keeps to these points, not to ways walked before
+--   ns.WayIn.Direct(t) -> true from the door on: the arrow then keeps to this line, not to ways walked before
+--   ns.WayIn.Walked(place, yards, open) -> true when a way you walked yourself ends that near to the place
 --   ns.WayIn.OtherFloor(t) -> true while stairs are still ahead: standing over or under the goal is not being there
 local _, ns = ...
 local W = {
-    DOOR = 5,       -- yards: at the door ...
-    DOOR_IN = 15,   -- ... and when you are already inside
-    REACH = 3.5,    -- yards: at a point inside; from PAST yards on it also counts once you walk away from it again
-    PAST = 5.7,     -- (the points lie up to 4 yards off)
-    STAIR = 0.9,    -- a stair counts as walked after this part of its height or length
+    DOOR = 4,       -- yards from the first point: on the way
+    BESIDE = 2.5,   -- yards beside the line through the door: went through it a little to the side
+    INSIDE = 9,     -- yards from the way inside: you came in by another door
+    OPEN = 15,      -- yards beside a way in the open that are still on it
+    LEFT = 2,       -- readings in a row outdoors, after being indoors on this way: you left the house
+    CORNER = 8,     -- seconds the arrow leads back to the corner before, after you ran against something
+    BACK = -0.3,    -- the way turns back by more than about 110 degrees
+    TIP = 3.5,      -- yards from such a turn: you are there
+    TIP_NEAR = 6, TIP_WAIT = 4,   -- (or that near for so many seconds: the points lie up to 4 yards off)
+    SLOPE = 0.25,   -- yards up or down per yard: stairs
     FLOOR = 3,      -- yards up or down that make another floor
-    OPEN = 15,      -- yards beside a way in the open that are still on it, and OPEN_REACH = at one of its points
-    OPEN_REACH = 8,
-    BESIDE = 6,     -- yards beside the line to the next point on the same floor: past this point
-    INSIDE = 5,     -- yards from the way inside: you came in by another door
+    EARLY = 4,      -- yards of stairs you may be further than you walked (the points lie up to 4 yards off)
+    LEAP = 3,       -- yards a far piece of the way must be nearer than the piece where you were
+    THERE = 5,      -- yards of way left: at the goal
     LOST = 20,      -- yards from the way: led anew
+    AHEAD = 14, AHEAD_MIN = 5,  -- yards along the way the arrow points ahead
+    AHEAD_STAIRS = 3, AHEAD_BESIDE = 2,   -- (close on stairs, and when you are beside the way)
+    BULGE = 1.5,    -- yards the way may bend beside the straight line to there
+    CUT = 2.5,      -- yards a corner of the line is rounded
     SWITCH = 8,     -- yards another door must be nearer
     HOUSE = 25,     -- yards between two goals that may be in one room
     SAME = 0.0004,  -- of the map: the same place
     CITY = 40,      -- yards from the door, already inside a place with a lift: led on from there ("F": no farther than this)
     OWN_EVERY = 3,  -- seconds between two looks for a way you walked yourself
+    REACHED = 12,   -- yards from someone you talk to
+    OWN_LONGER = 1.3,   -- such a way is at most so many times as long as ours (and a little)
+    OWN_END = 5,    -- yards from the goal: such a way ends there, not at the other side of its wall
     ids = {}, places = {}, state = nil, last = nil,
 }
 ns.WayIn = W
 
-local sqrt, abs, max, min = math.sqrt, math.abs, math.max, math.min
+local sqrt, abs, max, min, floor, huge = math.sqrt, math.abs, math.max, math.min, math.floor, math.huge
 
 local function Dist(ax, ay, bx, by) return sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) end
--- yards from a point to the line a - b, and how far along it (0 to 1)
-local function Beside(x, y, a, b)
+-- yards from a point to the line a - b, and how far along it (0 to 1, from u0 to u1 only)
+local function Beside(x, y, a, b, u0, u1)
     local dx, dy = b.wx - a.wx, b.wy - a.wy
     local len = dx * dx + dy * dy
-    local u = len > 0 and max(0, min(1, ((x - a.wx) * dx + (y - a.wy) * dy) / len)) or 0
+    local u = len > 0 and ((x - a.wx) * dx + (y - a.wy) * dy) / len or 0
+    u = max(u0 or 0, min(u1 or 1, u))
     return Dist(x, y, a.wx + u * dx, a.wy + u * dy), u
 end
 
@@ -80,307 +96,685 @@ local function Point(map, x, y, h)
     return { map = map, x = x, y = y, h = h, wc = c, wx = wx, wy = wy }
 end
 
--- The ways to a step: { { door, point, ..., the goal; len = yards } ... }, or nil. The game may have no world position
--- ready right after login; then it is asked again.
+-- ------------------------------------------------------------------ the line
+local function Between(a, b, u)
+    return { map = a.map, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, h = a.h + (b.h - a.h) * u, wc = a.wc,
+        wx = a.wx + (b.wx - a.wx) * u, wy = a.wy + (b.wy - a.wy) * u }
+end
+
+-- Where stairs turn back on themselves: the arrow and your place on the way go on only from there.
+local function Tips(list)
+    for k, p in ipairs(list) do
+        local a, b = list[k - 1], list[k + 1]
+        p.tip = nil
+        if a and b and not p.lift and not b.lift then
+            local la, lb = Dist(a.wx, a.wy, p.wx, p.wy), Dist(p.wx, p.wy, b.wx, b.wy)
+            local turn = (p.wx - a.wx) * (b.wx - p.wx) + (p.wy - a.wy) * (b.wy - p.wy)
+            local steep = abs(p.h - a.h) > W.SLOPE * la or abs(b.h - p.h) > W.SLOPE * lb
+            if steep and turn < W.BACK * la * lb then p.tip = true end
+        end
+    end
+end
+
+-- (every line has its own points: two lines can lead through the same ones)
+local function Copy(p)
+    local q = Between(p, p, 0)
+    q.lift, q.tip, q.sky = p.lift, p.tip, p.sky
+    return q
+end
+
+-- Corners rounded, never by more than CUT yards. The ends, the landings of a lift and the turns of stairs stay.
+local function Rounded(list)
+    local out = {}
+    for k, p in ipairs(list) do
+        local a, b = list[k - 1], list[k + 1]
+        if not a or not b or p.lift or p.tip or b.lift or a.map ~= p.map or b.map ~= p.map then
+            out[#out + 1] = Copy(p)
+        else
+            local la, lb = Dist(a.wx, a.wy, p.wx, p.wy), Dist(p.wx, p.wy, b.wx, b.wy)
+            if la > 0.5 and lb > 0.5 then
+                out[#out + 1] = Between(p, a, min(0.25, W.CUT / la))
+                out[#out + 1] = Between(p, b, min(0.25, W.CUT / lb))
+                out[#out].sky, out[#out - 1].sky = p.sky, p.sky
+            else
+                out[#out + 1] = Copy(p)
+            end
+        end
+    end
+    return out
+end
+
+-- s = yards from the start for each point; steep = the piece up to this point is stairs (or a lift)
+local function Measured(line)
+    line[1].s, line[1].steep = 0, false
+    for k = 2, #line do
+        local a, p = line[k - 1], line[k]
+        local len = Dist(a.wx, a.wy, p.wx, p.wy)
+        p.s = a.s + len
+        p.steep = p.lift or abs(p.h - a.h) > W.SLOPE * len + 0.01
+    end
+    line.len = line[#line].s
+    return line
+end
+
+-- A way back that goes on along another one can run on past the turn-off and return: that piece is left out.
+local function Pruned(list)
+    local k = 2
+    while list[k + 1] do
+        local a, p, b = list[k - 1], list[k], list[k + 1]
+        local la, lb = Dist(a.wx, a.wy, p.wx, p.wy), Dist(p.wx, p.wy, b.wx, b.wy)
+        local turn = (p.wx - a.wx) * (b.wx - p.wx) + (p.wy - a.wy) * (b.wy - p.wy)
+        local flat = abs(p.h - a.h) <= W.SLOPE * la + 0.5 and abs(b.h - p.h) <= W.SLOPE * lb + 0.5
+        if flat and not p.lift and not b.lift and (la < 0.1 or lb < 0.1 or turn < -0.8 * la * lb) then
+            table.remove(list, k)
+            k = max(2, k - 1)
+        else
+            k = k + 1
+        end
+    end
+    return list
+end
+
+local function Line(points)
+    Tips(points)
+    local line = Rounded(Rounded(points))
+    line.points = points
+    return Measured(line)
+end
+
+-- the place s yards along the line, and the number of the point behind it
+local function At(line, s)
+    if s <= 0 then return line[1], 2 end
+    for k = 2, #line do
+        local a, p = line[k - 1], line[k]
+        if s < p.s then return Between(a, p, (s - a.s) / (p.s - a.s)), k end
+    end
+    return line[#line], #line
+end
+
+-- The ways to a step, or nil. The game may have no world position ready right after login; then it is asked again.
 local function Ways(t)
     local place = Known(t)
     local entry = place and place.way
     -- (a step can be led to another place than its own, such as a nearer trainer: no way in is known there)
     if not entry or t.map ~= entry.map or abs(t.x - place.x) > 0.001 or abs(t.y - place.y) > 0.001 then return nil end
-    local goal = Point(t.map, t.x, t.y, 0)
-    if not goal then return nil end
     local list = {}
     for text in entry.text:gmatch("[^|]+") do
-        local way = { len = 0, open = text:find("^%s*O") ~= nil, from = text:find("^%s*O?F") ~= nil }
-        for x, y, h, lift in text:gmatch("(%d+),(%d+),(%-?%d+)(L?)") do
+        local flags = text:match("^%s*([OF%?]*)")
+        local points, lift = {}, false
+        for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([Lo]?)") do
             local p = Point(entry.map, x / 10000, y / 10000, tonumber(h))
             if not p then return nil end
-            if lift == "L" then p.lift, way.lift = true, true end
-            way[#way + 1] = p
+            if l == "L" then p.lift, lift = true, true end
+            p.sky = l == "o" or nil
+            points[#points + 1] = p
         end
-        local last = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
-        last.goal = true
-        way[#way + 1] = last
-        way[1].door = true
-        way[1].floor = 0
-        for k = 2, #way do
-            way[k].floor = way[k - 1].floor + (abs(way[k].h - way[k - 1].h) >= W.FLOOR and 1 or 0)
-        end
-        for k = 2, #way do way.len = way.len + Dist(way[k - 1].wx, way[k - 1].wy, way[k].wx, way[k].wy) end
-        list[#list + 1] = way
+        local goal = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
+        if not goal or not points[1] then return nil end
+        points[#points + 1] = goal
+        local line = Line(points)
+        line.lift, line.goal = lift, true
+        line.open, line.from, line.unsure = flags:find("O") ~= nil, flags:find("F") ~= nil, flags:find("?", 1, true) ~= nil
+        list[#list + 1] = line
     end
     return list
 end
 
-local function SameFloor(a, b) return abs(a.h - b.h) < W.FLOOR end
-
--- The way with the shortest walk from here: to its door, then inside.
-local function Pick(st, wx, wy)
-    local best, yards
-    for _, way in ipairs(st.ways) do
-        local door = Dist(wx, wy, way[1].wx, way[1].wy)
-        local d = door + way.len
-        if way == st.way then d = d - W.SWITCH end
-        if (not way.from or door <= W.CITY) and (not yards or d < yards) then best, yards = way, d end
-    end
-    if best ~= st.way then st.way, st.i, st.near = best, 1, nil end
-end
-
--- The nearest piece of the way to here: yards, the point it leads to. ground = only pieces on the floor of the door,
--- i = only pieces on the same side of the lift as this one: the city lies right under the ruins.
-local function Nearest(way, wx, wy, ground, i)
-    local best, at
-    local first, last = 2, #way
-    if i and way.lift then
-        for k = 2, #way do
-            if way[k].lift and k < i then first = k + 1 elseif way[k].lift and k > i then last = min(last, k - 1) end
-        end
-    end
-    for k = first, last do
-        if not ground or SameFloor(way[k - 1], way[1]) and SameFloor(way[k], way[1]) then
-            local d = Beside(wx, wy, way[k - 1], way[k])
-            if not best or d < best then best, at = d, k end
+-- ------------------------------------------------------------------ your place on the line
+-- The nearest place on the line from s1 to s2: yards, s. near = a place there counts a little more the closer it is to it.
+local function Nearest(line, wx, wy, s1, s2, near)
+    local best, at, cost
+    for k = 2, #line do
+        local a, p = line[k - 1], line[k]
+        if p.s >= s1 and a.s <= s2 and p.s > a.s then
+            local len = p.s - a.s
+            local d, u = Beside(wx, wy, a, p, max(0, (s1 - a.s) / len), min(1, (s2 - a.s) / len))
+            local s = a.s + u * len
+            local c = d + (near and 0.05 * abs(s - near) or 0)
+            if not cost or c < cost then best, at, cost = d, s, c end
         end
     end
     return best, at
 end
 
+-- The part of the line on the floor at s: from, to. On stairs only s itself.
+local function Floor(line, s)
+    local _, k = At(line, s)
+    if line[k].steep then return s, s, true end
+    local first, last = k - 1, k
+    while first > 1 and not line[first].steep do first = first - 1 end
+    while last < #line and not line[last + 1].steep do last = last + 1 end
+    return line[first].s, line[last].s, false
+end
+
+local function Start(st, s)
+    st.s, st.from, st.walked, st.out, st.outs, st.ahead, st.passed = s, s, 0, false, 0, nil, s
+end
+
+local function Outside(st)
+    st.s, st.out, st.outs, st.indoors, st.ahead, st.missed = 0, true, 0, false, nil, nil
+end
+
+-- the next turn of the stairs you have not been at yet: yards along the line, or nil
+local function Turn(st, wx, wy)
+    for _, p in ipairs(st.line) do
+        if p.tip and p.s > st.passed then
+            local d = wx and p.s - st.s < 2 * W.AHEAD_MIN and Dist(wx, wy, p.wx, p.wy) or huge
+            local now = ns.Compat.Now()
+            if wx and d > W.TIP_NEAR then st.tipAt = nil elseif wx and not st.tipAt then st.tipAt = now end
+            if d <= W.TIP or st.tipAt and wx and now - st.tipAt >= W.TIP_WAIT then
+                -- (not close to it: maybe never up or down there, see TextFloor)
+                if d > W.TIP then st.missed = true end
+                st.passed, st.tipAt = p.s, nil
+            else
+                return p.s
+            end
+        end
+    end
+    return nil
+end
+
+-- One reading further: finds s again after you walked. Returns the yards beside the line.
+local function Follow(st, wx, wy)
+    local line = st.line
+    local reach = st.walked * 1.3 + W.EARLY
+    local first, last = Floor(line, st.from)
+    first, last = max(0, min(first, st.from) - reach), min(line.len, max(last, st.from) + reach)
+    last = min(last, Turn(st, wx, wy) or last)
+    -- from where you were first; another piece only when it is clearly nearer
+    local step = st.moved * 1.5 + 2
+    local d, s = Nearest(line, wx, wy, max(first, st.s - step), min(last, st.s + step), st.s)
+    local far, at = Nearest(line, wx, wy, first, last, st.s)
+    if not d or far and far < d - W.LEAP then d, s = far, at end
+    if not d then return huge end
+    st.s = s
+    local _, _, steep = Floor(line, s)
+    if not steep then st.from, st.walked = s, 0 end
+    return d
+end
+
+-- ------------------------------------------------------------------ outside: which door, and are you through it
+local function Pick(st, wx, wy)
+    local best, yards
+    for _, line in ipairs(st.ways or {}) do
+        local door = Dist(wx, wy, line[1].wx, line[1].wy)
+        local d = door + line.len
+        if line == st.line then d = d - W.SWITCH end
+        if (not line.from or door <= W.CITY) and (not yards or d < yards) then best, yards = line, d end
+    end
+    if best ~= st.line then st.line, st.ahead = best, nil end
+end
+
+-- nothing we know of between you and the line there (round the corner of the house is not at its door)
+-- (a line that goes where the squares know no way, such as over steps, counts as right)
+local function Sure(line)
+    if line.sure == nil then
+        line.sure = true
+        for k = 2, #line.points do
+            local a, p = line.points[k - 1], line.points[k]
+            if abs(p.h) >= W.FLOOR or a.wc ~= p.wc then break end
+            if not ns.Round.Joins(a.wc, a.wx, a.wy, p.wx, p.wy) then line.sure = false break end
+        end
+    end
+    return line.sure
+end
+local function Clear(line, s, wx, wy)
+    if not Sure(line) then return true end
+    for yards = 2, W.AHEAD_MIN, W.AHEAD_MIN - 2 do
+        local p = At(line, min(line.len, s + yards))
+        if abs(p.h) < 1 and not ns.Round.Free(p.wc, wx, wy, p.wx, p.wy) then return false end
+    end
+    return true
+end
+
+local function Enter(st, wx, wy, indoors)
+    local line = st.line
+    if not line then return end
+    if Dist(wx, wy, line[1].wx, line[1].wy) <= W.DOOR and Clear(line, 0, wx, wy) then return Start(st, 0) end
+    local _, last = Floor(line, 0)
+    if line.open then
+        local d, s = Nearest(line, wx, wy, 0, last)
+        if d and d <= W.OPEN then Start(st, s) end
+        return
+    end
+    if indoors == true then
+        for _, other in ipairs(st.ways) do
+            local _, to = Floor(other, 0)
+            local d, s = Nearest(other, wx, wy, 0, to)
+            if d and d <= W.INSIDE then
+                st.line = other
+                return Start(st, s)
+            end
+        end
+        return
+    end
+    -- the first piece goes through the door
+    local d, s = Nearest(line, wx, wy, 0, min(last, line.points[2] and Dist(line.points[1].wx, line.points[1].wy,
+        line.points[2].wx, line.points[2].wy) or 0))
+    if d and d <= W.BESIDE and Clear(line, s, wx, wy) then Start(st, s) end
+end
+
 -- In a city under the ground (a way with a lift) without having come down its way: you flew in, or logged in there. Then
 -- it goes on from the nearest piece of the way below, never back up to the door.
 local function InCity(st, map, wx, wy, indoors)
-    local way = st.way
-    if not (way and way.lift and not way.back and st.i == 1 and indoors == true and map == st.map) then return end
-    if Dist(wx, wy, way[1].wx, way[1].wy) <= W.CITY then return end
-    local _, at = Nearest(way, wx, wy, nil, #way)
-    st.i, st.near = at or 1, nil
+    local line = st.line
+    if not (line and line.lift and st.out and indoors == true and map == st.map) then return end
+    if Dist(wx, wy, line[1].wx, line[1].wy) <= W.CITY then return end
+    local below = 0
+    for _, p in ipairs(line) do if p.lift then below = p.s end end
+    local _, s = Nearest(line, wx, wy, below, line.len)
+    Start(st, s or below)
 end
 
 -- ------------------------------------------------------------------ out of the last goal's house
--- The way back from the point last passed, up to where it meets the new way (then the new way goes on from there), or
--- out of the door. nil = nothing to lead out of.
+-- The line back from your place on the last way: up to where it meets a new way, then on along that one, or out of the
+-- door. nil = nothing to lead out of.
 local function Back(st, t, indoors)
     local last = W.last
     if not last then return nil end
-    local way, i = last.way, last.i - 1
-    if i < 1 or indoors == false and SameFloor(way[i], way[1]) then return nil end
-    if Nearest(way, st.wx, st.wy) > W.LOST then return nil end
-    local here, goal = way[#way], Point(t.map, t.x, t.y, 0)
+    local old, s = last.line, last.s
+    if s < 1 or indoors == false and not old.open and abs(At(old, s).h) < W.FLOOR then return nil end
+    if Nearest(old, st.wx, st.wy, 0, old.len) > W.LOST then return nil end
+    local here, goal = old[#old], Point(t.map, t.x, t.y, 0)
     if not goal or goal.wc ~= here.wc then return nil end
     -- (no way is known to a goal in the same city: straight there, not up and out of the city)
-    if not st.ways and way.lift and t.map == way[1].map then return nil end
+    if not st.ways and old.lift and t.map == old[1].map then return nil end
     if not st.ways and Dist(goal.wx, goal.wy, here.wx, here.wy) < W.HOUSE then return nil end
-    local back = { back = true, len = 0, old = way, from = i, lift = way.lift, open = way.open }
-    for k = i, 1, -1 do
-        local p = way[k]
-        for _, new in ipairs(st.ways or {}) do
-            for j = #new, 1, -1 do
-                if SameFloor(p, new[j]) and Dist(p.wx, p.wy, new[j].wx, new[j].wy) < 3 then
-                    -- (heights are counted from a way's own door, and two doors can differ a little)
-                    for m = 1, #back do back[m].h = back[m].h + new[j].h - p.h end
-                    back.joined, back.new, back.at = #back, new, j
-                    for m = j, #new do back[#back + 1] = new[m] end
-                    return back
+    local place = At(old, s)
+    local back = { Between(place, place, 0) }
+    local list = old.points
+    -- the old way's own points behind you, the last one first
+    local passed = {}
+    local yards = 0
+    for i, p in ipairs(list) do
+        if i > 1 then yards = yards + Dist(list[i - 1].wx, list[i - 1].wy, p.wx, p.wy) end
+        passed[i] = yards
+    end
+    local scale = passed[#list] > 0 and old.len / passed[#list] or 1
+    for i = #list, 1, -1 do
+        local p = list[i]
+        if passed[i] * scale < s - 1 then
+            for _, new in ipairs(st.ways or {}) do
+                for j = #new.points, 1, -1 do
+                    local q = new.points[j]
+                    if q.map == p.map and abs(q.h - p.h) < W.FLOOR and Dist(p.wx, p.wy, q.wx, q.wy) < 3 then
+                        -- (heights are counted from a way's own door, and two doors can differ a little)
+                        for m = 1, #back do back[m].h = back[m].h + q.h - p.h end
+                        for m = j, #new.points do back[#back + 1] = new.points[m] end
+                        -- (up to the shared point over a lift, or on from it by one: that landing's mark stays its own)
+                        if list[i + 1] and list[i + 1].lift and passed[i + 1] * scale < s - 1 then
+                            local on = Between(q, q, 0)
+                            on.lift = true
+                            back[#back - (#new.points - j)] = on
+                        end
+                        local line = Line(Pruned(back))
+                        line.lift, line.open, line.goal, line.back = old.lift or new.lift, old.open or new.open, true, true
+                        return line
+                    end
                 end
             end
+            local q = Between(p, p, 0)
+            q.lift = list[i + 1] and list[i + 1].lift and passed[i + 1] * scale < s - 1 or nil
+            back[#back + 1] = q
         end
-        back[#back + 1] = { map = p.map, x = p.x, y = p.y, h = p.h, wc = p.wc, wx = p.wx, wy = p.wy, floor = p.floor,
-            out = p.door, lift = k < i and way[k + 1].lift or nil }
     end
-    return back
+    -- (out of a street there is no door to lead back to)
+    if not back[2] or old.open and not old.lift then return nil end
+    local line = Line(Pruned(back))
+    line.lift, line.open, line.back, line.exit = old.lift, old.open, true, true
+    return line
 end
 
 local function State(t, map, wx, wy, indoors)
     local st = W.state
     if st and st.id == t.id and st.x == t.x and st.y == t.y and st.map == t.map then return st end
-    st = { id = t.id, map = t.map, x = t.x, y = t.y, ways = Ways(t), i = 1, wx = wx, wy = wy }
+    st = { id = t.id, map = t.map, x = t.x, y = t.y, type = t.type, ways = Ways(t), wx = wx, wy = wy }
     W.state = st
+    Outside(st)
     local back = Back(st, t, indoors)
     if back then
-        st.way = back
+        st.line = back
+        Start(st, 0)
+        st.indoors = indoors == true
     elseif st.ways then
         Pick(st, wx, wy)
         InCity(st, map, wx, wy, indoors)
     end
+    W.last = nil
     return st
 end
 
--- ------------------------------------------------------------------ along the way
-local function Passed(st, wx, wy, indoors)
-    local way, i = st.way, st.i
-    local p, on = way[i], way[i + 1]
-    local d = Dist(wx, wy, p.wx, p.wy)
-    if p.door and not way.back then
-        if d <= W.DOOR then return i + 1 end
-        if way.open then
-            local beside, at = Nearest(way, wx, wy, true)
-            if beside and beside <= W.OPEN then return at end
-        end
-        if indoors == true then
-            if d <= W.DOOR_IN then return i + 1 end
-            local beside, at = Nearest(way, wx, wy, true)
-            if beside and beside <= W.INSIDE then return at end
-        end
-        return nil
+-- Out of the house (or the city, the cave): from here on it is the new goal's own way, from outside.
+local function Leave(st, map, wx, wy, indoors)
+    st.line = nil
+    Outside(st)
+    W.last = nil
+    if st.ways then
+        Pick(st, wx, wy)
+        InCity(st, map, wx, wy, indoors)
+        if st.out and indoors ~= false then Enter(st, wx, wy, indoors) end
     end
-    if p.out and (indoors == false or d <= W.REACH) then return i + 1 end
-    -- up or down stairs: near the point on the map can still be over or under it, until you walked as far as they are high
-    local from = way[i - 1]
-    local stair = from ~= nil and not SameFloor(p, from)
-    local walked, leg = st.walked or 0, from and Dist(p.wx, p.wy, from.wx, from.wy) or 0
-    if stair and p.lift then
-        -- a lift: its other landing lies behind the shaft, so being there (or past it) means you rode it
-        if d <= W.REACH then return i + 1 end
-        st.near = min(st.near or d, d)
-        if st.near <= W.PAST and d > st.near + 1 and Dist(wx, wy, from.wx, from.wy) > leg + 1 then return i + 1 end
-        return nil
-    end
-    if stair then
-        -- (the point before counted as passed a little early: what was left to walk from there)
-        st.leg = st.leg or d
-        local up = abs(p.h - from.h)
-        if walked < W.STAIR * (leg < W.DOOR and up or max(min(up, st.leg), up / 2)) then return nil end
-    end
-    if d <= (way.open and not stair and W.OPEN_REACH or W.REACH) then return i + 1 end
-    if p.goal then return nil end
-    st.near = min(st.near or d, d)
-    if st.near <= W.PAST and d > st.near + 1 and (not stair or walked > abs(p.h - from.h) + leg + W.REACH) then
-        return i + 1
-    end
-    -- on the same floor the bends needn't be walked out: beside the line behind this point, or at a later point
-    if on and SameFloor(p, on) then
-        local beside, u = Beside(wx, wy, p, on)
-        if beside <= (way.open and W.OPEN or W.BESIDE) and u > 0.1 and (way.open or d <= 12) then return i + 1 end
-    end
-    return nil
 end
 
+-- You run against something: the stairs of the last turn once more, or back to the corner before this one.
+function W.Stuck()
+    local st = W.state
+    if not st or not st.line or st.out then return false end
+    local line = st.line
+    if st.s <= W.DOOR and not line.back and not line.open and ns.Compat.Indoors() ~= true then
+        Outside(st)
+        return false
+    end
+    for k = #line, 1, -1 do
+        local p = line[k]
+        if p.tip and p.s <= st.passed + 0.01 and st.s - p.s < W.LOST and p.s >= st.s - W.LOST and not (st.again == p) then
+            st.again = p   -- (once for each turn)
+            Start(st, max(0, p.s - 1))
+            st.missed = true
+            return true
+        end
+    end
+    local back
+    for _, p in ipairs(line.points) do
+        local _, s = Nearest(line, p.wx, p.wy, 0, max(0, st.s - 2))
+        if s and s < st.s - 2 then back = s end
+    end
+    if st.corner then st.corner = nil elseif back then st.corner, st.cornerAt = At(line, back), ns.Compat.Now() end
+    return true
+end
+
+-- Is the way open to the sky near here, further in?
+local function Sky(line, s)
+    for _, p in ipairs(line) do
+        if p.sky and abs(p.s - s) <= W.INSIDE then return true end
+    end
+    return false
+end
+
+-- One reading: your place on the way now.
 local function Walk(st, map, wx, wy, indoors)
-    if not st.way then return end
-    if not st.way.back and st.i == 1 then Pick(st, wx, wy) end
-    st.walked = (st.walked or 0) + min(Dist(wx, wy, st.wx, st.wy), 10)
+    st.moved = min(Dist(wx, wy, st.wx, st.wy), 30)
     st.wx, st.wy = wx, wy
-    for _ = 1, #st.way do
-        if not st.way[st.i] then break end
-        local to = Passed(st, wx, wy, indoors)
-        if not to then break end
-        st.i, st.near, st.walked, st.leg = to, nil, 0, nil
+    if st.out then
+        Pick(st, wx, wy)
+        InCity(st, map, wx, wy, indoors)
+        if st.out then Enter(st, wx, wy, indoors) end
+        if st.out then return end
     end
-    local way = st.way
-    if way.joined and st.i > way.joined + 1 then   -- on the new goal's own way now
-        st.i = way.at + st.i - way.joined - 1
-        way = way.new
-        st.way = way
-    elseif way.back then
-        W.last = { id = st.id, way = way.old, i = max(min(way.from - st.i + 3, way.from + 1), 1) }
-        -- out in the open, or all of the way back walked: from here on it is the new goal's own way
-        local at = way[min(st.i, #way)]
-        if not way[st.i] and not way.joined or indoors == false and SameFloor(at, { h = 0 }) and not way.joined then
-            W.last, st.way, st.i, st.near = nil, nil, 1, nil
-            if st.ways then
-                Pick(st, wx, wy)
-                return Walk(st, map, wx, wy, indoors)
+    local line = st.line
+    st.walked = st.walked + st.moved
+    local d = Follow(st, wx, wy)
+    -- through a door and out again, by this door or another one
+    if indoors == true or Sky(line, st.s) then
+        st.indoors, st.outs = st.indoors or indoors, 0
+    elseif indoors == false and st.indoors then st.outs = st.outs + 1 end
+    if not line.open and st.outs >= W.LEFT then
+        local left = line.exit or st.s > W.INSIDE or d > W.DOOR
+        if left then return Leave(st, map, wx, wy, indoors) end
+        st.indoors, st.outs = false, 0
+    end
+    -- back out by this door
+    if st.s < 1 and d > W.DOOR and indoors ~= true and not line.back and not line.open then return Outside(st) end
+    if line.exit and st.s >= line.len - W.DOOR then return Leave(st, map, wx, wy, indoors) end
+    if d > W.LOST * (line.open and 2 or 1) then
+        -- far off: from the nearest piece on this floor, else from the door
+        return Leave(st, map, wx, wy, indoors)
+    end
+    if line.back and st.ways and not line.exit then
+        -- once it is all on the new way, the old one is forgotten
+        for _, new in ipairs(st.ways) do
+            local rest = line.len - st.s
+            if rest < new.len - W.DOOR then
+                local from = new.len - rest
+                local off, s = Nearest(new, wx, wy, max(0, from - 3), min(new.len, from + 3))
+                if off and off < d + 0.5 and abs(At(new, s).h - At(line, st.s).h) < 1 then
+                    local seen = st.indoors
+                    st.line = new
+                    Start(st, s)
+                    st.indoors = seen
+                    line = new
+                    break
+                end
             end
-            return
         end
     end
-    if st.i > 1 then
-        -- far off the way: from the nearest piece on when inside, from the door on when outside
-        local best, at = Nearest(way, wx, wy, nil, st.i)
-        if best and best > W.LOST * (way.open and 2 or 1) then
-            local above = false
-            for k = st.i, #way do above = above or way[k].lift and not way.back end
-            st.way, st.i, st.near = nil, 1, nil
-            if st.ways then
-                Pick(st, wx, wy)
-                if not above then InCity(st, map, wx, wy, indoors) end
-            end
-            W.last = nil
-            return
-        elseif best and way[st.i] and indoors == true then
-            local here = Beside(wx, wy, way[st.i - 1], way[st.i])
-            if here > W.LOST then st.i, st.near = at, nil end
-        end
-        if not way.back then W.last = { id = st.id, way = way, i = min(st.i, #way + 1) } end
-    end
+    if not line.back then W.last = { line = line, s = st.s } end
 end
 
-local function Hint(way, i)
-    local L, p, from = ns.L, way[i], way[i - 1]
-    local up = from and p.h - from.h or 0
-    if from and p.lift then return up > 0 and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE end
-    if up >= W.FLOOR then return L.VIA_WALK_UPSTAIRS elseif up <= -W.FLOOR then return L.VIA_WALK_DOWNSTAIRS end
-    if p.door and way.open then return nil elseif p.door then return L.VIA_KIND_DOOR elseif p.out then return L.VIA_OUT_DOOR end
-    -- the next stairs on this floor, when they are near
-    for k = i + 1, #way do
-        local rise = way[k].h - way[k - 1].h
-        if abs(rise) >= W.FLOOR then return way[k].lift and L.VIA_KIND_LIFT or L.VIA_KIND_STAIRS end
+-- ------------------------------------------------------------------ where the arrow points
+-- As far ahead as the way keeps close to the straight line there.
+local function AheadOf(st, wx, wy, indoors)
+    local line, s = st.line, st.s
+    local _, k = At(line, s)
+    -- (close on stairs)
+    local least = (line[k].steep or line[k + 1] and line[k + 1].steep) and W.AHEAD_STAIRS or W.AHEAD_MIN
+    -- (well beside the way: first back to it, there may be a door post in between)
+    local on = At(line, s)
+    least = max(min(least, W.AHEAD_BESIDE), least - max(0, Dist(wx, wy, on.wx, on.wy) - W.BULGE) * 1.5)
+    local best = least
+    -- (the walls we know of are those on the ground floor)
+    local level = At(line, s).h
+    if abs(level) >= W.FLOOR or not Sure(line) then level = nil end
+    for yards = floor(least) + 1, W.AHEAD do
+        if s + yards > line.len + 1 then break end
+        local to = At(line, min(line.len, s + yards))
+        local here, bulge = { wx = wx, wy = wy }, 0
+        for between = 0, yards - 1 do
+            local p = At(line, s + between)
+            bulge = max(bulge, (Beside(p.wx, p.wy, here, to)))
+        end
+        if bulge > W.BULGE or level and abs(to.h - level) < 1 and not ns.Round.Free(to.wc, wx, wy, to.wx, to.wy) then break end
+        best = yards
     end
-    return nil
+    -- (no jumps: at most two yards more or less at a time)
+    if st.ahead then best = max(st.ahead - 2, min(st.ahead + 2, best)) end
+    -- not past a turn of the stairs, and not through a wall when something nearer on the way is in sight
+    local turn = Turn(st)
+    if turn then best = max(0, min(best, turn - s)) end
+    if level then
+        local seen = false
+        for yards = floor(best), 0, -1 do
+            local to = At(line, min(line.len, s + yards))
+            if abs(to.h - level) >= 1 or ns.Round.Free(to.wc, wx, wy, to.wx, to.wy) then
+                best, seen = min(best, yards + 0.99), true
+                break
+            end
+        end
+        -- (still outside, round the corner of the house: not through its door yet)
+        if not seen and indoors ~= true and s <= W.DOOR and not line.back and not line.open then return nil end
+    end
+    st.ahead = best
+    return best
 end
+
+local function Hint(st)
+    local L, line, s = ns.L, st.line, st.s
+    local _, k = At(line, s)
+    -- the stairs or the lift you are on, or the next ones on the way: up or down
+    for i = k, #line do
+        local p = line[i]
+        if p.steep then
+            local last = i
+            while line[last + 1] and line[last + 1].steep and (line[last + 1].h - line[last].h) * (p.h - line[i - 1].h) > 0 do
+                last = last + 1
+            end
+            local rise = line[last].h - line[i - 1].h
+            if p.lift then
+                local to = line[i - 1].s - s
+                if to > 8 then return L.VIA_KIND_LIFT, max(0, to) end
+                return rise > 0 and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE, max(0, p.s - s)
+            end
+            if abs(rise) >= W.FLOOR then
+                if line[i - 1].s <= s + 3 and line[last].s > s + 1 then
+                    return rise > 0 and L.VIA_WALK_UPSTAIRS or L.VIA_WALK_DOWNSTAIRS, line[last].s - s
+                elseif line[i - 1].s > s then
+                    return rise > 0 and L.VIA_STAIRS_UP_NEAR or L.VIA_STAIRS_DOWN_NEAR, line[i - 1].s - s
+                end
+            end
+        end
+    end
+    if line.exit then return L.VIA_OUT_DOOR, line.len - s end
+    return nil, line.len - s
+end
+
+-- True when GGA knows a way from here that you walked yourself, that ends within `yards` of the place p and isn't
+-- longer than `most`.
+local place = {}
+function W.Walked(p, yards, open, most)
+    if not GGA.WayTo or not (p.map and p.x and p.y) then return false end
+    place.map, place.x, place.y, place.open = p.map, p.x * 100, p.y * 100, open or nil
+    local _, way = GGA:WayTo(place)
+    local n = way and #way.north or 0   -- (the last one is the place itself)
+    if n <= 2 or Dist(way.north[n - 1], way.west[n - 1], way.north[n], way.west[n]) > yards then return false end
+    if most then
+        for k = (way.at or 1) + 1, n do most = most - Dist(way.north[k - 1], way.west[k - 1], way.north[k], way.west[k]) end
+    end
+    return not most or most >= 0
+end
+
+-- Your own ways have no height either: one that ends over or under the goal looks just the same. So with stairs on the way
+-- they count only for a place you have been at for sure, because you took or handed in its quest there.
+local function Place(map, x, y) return ("%d:%d,%d"):format(map, x * 10000 + 0.5, y * 10000 + 0.5) end
+local function Been(st)
+    local floor = false
+    for _, p in ipairs(st.line) do floor = floor or abs(p.h) >= W.FLOOR end
+    if not floor then return true end
+    local all = ns.DB.account and ns.DB.account.modules
+    return all ~= nil and type(all.ways) == "table" and all.ways[Place(st.map, st.x, st.y)] == true
+end
+local function Reached()
+    local st = W.state
+    if not st or st.type ~= "accept" and st.type ~= "turnin" or not st.ways or not ns.DB.account or ns.DB.readOnly.account then return end
+    local map, x, y = ns.Geo.Player()
+    local c, wx, wy = ns.Geo.World(map, x, y)
+    local goal = c and Point(st.map, st.x, st.y, 0)
+    if not goal or goal.wc ~= c or Dist(wx, wy, goal.wx, goal.wy) > W.REACHED then return end
+    local m, copy = ns.DB.Module("ways", "account", 1)
+    if not copy then m[Place(st.map, st.x, st.y)] = true end
+end
+for _, event in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN" }) do ns.Events.On(event, W, Reached, "ui") end
 
 -- True when you walked a way from here to the goal yourself: then the arrow follows that one, not ours. Only decided
 -- outside; once on the way in or back out, that way is finished first.
-local own = {}
 local function Own(st, t)
-    if st.way.back or st.i > 1 then return false end
+    if not st.out then return false end
     local now = ns.Compat.Now()
     if not st.ownAt or now - st.ownAt >= W.OWN_EVERY then
-        own.map, own.x, own.y = t.map, t.x * 100, t.y * 100
-        st.ownAt, st.own = now, GGA.WayTo ~= nil and GGA:WayTo(own) ~= nil
+        -- (not one that first leads you all the way back)
+        local door = st.line[1]
+        st.ownAt, st.own = now, Been(st) and W.Walked(t, W.OWN_END, nil, W.OWN_LONGER * (Dist(st.wx, st.wy, door.wx, door.wy) + st.line.len) + W.LOST)
     end
     return st.own
+end
+
+local function StairsLeft(line, s)
+    local from
+    for k = 2, #line do
+        local p = line[k]
+        if p.steep and p.s > s + 1 then
+            from = from or At(line, max(s, line[k - 1].s)).h
+            if abs(p.h - from) >= W.FLOOR - 1 then return true end
+        elseif not p.steep then
+            from = nil
+        end
+    end
+    return false
 end
 
 function W.Aim(t, map, x, y, source)
     if source ~= nil and source ~= "step" then return nil end
     local c, wx, wy = ns.Geo.World(map, x, y)
     if not (t and t.id and c) then return nil end
+    local indoors = ns.Compat.Indoors and ns.Compat.Indoors()
     if not Known(t) and not W.last and not (W.state and W.state.id == t.id) then
         W.state = nil
         return nil
     end
-    local indoors = ns.Compat.Indoors and ns.Compat.Indoors()
     local st = State(t, map, wx, wy, indoors)
-    if not st.way or st.way[1].wc ~= c then return nil end
-    if Own(st, t) then return nil end
+    if st.line and st.line[1].wc ~= c or not st.line and not st.ways then return nil end
+    if st.line and Own(st, t) then
+        -- (your own way is followed by GGA; where you are in the house is kept for the way out)
+        local d, s = Nearest(st.line, wx, wy, 0, st.line.len, st.line.len)
+        W.last = indoors == true and d <= W.INSIDE and { line = st.line, s = s } or nil
+        return nil
+    end
     Walk(st, map, wx, wy, indoors)
-    local way = st.way
-    local p = way and way[st.i]
-    if not p then return nil end
-    -- the goal on the same floor as the point before it needs no leading; over or under it does, until you are there
-    if p.goal and (st.i == 1 or SameFloor(p, way[st.i - 1])) then return nil end
-    return p, { via = true, wayIn = true, point = p, hint = Hint(way, st.i), index = st.i, n = #way }
+    local line = st.line
+    if not line then return nil end
+    local ahead = not st.out and AheadOf(st, wx, wy, indoors)
+    if not ahead then
+        if not st.out then Outside(st) end
+        local door = line[1]
+        local d = Dist(wx, wy, door.wx, door.wy)
+        -- close to the door and before it: already a little into it, so the arrow doesn't swing at the last step
+        local to, p = At(line, 4), door
+        if d < 10 and d > 0 and ((door.wx - wx) * (to.wx - door.wx) + (door.wy - wy) * (to.wy - door.wy)) > 0.5 * d * 4 then
+            p = At(line, max(0, 10 - d))
+        end
+        return p, { via = true, wayIn = true, outside = true, point = p, hint = not line.open and ns.L.VIA_KIND_DOOR or nil, yards = d }
+    end
+    if line.unsure and st.s > W.DOOR and indoors ~= false then
+        -- (words instead of a guess)
+        local p = line[#line]
+        return p, { via = true, wayIn = true, unsure = true, point = p, hint = ns.L.VIA_LOOK_FOR_STAIRS }
+    end
+    local hint, yards = Hint(st)
+    local corner = st.corner
+    if corner then
+        if Dist(wx, wy, corner.wx, corner.wy) > W.TIP and ns.Compat.Now() - st.cornerAt < W.CORNER then
+            return corner, { via = true, wayIn = true, point = corner, hint = hint, yards = yards }
+        end
+        st.corner = nil
+    end
+    local s = min(line.len, st.s + ahead)
+    -- nothing left to lead round: the goal itself, once you can't be before its wall any more
+    if line.goal and s >= line.len - 0.5 and line.len - st.s <= W.THERE and not StairsLeft(line, st.s) then return nil end
+    local p = At(line, s)
+    return p, { via = true, wayIn = true, point = p, hint = hint, yards = yards }
 end
 
+-- ------------------------------------------------------------------ for the others
 function W.Ahead(t)
     local st = W.state
-    local way = st and t and st.id == t.id and not st.own and st.way
-    if not way then return nil end
+    local line = st and t and st.id == t.id and not st.own and st.line
+    if not line then return nil end
     local out = {}
-    for k = st.i, #way do
-        if not way[k].goal then out[#out + 1] = way[k] end
+    for k = 1, #line - (line.goal and 1 or 0) do
+        local p = line[k]
+        if st.out or p.s > st.s + 0.5 then out[#out + 1] = p end
     end
     return #out > 0 and out or nil
 end
 
+-- True while you are led along a way you walked yourself.
+function W.OwnWay(t)
+    local st = W.state
+    return st ~= nil and t ~= nil and st.id == t.id and st.line ~= nil and st.own == true
+end
+
 function W.Direct(t)
     local st = W.state
-    return st ~= nil and t ~= nil and st.id == t.id and st.way ~= nil and (st.i > 1 or st.way.back == true)
+    return st ~= nil and t ~= nil and st.id == t.id and st.line ~= nil and not st.out
 end
 
 function W.OtherFloor(t)
     local st = W.state
-    local way = st and t and st.id == t.id and not st.own and st.way
-    if not way or not way[#way].goal then return false end
-    for k = max(st.i, 2), #way do
-        if not SameFloor(way[k], way[k - 1]) then return true end
-    end
-    return false
+    local line = st and t and st.id == t.id and not st.own and st.line
+    if not line or not line.goal then return false end
+    return StairsLeft(line, st.out and 0 or st.s)
 end
 
--- What the step's own text says about its floor: 1 = upstairs, -1 = downstairs, nil = nothing, or its way is known.
+-- The floor of a place, from its way, or else from the step's own text: 1 = upstairs, -1 = downstairs, nil = neither.
 function W.TextFloor(t)
-    if not t or type(t.text) ~= "string" or Known(t) then return nil end
+    if not t then return nil end
+    if Known(t) then
+        -- the way has led you there; should you have missed its stairs, the words still tell you
+        local st = W.state
+        local line = st and st.id == t.id and (st.out or st.missed) and st.line
+        local h = line and line.goal and not line.lift and not line.open and line[#line].h or 0
+        return h >= W.FLOOR and 1 or h <= -W.FLOOR and -1 or nil
+    end
+    if type(t.text) ~= "string" then return nil end
     local text = t.text:lower()
     if text:find("cellar", 1, true) or text:find("basement", 1, true) or text:find("downstairs", 1, true) then
         return -1
@@ -391,6 +785,9 @@ end
 
 function W.RouteKey(t)
     local st = W.state
-    if st and t and st.id == t.id and st.way and not st.own then return st.way, st.i end
+    if st and t and st.id == t.id and st.line and not st.own then
+        local _, k = At(st.line, st.out and 0 or st.s)
+        return st.line, k
+    end
     return nil
 end
