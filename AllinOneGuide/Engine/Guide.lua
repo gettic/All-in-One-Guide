@@ -139,7 +139,7 @@ function Guide:Skipped(step)
     if self.save.skips[step.id] == true then return true end
     local q = step.quest
     if q then
-        if self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return true end
+        if self:AnyDropped() and self:Dropped(q) then return true end
         if ns.QuestData and ns.QuestData.NotAvailable(q) then return true end
         if self:Held(q) then return true end
         -- v0.3 C8: a lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua)
@@ -219,7 +219,7 @@ end
 function Guide:SkipReason(step)
     if self.save.skips[step.id] == true then return "skip" end
     local q = step.quest
-    if q and self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return "notdoing" end
+    if q and self:AnyDropped() and self:Dropped(q) then return "notdoing" end
     if q and ns.QuestData and ns.QuestData.NotAvailable(q) then return "na" end
     if q and self:Held(q) then return "notoffered" end
     if q and self:Lost(q) then return "lost" end
@@ -295,15 +295,38 @@ function Guide:PreMap()
     return map
 end
 
--- A quest is dropped when the player isn't doing it, or it follows (through `pre`) one that is dropped.
+-- Anything dropped or skipped by hand at all (cheap; asked before Dropped, which walks the follow-ups).
+function Guide:AnyDropped()
+    return next(self.save.skips) ~= nil or (self.save.notDoing ~= nil and next(self.save.notDoing) ~= nil)
+end
+
+-- Next pressed on every step here (`kind`: accept / turnin) that takes or hands in quest q: the player doesn't want
+-- it. Nothing is saved for this: taking the quest after all, or bringing the step back, ends it.
+function Guide:PassedByHand(q, kind)
+    local steps = self:QuestSteps()[q]
+    local skips, any = self.save.skips, false
+    for _, i in ipairs(steps and steps[kind] or {}) do
+        local s = self:Step(i)
+        if skips[s.id] == true then any = true
+        elseif self:Applicable(s, true) then return false end
+    end
+    return any
+end
+
+-- A quest is dropped when the player isn't doing it, never took it (Next on its accept step), or it follows
+-- (through `pre`) one that is dropped or was never handed in (Next on the hand-in).
 function Guide:Dropped(q, depth)
     local nd = self.save.notDoing
-    if not nd then return false end
-    if nd[q] then return true end
+    if nd and nd[q] then return true end
+    local open = not GS.quests[q] and not GS.IsDone(q)
+    if open and self:PassedByHand(q, "accept") then return true end
     depth = depth or 0
     if depth > 10 then return false end
     for _, p in ipairs(self:PreMap()[q] or {}) do
-        if self:Dropped(p, depth + 1) then return true end
+        if open or (nd and next(nd)) then
+            if self:Dropped(p, depth + 1) then return true end
+            if open and not GS.IsDone(p) and self:PassedByHand(p, "turnin") then return true end
+        end
     end
     return false
 end
@@ -312,6 +335,8 @@ function Guide:NotDoing(q, on)
     if type(q) ~= "number" then return false end
     if on == false then
         if self.save.notDoing then self.save.notDoing[q] = nil end
+        -- (dropped by Next on its accept step: that step comes back too)
+        for _, i in ipairs(self:AcceptsOf()[q] or {}) do self.save.skips[self:Step(i).id] = nil end
     else
         self.save.notDoing = self.save.notDoing or {}
         self.save.notDoing[q] = true

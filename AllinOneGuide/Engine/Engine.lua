@@ -1077,6 +1077,8 @@ function E.SkippedList(top)
         if why then
             local q = s.quest
             local qkey = (why ~= "skip" and q) and (why .. ":" .. q) or nil
+            -- (Next on the accept step drops the quest: that one line stands for all its steps)
+            if why == "skip" and s.type == "accept" and q then seenQ["notdoing:" .. q] = true end
             if not (qkey and seenQ[qkey]) then
                 if qkey then seenQ[qkey] = true end
                 out[#out + 1] = { step = s, why = why }
@@ -1103,8 +1105,17 @@ function E.BringBack(id)
         -- (the quest itself, or the dropped quest it follows through `pre`)
         local nd = top.save.notDoing or {}
         local q = s.quest
-        if not nd[q] then
-            for _, p in ipairs(top:PreMap()[q] or {}) do if top:Dropped(p) then q = p break end end
+        for _ = 1, 10 do
+            if nd[q] or top:PassedByHand(q, "accept") then break end
+            local from
+            for _, p in ipairs(top:PreMap()[q] or {}) do
+                if top:Dropped(p) then from = p break end
+                if top:PassedByHand(p, "turnin") then
+                    for _, k in ipairs(top:QuestSteps()[p].turnin) do top.save.skips[top:Step(k).id] = nil end
+                end
+            end
+            if not from then break end
+            q = from
         end
         ok = top:NotDoing(q, false)
     elseif why == "notoffered" then
