@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", faction = "Horde", formatVersion = 3, id = "horde-40-50", kind = "route", levels = { 40, 50 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-40-50.lua at the matching GitHub tag", title = "Horde 40-50", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Undercity: errands before you leave|", "10|The road to the Badlands|", "21|Badlands|", "45|Stranglethorn: around Grom'gol|", "64|Booty Bay and the wild coast|", "102|The troll cities|", "144|The road to Stonard|", "155|Swamp of Sorrows: the coast|", "183|Orgrimmar: training|", "196|Dustwallow Marsh: the black dragons|", "218|Feralas: Camp Mojache|", "240|Feralas: gnolls, darters and the Grimtotem|", "257|Feralas: insects, ogres and yetis|", "273|Orgrimmar: hand in and train|", "292|Tanaris: Gadgetzan|", "320|Tanaris: bandits and pirates|", "344|On the way to the Hinterlands|", "351|The Hinterlands: the west|", "364|The Hinterlands: Revantusk Village|", "418|Searing Gorge: Thorium Point|", "482|Orgrimmar: honey and training|", "492|Feralas: the coast|", "521|Tanaris: the south|", "557|Azshara: the way in|", "573|Azshara: Valormok|", "593|Orgrimmar: ready for level 50|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Undercity: errands before you leave|", "10|The road to the Badlands|", "21|Badlands|", "45|Stranglethorn: around Grom'gol|", "64|Booty Bay and the wild coast|", "102|The troll cities|", "144|The road to Stonard|", "155|Swamp of Sorrows: the coast|", "183|Orgrimmar: training|", "196|Dustwallow Marsh: the black dragons|", "218|Feralas: Camp Mojache|", "240|Feralas: gnolls, darters and the Grimtotem|", "257|Feralas: insects, ogres and yetis|", "273|Orgrimmar: hand in and train|", "292|Tanaris: Gadgetzan|", "320|Tanaris: bandits and pirates|", "345|On the way to the Hinterlands|", "352|The Hinterlands: the west|", "365|The Hinterlands: Revantusk Village|", "419|Searing Gorge: Thorium Point|", "483|Orgrimmar: honey and training|", "493|Feralas: the coast|", "522|Tanaris: the south|", "560|Azshara: the way in|", "576|Azshara: Valormok|", "596|Orgrimmar: ready for level 50|" }, rows = {
         "h4-start|goto|||1458|65.8|44.1|60|Start in the middle of the Undercity||||own|",
         "h4-bind-uc|sethearth||6741|1458|67.74|37.91||Set your hearthstone with Innkeeper Norman||||cmg|confirmed=0;inn=Undercity;seen=2026-12",
         "h4-acc-232|accept|232|5204|1458|49.9|68.3||Accept {quest} from Apothecary Zinge in the Apothecarium||||att|confirmed=0;minLevel=38;seen=2026-12",
@@ -330,6 +330,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h4-obj-1691|objective|1691||1446|64.2|39.4|150|Kill Wastewander Rogues, Assassins and Shadow Mages||||att|confirmed=0;seen=2026-12",
         "h4-obj-2781|objective|2781||1446|61.6|35.6|150|Find Caliph Scorpidsting, kill him and take his head. He walks between the camps||||att|confirmed=0;seen=2026-12",
         "h4-acc-8366|accept|8366|7882|1446|67|23.9||Accept {quest} from Security Chief Bilgewhizzle||||att|confirmed=0;minLevel=40;seen=2026-12",
+        "h4-acc-97530|accept|97530|7882|1446|67|23.9||Accept {quest} from Security Chief Bilgewhizzle||optional||att|confirmed=0;minLevel=40;seen=2026-12",
         "h4-acc-8365|accept|8365|15165|1446|66.6|22.3||Accept {quest} from Haughty Modiste||||att|confirmed=0;minLevel=40;seen=2026-12",
         "h4-acc-3520|accept|3520|8579|1446|67|22.4||Accept {quest} from Yeh'kinya||||att|confirmed=0;minLevel=40;seen=2026-12",
         "h4-ti-2872|turnin|2872|7881|1446|67.1|24||Hand in {quest} to Stoley||||fdb|confirmed=0;seen=2026-12",
@@ -538,6 +539,8 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h4-ti-3380|turnin|3380|7771|1446|52.7|45.9||Hand in {quest} to Marvon Rivetseeker||||fdb|confirmed=0;seen=2026-12",
         "h4-obj-3161|objective|3161||1446|47.1|64.5|170|Take the ornaments that lie in the troll ruins||||att|confirmed=0;seen=2026-12",
         "h4-obj-5863.1|objective|5863||1446|40.1|51.3|170|Kill Dunemaul Brutes and Enforcers||||att|confirmed=0;obj=1,2;seen=2026-12",
+        "h4-obj-97530|objective|97530||1446|40.1|51.3|170|Kill Dunemaul ogres in their camps in the southwest and look for the polished bangle||optional||att|confirmed=0;seen=2026-12",
+        "h4-ti-97530|turnin|97530||||||Hand in {quest}. We don't know to whom: look for the question mark on your map, or drop it||optional||own|",
         "h4-obj-5863.3|objective|5863||1446|41.5|57.81|60|Kill Gor'marok the Ravager||||att|confirmed=0;obj=3;seen=2026-12",
         "h4-obj-82|objective|82||1446|32.4|45.3|170|Kill Centipaar insects in and around the hive and take their parts||||att|confirmed=0;seen=2026-12",
         "h4-lvl48|grind|||1446|32.4|45.3|100|Kill Centipaar insects until you are level 48||||own|level=48;why=Too few quests for this level have known places. Optional group quests save you kills",
