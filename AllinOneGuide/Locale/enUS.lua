@@ -49,7 +49,7 @@ ns.Locale.Add("enUS", {
     GUIDE_OPENED = "{guide} is open. Type /aog guide to pick another one.",
     -- {list} = the installed guides' short names, e.g. "elwynn, durotar"
     GUIDE_WRONG_START = "{guide} starts in another place than this character, so it was closed.",
-    GUIDE_NONE ="no guide starts where this character starts. Guides you can open: {list}. Type /aog guide <name>.",
+    GUIDE_NONE = "there's no route for this character yet. The arrow leads to the quests in your quest log.",
     -- v0.2.5 pack addons (chat lines, lower case after the prefix)
     PACKS_NONE = "your routes are a separate download: install {title} with the Addon Manager.",
     PACKS_STATUS = "packs: {loaded} loaded, {missing} not installed, {other} other",
@@ -137,7 +137,7 @@ ns.Locale.Add("enUS", {
     ARRIVED = "You're there",                   -- under the arrow, inside the step's spot
     -- (step text polish 2: a line break between the sentences, so the small window shows the first one whole)
     STATE_NONE = "No guide is open.\nClick the menu button at the top of this window to pick one.",
-    STATE_NOROUTES = "There are no guide routes yet.\nThe arrow leads to the quests in your quest log.",
+    STATE_NOROUTES = "There's no route for this character yet.\nThe arrow leads to the quests in your quest log.",
     STATE_NONE_BUTTON = "Choose a guide",       -- the empty window's button (opens the Guides page)
     STATE_FINISHED = "Route finished. Well done!",
     STATE_ERROR = "This guide hit a problem. Type /aog error for the details.",

@@ -127,5 +127,6 @@ Core\Conflicts.lua
 Dev\Recorder.lua
 Dev\RouteRec.lua
 Routes\HordeUndead.lua
+Routes\HordeDurotar.lua
 SelfTest\SelfTest.lua
 Core\Boot.lua

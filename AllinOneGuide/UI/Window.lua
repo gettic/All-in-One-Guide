@@ -1711,16 +1711,16 @@ function UI.EndParts(m)
         if m.packState == "refused" or m.packState == "old" then return ns.U.Fill(Lc.MISSING_OLD, { guide = m.title }) end
         if m.packState == "ready" then return ns.U.Fill(Lc.MISSING_LOADING, { guide = m.title }) end
         return ns.U.Fill(Lc.MISSING_NONE, { guide = m.title, download = where })
-    elseif m.state == "none" and not UI.NoRoutes() and ns.Hub and ns.Hub.Available and ns.Hub.Available() then
+    elseif m.state == "none" and (#ns.Engine.Fitting(false) > 0 or #ns.PackLoader.Folders() > 0) and ns.Hub and ns.Hub.Available and ns.Hub.Available() then
         -- (step text polish 2 item 6, the user: "Yes, add the button"): the empty window's one button
         return nil, Lc.STATE_NONE_BUTTON, "guides"
     end
     return nil
 end
 
--- No guide pack is installed or known: nothing to choose.
+-- No route starts where this character starts, or fits its level: the window says so instead of "pick one".
 function UI.NoRoutes()
-    return #ns.Packs.List() == 0 and #ns.PackLoader.Folders() == 0
+    return not ns.Engine.HasRouteForMe()
 end
 
 -- The end card button (a click only, tos T34 / T27).

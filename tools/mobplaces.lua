@@ -12,10 +12,15 @@ local Lib = assert(loadfile(here .. "/packlib.lua"))()
 local MP = {
     -- zone map = { continent, minX, maxX, minY, maxY } in world yards (x north, y west)
     MAPS = { [1420] = { 0, 825, 3837, -1485, 3033 }, [1421] = { 0, -1133, 1667, -750, 3450 },
-        [1413] = { 1, -5144, 1612, -7510, 2623 } },
+        [1413] = { 1, -5144, 1612, -7510, 2623 },
+        [1411] = { 1, -1717, 1808, -7250, -1962 }, [1412] = { 1, -3835, 267, -3675, 2479 },
+        [1426] = { 0, -7160, -3877, -3123, 1802 }, [1429] = { 0, -10254, -7940, -1935, 1535 },
+        [1432] = { 0, -6327, -4488, -4752, -1994 }, [1436] = { 0, -11733, -9400, -483, 3017 },
+        [1438] = { 1, 8438, 11831, -1277, 3815 }, [1439] = { 1, 3967, 8333, -3608, 2942 } },
     -- goals under the ground or inside: the arrow keeps to the step's own place there, never from mob to mob through walls
     INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
-        [425] = true, [435] = true, [863] = true, [452] = true },
+        [425] = true, [435] = true, [863] = true, [452] = true, [6394] = true, [1516] = true, [794] = true,
+        [827] = true, [5726] = true },
     RESPAWN = 30,   -- tens of seconds: the facts don't have it
     SAME = 0.2,     -- percent: the same place twice
 }
