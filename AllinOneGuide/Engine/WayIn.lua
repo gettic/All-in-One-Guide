@@ -513,6 +513,8 @@ local function Back(st, t, indoors)
                         end
                         local line = Line(Pruned(back), old.exact)
                         line.lift, line.open, line.goal, line.back = old.lift or new.lift, old.open or new.open, true, true
+                        line.stairs = old.stairs and new.stairs
+                        if old.exact and new.exact then line.exact, line.sure = true, false end
                         return line
                     end
                 end
@@ -527,6 +529,8 @@ local function Back(st, t, indoors)
     if not back[2] or old.open and not old.lift then return nil end
     local line = Line(Pruned(back), old.exact)
     line.lift, line.open, line.back, line.exit = old.lift, old.open, true, true
+    line.stairs = old.stairs
+    if old.exact then line.exact, line.sure = true, false end
     line.real = old.door ~= nil
     return line
 end
