@@ -5,8 +5,8 @@
 -- Row fields: id|type|quest|npc|map|x|y|r|text|da|flags|cond|src|extra
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
-AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", formatVersion = 3, id = "alliance-dunmorogh", kind = "route", levels = { 1, 15 }, license = "GPL-3.0-or-later", minFormat = 1, oldEnd = "dm-fly-th", renamedSteps = { ["dm-end"] = "dm-fly-th" }, source = "packs-src/alliance-dunmorogh.lua at the matching GitHub tag", title = "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan", version = "0.2.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Coldridge Valley|", "70|Coldridge Pass|", "74|Kharanos|", "103|The Grizzled Den|", "110|Brewnall Village|", "124|Kharanos, second visit|", "140|The eastern road|", "158|Loch Modan|", "162|Kharanos, level 10|", "192|The west again|", "201|Ironforge|", "211|Thelsamar|", "218|North of Thelsamar|", "228|The southern guard tower|", "238|East to the excavation|", "246|Ironforge, level 12|", "288|The shipment|", "295|Bingles' supplies|", "301|The southern valley again|", "311|The excavation and the lodge|", "327|Ironforge, level 14|", "340|The dam and the Mo'grosh ogres|" }, rows = {
+AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", formatVersion = 3, id = "alliance-dunmorogh", joins = { pack = "alliance-westfall", step = "wf-fp-2" }, kind = "route", levels = { 1, 15 }, license = "GPL-3.0-or-later", minFormat = 1, oldEnd = "dm-ti-255", renamedSteps = { ["dm-end"] = "dm-fly-th", ["dm-end2"] = "dm-ti-255" }, source = "packs-src/alliance-dunmorogh.lua at the matching GitHub tag", title = "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan", version = "0.3.0" }, {
+    { id = "normal", title = "Normal", sections = { "1|Coldridge Valley|", "70|Coldridge Pass|", "74|Kharanos|", "103|The Grizzled Den|", "110|Brewnall Village|", "124|Kharanos, second visit|", "140|The eastern road|", "158|Loch Modan|", "162|Kharanos, level 10|", "192|The west again|", "201|Ironforge|", "211|Thelsamar|", "218|North of Thelsamar|", "228|The southern guard tower|", "238|East to the excavation|", "246|Ironforge, level 12|", "288|The shipment|", "295|Bingles' supplies|", "301|The southern valley again|", "311|The excavation and the lodge|", "327|Ironforge, level 14|", "340|The dam and the Mo'grosh ogres|", "347|To Stormwind|" }, rows = {
         "dm-acc-179|accept|179|658|1426|29.9|71.2||Accept {quest} from Sten Stoutarm||||att|confirmed=0;seen=2026-12",
         "dm-obj-179|objective|179||1426|30.3|73.8|80|Kill the Ragged Wolves south of the camp for their meat||||att|confirmed=0;seen=2026-12",
         "dm-ti-179|turnin|179|658|1426|29.9|71.2||Hand in {quest} to Sten Stoutarm||||cmg|confirmed=0;seen=2026-12",
@@ -353,6 +353,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "dm-acc-199|accept|199||1432|56.1|13.2||Accept {quest} at the same barrel|||level>=16|att|confirmed=0;from=object;minLevel=16;seen=2026-12",
         "dm-ti-199|turnin|199|1093|1432|46|13.6||Hand in {quest} to Chief Engineer Hinderweir VII on the dam|||level>=16|cmg|confirmed=0;seen=2026-12",
         "dm-ti-255|turnin|255|1139|1432|34.6|44.5||Go back to Thelsamar and hand in {quest} to Magistrate Bluntnose||||cmg|confirmed=0;seen=2026-12",
-        "dm-end2|note|||1432|34.6|44.5||The route stops here, there is no next Alliance zone yet||||own|",
+        "dm-fly-if4|fly||1572|1455|55.5|47.75||Fly to Ironforge||||own|node=6;why=Westfall has the next quests, and the tram to Stormwind leaves from Ironforge",
+        "dm-tram|ride|||1455|76.5|51.1||Take the Deeprun Tram to Stormwind. Its gate is at the back of Tinker Town, and it costs nothing||||own|leg=ironforge>stormwind",
     } },
 })

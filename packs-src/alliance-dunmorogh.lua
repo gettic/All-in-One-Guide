@@ -16,8 +16,9 @@ return {
     conditions = "faction=Alliance",
     entry = "race=Dwarf,Gnome",
     formatVersion = 3, minFormat = 1,
-    version = "0.2.0",
-    renamedSteps = { ["dm-end"] = "dm-fly-th" }, oldEnd = "dm-fly-th",   -- the route ended there in 0.1.0
+    version = "0.3.0",
+    joins = { pack = "alliance-westfall", step = "wf-fp-2" },
+    renamedSteps = { ["dm-end"] = "dm-fly-th", ["dm-end2"] = "dm-ti-255" }, oldEnd = "dm-ti-255",   -- the route ended there in 0.1.0 and 0.2.0
     license = "GPL-3.0-or-later",
     source = "packs-src/alliance-dunmorogh.lua at the matching GitHub tag",
     routes = {
@@ -757,8 +758,12 @@ return {
                   text = "Hand in {quest} to Chief Engineer Hinderweir VII on the dam", src = "cmg", seen = "2026-12", confirmed = false },
                 { id = "dm-ti-255", type = "turnin", quest = 255, npc = 1139, map = 1432, x = 34.6, y = 44.5,
                   text = "Go back to Thelsamar and hand in {quest} to Magistrate Bluntnose", src = "cmg", seen = "2026-12", confirmed = false },
-                { id = "dm-end2", type = "note", map = 1432, x = 34.6, y = 44.5,
-                  text = "The route stops here, there is no next Alliance zone yet", src = "own" },
+            } },
+            { title = "To Stormwind", steps = {
+                { id = "dm-fly-if4", type = "fly", npc = 1572, map = 1455, x = 55.5, y = 47.75, node = 6, why = "Westfall has the next quests, and the tram to Stormwind leaves from Ironforge",
+                  text = "Fly to Ironforge", src = "own" },
+                { id = "dm-tram", type = "ride", map = 1455, x = 76.5, y = 51.1, leg = "ironforge>stormwind",
+                  text = "Take the Deeprun Tram to Stormwind. Its gate is at the back of Tinker Town, and it costs nothing", src = "own" },
             } },
         } },
     },
