@@ -239,14 +239,14 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 ### Data guide
 
-For players who want to help make the guide better. It is off until you press **Start helping** on the guide menu's "Data guide" page (`/aog dataguide`).
+Every player can help make the guide better. It is on by default, and the guide window says so once. To turn it off, press **Stop helping** on the guide menu's "Data guide" page (`/aog dataguide`). It then stays off, also after updates.
 
-- It lists quests where we are missing a fact: who takes the quest back, or where a goal is done. Only quests your side, class and level can take are listed, the nearest first. **Show me** points the arrow at the quest giver.
+- It lists quests where we are missing a fact: who takes the quest back, or where a goal is done. Only quests your side, class and level can take are listed, the nearest first. **Show me** points the arrow at the quest giver. The arrow never goes there by itself.
 - Play the quest as usual. When you hand it in or finish the goal, the answer is written down by itself.
-- When a quest that needs help is close by, a line in the guide window says so, once per login.
+- When a quest that needs help is close by, a line in the guide window says so: one quest per login, and each quest only once.
 - **Sending:** close WoW and open the Addon Manager. It sends the answers with the rest of the game data while "Share game data" is on there. Without the Addon Manager, press **Copy for Discord** and paste the text in our Discord.
-- The guide can't see whether something was sent. It reminds you when you log in, at most 5 times, until you press **I sent them**.
-- **Stop helping** ends the list, the hints and the reminders.
+- The guide can't see whether something was sent. It reminds you when you log in, once a day and on 3 days at most, until you press **I sent them**.
+- With **Don't record** on the Game data page there are no answers, no hints and no reminders.
 
 ### First Aid
 
@@ -344,7 +344,7 @@ When a quest-map addon that draws its own quest pins (Questie, pfQuest or Classi
 | `/aog way 45.2 61.8` | Point the arrow at a spot (same as `/way`) |
 | `/aog hub` | Open the guide menu (same as `/aog`) |
 | `/aog report` | Open Report a mistake |
-| `/aog dataguide` | Open the Data guide page, to help find missing facts |
+| `/aog dataguide` | Open the Data guide page, to help find missing facts or to stop helping |
 | `/aog config` | Open the settings |
 | `/aog minimap` | Show or hide the minimap button |
 | `/aog model` | Show or hide the 3D view |
@@ -406,7 +406,7 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 
 Spots are rounded to whole map percent. Each page also notes your race, realm, game language, addon version and the day. It never records your character name, account, guild, chat or gold total. This data is collected for the developer's own use and kept private; it is never made public. The addon itself sends nothing: the Addon Manager sends it after the game is closed, unless you turn that off there. `/aog data` opens the Game data page: what is kept, the exact lines, **Don't record** (switches recording off) and **Delete recorded data**.
 
-**The Data guide is off until you press Start helping.** Its answers come from the game data above, so it records nothing extra to send. It keeps its own list on your PC: the quest, which goal, the number of the person or object, and the spot in whole map percent. **Copy for Discord** makes a text of that list and the addon version, with nothing about you or your character. Nothing pastes it for you. Others in the channel can read what you paste there. **Delete recorded data** deletes the list too.
+**The Data guide is on by default. Stop helping on its page turns it off.** Its answers come from the game data above, so it records nothing extra to send. It keeps its own list on your PC: the quest, which goal, the number of the person or object, and the spot in whole map percent. **Copy for Discord** makes a text of that list and the addon version, with nothing about you or your character. Nothing pastes it for you. Others in the channel can read what you paste there. **Delete recorded data** deletes the list too.
 
 **The arrow remembers where you walk, and this is on by default.** It uses these ways to lead you round walls and hills. It keeps places only, without names or times, on your PC in its own saved table (`GGAPaths`), and sends nothing. For each character it also keeps the spot where you logged out (`GGAPlace`), so it knows which floor you are on when you come back. `/gga paths off` stops both and deletes the logout spot. `/gga paths clear`, typed twice, deletes everything it kept. It also counts what the game lets it read, with the names of dungeon rooms and bosses but no player names (`GGAChecks`). That stays on your PC too.
 
