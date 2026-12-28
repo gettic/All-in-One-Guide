@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.3" }
+GGA = { version = "0.5.4" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -252,7 +252,7 @@ function ns.Details()
     local entry, map, x, y = ns.Current(), ns.PlayerMapPosition()
     local facing = GetPlayerFacing()
     local parts = {
-        "GGA " .. GGA.version,
+        "GGA " .. GGA.version .. (GGA.host and ", " .. GGA.host or ""),
         "you: " .. spot(map, x, y),
         "facing: " .. (ns.Readable(facing) and string.format("%d", math.deg(facing)) or "unknown"),
     }

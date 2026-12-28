@@ -121,7 +121,8 @@ function A.Find(t, map, x, y, source)
     end
     local point, info = ns.WayIn.Aim(t, map, x, y, source)
     if point and not info.outside then return point, info end
-    A.walked = true
+    A.walked = not (info and info.straight)
+    if not A.walked then return point, info end
     if not point and ns.WayIn.OwnWay(t) then return nil end
     if not point then point, info = ns.Hunt.Aim(t, map, x, y, source) end
     local to = point or t
@@ -192,6 +193,7 @@ ns.Events.On("PLAYER_CONTROL_LOST", A, function() A.Update() end, "ui")
 ns.Events.On("PLAYER_CONTROL_GAINED", A, function() A.Update() end, "ui")
 
 ns.Bus.On("Login", A, function()
+    GGA.host = "guide " .. tostring(ns.version)   -- (for /gga status)
     GGA:SetUnits(ns.Settings.Get("distUnit"))
     if Co.IsAddOnLoaded("GGA") then ns.Print(ns.L.GGA_TWICE) end
 end, "ui", 95)

@@ -39,8 +39,11 @@ CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/): map ids in
 the build tools and two spell ids in Data\GatherWorld.lua. No text or images.
 
 forever-db (https://github.com/foreverfraddons/forever-db), GNU GPL version 3.
-Used: only its own in-game recordings, of who takes a quest back and where
+Used: its own in-game recordings, of who takes a quest back and where
 people, mobs and things stand (the route files and Data\MobPlaces.lua).
+Also used: door and stair positions from its walking map, ForeverDB_Nav,
+picked out and converted for this addon in December 2026 (Data\WaysIn.lua,
+Data\Squares.lua).
 Uses data from ForeverDB, the open World of Warcraft: Forever database.
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GNU GPL version 3,

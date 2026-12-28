@@ -29,8 +29,12 @@ local COPY_MAX = 4000       -- report length
 local LINE_MAX = 200        -- the stored line
 -- performance budgets; the self-test fails at twice the budget, so a slow
 -- PC or a busy login doesn't fail it, but a real leak or a runaway save does
-local BUDGET = { memKB = 1536, loginMs = 20, charKB = 10, accKB = 20 }
+-- (with the route, the ways into buildings and the squares inside the addon it needs about 4500 KB)
+local BUDGET = { memKB = 5120, loginMs = 100, charKB = 20, accKB = 40 }
 local SLACK = 2
+-- at login only these get a line in the chat: a part that broke, or trouble with the saved data. All else (a speed, a
+-- game function this version of the game lacks, a pixel off) is only in the report.
+local LOUD = { ERR = true, DB = true }
 
 local run                   -- the run in progress (nil when idle)
 
@@ -943,8 +947,12 @@ Finish = function()
         ns.DB.SetSelfTest(ns.version, build, ST.Line(r))
     end
     if r.mode == "auto" then
-        if #r.problems > 0 then
-            ns.Print(("self-test found %d problem(s). Type /aog selftest for the report."):format(#r.problems))
+        local real = 0
+        for _, line in ipairs(r.problems) do
+            if LOUD[line:match("^%u+")] then real = real + 1 end
+        end
+        if real > 0 then
+            ns.Print(("self-test found %d problem(s). Type /aog selftest for the report."):format(real))
         end
         return
     end

@@ -15,7 +15,12 @@
 --       "O" before the first point = a wide way in the open (streets, a road): near its line is on it,
 --       "F" too = only from here: for who already stands near its first point (landed on a tower),
 --       "?" = the stairs are not known well enough to point at: the arrow leads to the door, words say the rest
+--       "!" = this door is known exactly: the first two points lead straight through it. Without it the points are
+--       squares of 8 yards next to the door, and the arrow says "look for the way in", until you walked through it once
+--       (Engine\Doors.lua). "^" = the same for its stairs
+--   ns.WayIn.Learned() after a new door is known
 --   ns.WayIn.Aim(t, map, x, y, source) -> point, info | nil   (nil = no way known, or straight to the goal from here)
+--       info.straight = before the front of a door known exactly: nothing to go round any more
 --   ns.WayIn.Ahead(t) -> the points still ahead, without the goal | nil      .RouteKey(t) -> key, index | nil
 --   ns.WayIn.Direct(t) -> true from the door on: the arrow then keeps to this line, not to ways walked before
 --   ns.WayIn.Walked(place, yards, open) -> true when a way you walked yourself ends that near to the place
@@ -33,6 +38,7 @@ local W = {
     TIP_NEAR = 6, TIP_WAIT = 4,   -- (or that near for so many seconds: the points lie up to 4 yards off)
     SLOPE = 0.25,   -- yards up or down per yard: stairs
     FLOOR = 3,      -- yards up or down that make another floor
+    STAIRS_SIDE = 3,    -- yards beside stairs known exactly: no closer means not on them, but over or under them
     EARLY = 4,      -- yards of stairs you may be further than you walked (the points lie up to 4 yards off)
     LEAP = 3,       -- yards a far piece of the way must be nearer than the piece where you were
     THERE = 5,      -- yards of way left: at the goal
@@ -40,8 +46,14 @@ local W = {
     AHEAD = 14, AHEAD_MIN = 5,  -- yards along the way the arrow points ahead
     AHEAD_STAIRS = 3, AHEAD_BESIDE = 2,   -- (close on stairs, and when you are beside the way)
     BULGE = 1.5,    -- yards the way may bend beside the straight line to there
+    BULGE_EXACT = 0.8,  -- (the same on a way known exactly)
+    STRAIGHT = 14,  -- yards from a door known exactly, before its front: straight to it
     CUT = 2.5,      -- yards a corner of the line is rounded
+    CUT_EXACT = 0.8,    -- (the same on a way known exactly: its corners are door posts)
     SWITCH = 8,     -- yards another door must be nearer
+    INNER = 6,      -- yards from a real door: a square there is the door's own
+    BEFORE = 6,     -- yards of open ground before a door, to come to it from the front
+    LOOK = 12,      -- yards from a door not known exactly: from here on the arrow points into the house
     HOUSE = 25,     -- yards between two goals that may be in one room
     SAME = 0.0004,  -- of the map: the same place
     CITY = 40,      -- yards from the door, already inside a place with a lift: led on from there ("F": no farther than this)
@@ -124,7 +136,7 @@ local function Copy(p)
 end
 
 -- Corners rounded, never by more than CUT yards. The ends, the landings of a lift and the turns of stairs stay.
-local function Rounded(list)
+local function Rounded(list, cut)
     local out = {}
     for k, p in ipairs(list) do
         local a, b = list[k - 1], list[k + 1]
@@ -133,8 +145,8 @@ local function Rounded(list)
         else
             local la, lb = Dist(a.wx, a.wy, p.wx, p.wy), Dist(p.wx, p.wy, b.wx, b.wy)
             if la > 0.5 and lb > 0.5 then
-                out[#out + 1] = Between(p, a, min(0.25, W.CUT / la))
-                out[#out + 1] = Between(p, b, min(0.25, W.CUT / lb))
+                out[#out + 1] = Between(p, a, min(0.25, cut / la))
+                out[#out + 1] = Between(p, b, min(0.25, cut / lb))
                 out[#out].sky, out[#out - 1].sky = p.sky, p.sky
             else
                 out[#out + 1] = Copy(p)
@@ -175,9 +187,34 @@ local function Pruned(list)
     return list
 end
 
-local function Line(points)
+-- A door you walked through yourself goes in place of the squares next to it. True when there is one.
+local function RealDoor(points, sure)
+    local a, b = points[1], points[2]
+    local door = b and ns.Doors.Near(a.wc, a.wx, a.wy, b.wx, b.wy)
+    local p0, p1 = door and Point(a.map, 0, 0, 0), door and Point(a.map, 1, 1, 0)
+    if not (p0 and p1) then return false end
+    -- (a door known exactly stays, unless yours is clearly another place)
+    if sure then
+        local off = Beside((door[3] + door[5]) / 2, (door[4] + door[6]) / 2, a, b)
+        if off <= W.BESIDE then return false end
+    end
+    local function At2(wx, wy, h)
+        return { map = a.map, x = (wy - p0.wy) / (p1.wy - p0.wy), y = (wx - p0.wx) / (p1.wx - p0.wx), h = h, wc = a.wc, wx = wx, wy = wy }
+    end
+    -- on from the first bend that isn't at the door itself (the last point is the goal: it stays)
+    table.remove(points, 1)
+    while points[2] and abs(points[1].h - a.h) < W.FLOOR and Dist(points[1].wx, points[1].wy, door[5], door[6]) < W.INNER do
+        table.remove(points, 1)
+    end
+    table.insert(points, 1, At2(door[5], door[6], a.h))
+    table.insert(points, 1, At2(door[3], door[4], a.h))
+    return true
+end
+
+local function Line(points, exact)
     Tips(points)
-    local line = Rounded(Rounded(points))
+    local cut = exact and W.CUT_EXACT or W.CUT
+    local line = Rounded(Rounded(points, cut), cut)
     line.points = points
     return Measured(line)
 end
@@ -192,6 +229,8 @@ local function At(line, s)
     return line[#line], #line
 end
 
+local Nearest
+
 -- The ways to a step, or nil. The game may have no world position ready right after login; then it is asked again.
 local function Ways(t)
     local place = Known(t)
@@ -200,7 +239,7 @@ local function Ways(t)
     if not entry or t.map ~= entry.map or abs(t.x - place.x) > 0.001 or abs(t.y - place.y) > 0.001 then return nil end
     local list = {}
     for text in entry.text:gmatch("[^|]+") do
-        local flags = text:match("^%s*([OF%?]*)")
+        local flags = text:match("^%s*([OF%?!%^]*)")
         local points, lift = {}, false
         for x, y, h, l in text:gmatch("(%d+),(%d+),(%-?%d+)([Lo]?)") do
             local p = Point(entry.map, x / 10000, y / 10000, tonumber(h))
@@ -212,7 +251,18 @@ local function Ways(t)
         local goal = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
         if not goal or not points[1] then return nil end
         points[#points + 1] = goal
-        local line = Line(points)
+        local open = flags:find("O") ~= nil
+        local real = not open and not flags:find("F") and RealDoor(points, flags:find("!", 1, true))
+        local exact = flags:find("!", 1, true) ~= nil
+        local line = Line(points, exact)
+        line.look = not (open or real or lift or flags:find("!", 1, true) or flags:find("F"))
+        if not line.look and not open and not lift and points[2] then
+            local _, at = Nearest(line, points[2].wx, points[2].wy, 0, line.len, 0)
+            line.door = at
+        end
+        -- (the squares are too coarse to check such a way: it counts as right)
+        if exact then line.exact, line.sure = true, false end
+        line.stairs = flags:find("^", 1, true) ~= nil or open or lift
         line.lift, line.goal = lift, true
         line.open, line.from, line.unsure = flags:find("O") ~= nil, flags:find("F") ~= nil, flags:find("?", 1, true) ~= nil
         list[#list + 1] = line
@@ -222,7 +272,7 @@ end
 
 -- ------------------------------------------------------------------ your place on the line
 -- The nearest place on the line from s1 to s2: yards, s. near = a place there counts a little more the closer it is to it.
-local function Nearest(line, wx, wy, s1, s2, near)
+function Nearest(line, wx, wy, s1, s2, near)
     local best, at, cost
     for k = 2, #line do
         local a, p = line[k - 1], line[k]
@@ -274,6 +324,14 @@ local function Turn(st, wx, wy)
     return nil
 end
 
+-- where the next stairs begin (s itself when you are on them), or the end of the line
+local function StairsAt(line, s)
+    for k = 2, #line do
+        if line[k].steep and line[k].s > s then return max(s, line[k - 1].s) end
+    end
+    return huge
+end
+
 -- One reading further: finds s again after you walked. Returns the yards beside the line.
 local function Follow(st, wx, wy)
     local line = st.line
@@ -287,6 +345,7 @@ local function Follow(st, wx, wy)
     local far, at = Nearest(line, wx, wy, first, last, st.s)
     if not d or far and far < d - W.LEAP then d, s = far, at end
     if not d then return huge end
+    if line.exact and d > W.STAIRS_SIDE and s > st.s then s = max(st.s, min(s, StairsAt(line, st.s))) end
     st.s = s
     local _, _, steep = Floor(line, s)
     if not steep then st.from, st.walked = s, 0 end
@@ -327,9 +386,31 @@ local function Clear(line, s, wx, wy)
     return true
 end
 
+-- With a door known exactly: yards before it (less than 0 = behind its wall) and yards beside its middle, from the point
+-- outside. nil = not known exactly.
+local function Front(line, wx, wy)
+    if not line.door then return nil end
+    local a, b = line.points[1], line.points[2]
+    local len = Dist(a.wx, a.wy, b.wx, b.wy)
+    if len < 1 then return nil end
+    local dx, dy = (a.wx - b.wx) / len, (a.wy - b.wy) / len
+    return (wx - a.wx) * dx + (wy - a.wy) * dy, abs((wx - a.wx) * dy - (wy - a.wy) * dx)
+end
+
 local function Enter(st, wx, wy, indoors)
     local line = st.line
     if not line then return end
+    if line.look and indoors ~= true then
+        -- (only once you are in: the squares outside may lie beside the door)
+        local p = line.points[2]
+        if Dist(wx, wy, p.wx, p.wy) <= W.TIP then
+            local _, s = Nearest(line, p.wx, p.wy, 0, line.len, 0)
+            Start(st, s)
+        end
+        return
+    end
+    local front, aside = Front(line, wx, wy)
+    if front and front < 1 and aside > 2 and indoors ~= true then return end
     if Dist(wx, wy, line[1].wx, line[1].wy) <= W.DOOR and Clear(line, 0, wx, wy) then return Start(st, 0) end
     local _, last = Floor(line, 0)
     if line.open then
@@ -407,7 +488,7 @@ local function Back(st, t, indoors)
                             on.lift = true
                             back[#back - (#new.points - j)] = on
                         end
-                        local line = Line(Pruned(back))
+                        local line = Line(Pruned(back), old.exact)
                         line.lift, line.open, line.goal, line.back = old.lift or new.lift, old.open or new.open, true, true
                         return line
                     end
@@ -420,15 +501,16 @@ local function Back(st, t, indoors)
     end
     -- (out of a street there is no door to lead back to)
     if not back[2] or old.open and not old.lift then return nil end
-    local line = Line(Pruned(back))
+    local line = Line(Pruned(back), old.exact)
     line.lift, line.open, line.back, line.exit = old.lift, old.open, true, true
+    line.real = old.door ~= nil
     return line
 end
 
 local function State(t, map, wx, wy, indoors)
     local st = W.state
     if st and st.id == t.id and st.x == t.x and st.y == t.y and st.map == t.map then return st end
-    st = { id = t.id, map = t.map, x = t.x, y = t.y, type = t.type, ways = Ways(t), wx = wx, wy = wy }
+    st = { id = t.id, text = t.text, map = t.map, x = t.x, y = t.y, type = t.type, ways = Ways(t), wx = wx, wy = wy }
     W.state = st
     Outside(st)
     local back = Back(st, t, indoors)
@@ -509,13 +591,17 @@ local function Walk(st, map, wx, wy, indoors)
         st.indoors, st.outs = st.indoors or indoors, 0
     elseif indoors == false and st.indoors then st.outs = st.outs + 1 end
     if not line.open and st.outs >= W.LEFT then
-        local left = line.exit or st.s > W.INSIDE or d > W.DOOR
+        -- (a door known exactly: a porch or an open roof before it is not outside yet)
+        local left = line.exit and (not line.real or line.len - st.s <= W.DOOR or d > W.DOOR)
+            or not line.exit and (st.s > W.INSIDE or d > W.DOOR)
         if left then return Leave(st, map, wx, wy, indoors) end
         st.indoors, st.outs = false, 0
     end
     -- back out by this door
     if st.s < 1 and d > W.DOOR and indoors ~= true and not line.back and not line.open then return Outside(st) end
-    if line.exit and st.s >= line.len - W.DOOR then return Leave(st, map, wx, wy, indoors) end
+    if line.look and st.s < W.LOOK and d > W.DOOR and indoors == false and not st.indoors then return Outside(st) end
+    -- (a door known exactly: only once you are through it)
+    if line.exit and st.s >= line.len - (line.real and indoors ~= false and 1 or W.DOOR) then return Leave(st, map, wx, wy, indoors) end
     if d > W.LOST * (line.open and 2 or 1) then
         -- far off: from the nearest piece on this floor, else from the door
         return Leave(st, map, wx, wy, indoors)
@@ -563,7 +649,7 @@ local function AheadOf(st, wx, wy, indoors)
             local p = At(line, s + between)
             bulge = max(bulge, (Beside(p.wx, p.wy, here, to)))
         end
-        if bulge > W.BULGE or level and abs(to.h - level) < 1 and not ns.Round.Free(to.wc, wx, wy, to.wx, to.wy) then break end
+        if bulge > (line.exact and W.BULGE_EXACT or W.BULGE) or level and abs(to.h - level) < 1 and not ns.Round.Free(to.wc, wx, wy, to.wx, to.wy) then break end
         best = yards
     end
     -- (no jumps: at most two yards more or less at a time)
@@ -589,6 +675,7 @@ end
 
 local function Hint(st)
     local L, line, s = ns.L, st.line, st.s
+    if line.door and s < line.door - 1 then return L.VIA_KIND_DOOR, line.door - s end
     local _, k = At(line, s)
     -- the stairs or the lift you are on, or the next ones on the way: up or down
     for i = k, #line do
@@ -605,8 +692,10 @@ local function Hint(st)
                 return rise > 0 and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE, max(0, p.s - s)
             end
             if abs(rise) >= W.FLOOR then
-                if line[i - 1].s <= s + 3 and line[last].s > s + 1 then
+                if line[i - 1].s <= s + (line.stairs and 3 or -2) and line[last].s > s + 1 then
                     return rise > 0 and L.VIA_WALK_UPSTAIRS or L.VIA_WALK_DOWNSTAIRS, line[last].s - s
+                elseif not line.stairs and line[last].s > s + 1 then
+                    return rise > 0 and L.VIA_LOOK_STAIRS_UP or L.VIA_LOOK_STAIRS_DOWN, max(0, line[i - 1].s - s)
                 elseif line[i - 1].s > s then
                     return rise > 0 and L.VIA_STAIRS_UP_NEAR or L.VIA_STAIRS_DOWN_NEAR, line[i - 1].s - s
                 end
@@ -706,12 +795,27 @@ function W.Aim(t, map, x, y, source)
         if not st.out then Outside(st) end
         local door = line[1]
         local d = Dist(wx, wy, door.wx, door.wy)
+        if line.look then
+            -- the door is somewhere near here: into the house, and words instead of a door that may be a wall
+            local inside = line.points[2]
+            local to = Dist(wx, wy, inside.wx, inside.wy)
+            if min(d, to) <= W.LOOK then door, d = inside, to end
+            return door, { via = true, wayIn = true, outside = true, point = door, hint = ns.L.VIA_LOOK_FOR_DOOR, yards = d }
+        end
+        local front, aside = Front(line, wx, wy)
+        if front and front < 1 and aside > 2 then
+            -- beside the house or behind it: first to the open ground before the door, not along its wall
+            local before = Between(door, line.points[2], -W.BEFORE / max(1, Dist(door.wx, door.wy, line.points[2].wx, line.points[2].wy)))
+            return before, { via = true, wayIn = true, outside = true, point = before, hint = ns.L.VIA_KIND_DOOR, yards = d,
+                straight = front >= -2 and d <= W.STRAIGHT or nil }
+        end
         -- close to the door and before it: already a little into it, so the arrow doesn't swing at the last step
         local to, p = At(line, 4), door
         if d < 10 and d > 0 and ((door.wx - wx) * (to.wx - door.wx) + (door.wy - wy) * (to.wy - door.wy)) > 0.5 * d * 4 then
             p = At(line, max(0, 10 - d))
         end
-        return p, { via = true, wayIn = true, outside = true, point = p, hint = not line.open and ns.L.VIA_KIND_DOOR or nil, yards = d }
+        return p, { via = true, wayIn = true, outside = true, point = p, hint = not line.open and ns.L.VIA_KIND_DOOR or nil, yards = d,
+            straight = front and front >= 1 and d <= W.STRAIGHT or nil }
     end
     if line.unsure and st.s > W.DOOR and indoors ~= false then
         -- (words instead of a guess)
@@ -734,6 +838,32 @@ function W.Aim(t, map, x, y, source)
 end
 
 -- ------------------------------------------------------------------ for the others
+-- You just walked through a door: the way goes through it from now on.
+function W.Learned()
+    local st = W.state
+    if not (st and st.ways) then return end
+    local at
+    for i, line in ipairs(st.ways) do if line == st.line then at = i end end
+    local ways = Ways(st)
+    if not ways then return end
+    st.ways, st.ownAt = ways, nil
+    if at and not st.out then
+        local line = ways[at]
+        local _, last = Floor(line, 0)
+        local old = At(st.line, st.s)
+        local d, s = Nearest(line, st.wx, st.wy, 0, last)
+        if abs(old.h) < W.FLOOR and d and d <= W.LOST then
+            local seen = st.indoors
+            st.line = line
+            Start(st, s)
+            st.indoors = seen
+        end
+    elseif st.out then
+        st.line = nil
+        Pick(st, st.wx, st.wy)
+    end
+end
+
 function W.Ahead(t)
     local st = W.state
     local line = st and t and st.id == t.id and not st.own and st.line
