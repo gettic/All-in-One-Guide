@@ -7,7 +7,7 @@ ns.KnownPacks = {
     folders = {
     },
     packs = {
-        ["horde-durotar"] = { conditions = "faction=Horde", entry = "race=Orc,Troll", faction = "Horde", kind = "route", levels = { 1, 18 }, title = "Orc and Troll 1-18: Durotar and the Barrens" },
+        ["horde-durotar"] = { conditions = "faction=Horde", entry = "race=Orc,Troll", faction = "Horde", kind = "route", levels = { 1, 17 }, title = "Orc and Troll 1-17: Durotar and the Barrens" },
         ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", kind = "route", levels = { 1, 20 }, title = "Undead 1-20: Tirisfal, Silverpine and the Barrens" },
     },
 }

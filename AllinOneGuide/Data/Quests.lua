@@ -384,10 +384,17 @@ R[1485] = { c = 256 }
 M[1485] = { 3101 }
 G[1492] = { 3390, 3453 }
 R[1492] = { lv = 9 }
+G[1498] = { 5810, 5810 }
+R[1498] = { lv = 10, c = 1, pre = { 1505 } }
+M[1498] = { 3131, 3130 }
 G[1499] = { 5765, 3145 }
 R[1499] = { c = 256, pre = { 1485 } }
 G[1501] = { 5875, 5875 }
 R[1501] = { lv = 10, r = 146, c = 256, pre = { 1506 } }
+G[1502] = { 5810, 5878 }
+R[1502] = { lv = 10, c = 1, pre = { 1498 } }
+G[1503] = { 5878, 5878 }
+R[1503] = { lv = 10, c = 1, pre = { 1502 } }
 G[1504] = { 5875, 5875 }
 R[1504] = { lv = 10, r = 146, c = 256, pre = { 1501 } }
 G[1505] = { 3170, 5810 }
@@ -754,6 +761,8 @@ N[3124] = "Scorpid Worker"
 N[3126] = "Armored Scorpid"
 N[3128] = "Kul Tiras Sailor"
 N[3129] = "Kul Tiras Marine"
+N[3130] = "Thunder Lizard"
+N[3131] = "Weighted Throwing Axe"
 N[3139] = "Gar'Thok"
 N[3140] = "Lar Prowltusk"
 N[3141] = "Makrura Elder"
@@ -883,6 +892,7 @@ N[5837] = "Stonearm"
 N[5838] = "Brokespear"
 N[5841] = "Rocklance"
 N[5875] = "Dan'rul Bloodeye"
+N[5878] = "Thun'grim Firegaze"
 N[5880] = "Un'Thuwa"
 N[5885] = "Deino"
 N[5887] = "Canaga Earthcaller"
@@ -1099,8 +1109,12 @@ I[6284] = "Runes of Summoning"
 T[6284] = { q = 1471 }
 I[6285] = "Egalin's Grimoire"
 T[6285] = { q = 1473 }
+I[6486] = "Singed Scale"
+T[6486] = { q = 1498 }
 I[6487] = "Vile Familiar Head"
 T[6487] = { q = 1485 }
+I[6534] = "Forged Steel Bars"
+T[6534] = { q = 1503 }
 I[6535] = "Tablet of Verga"
 T[6535] = { q = 1501 }
 I[6640] = "Felstalker Hoof"
