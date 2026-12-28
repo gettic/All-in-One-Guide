@@ -5,8 +5,8 @@
 -- Row fields: id|type|quest|npc|map|x|y|r|text|da|flags|cond|src|extra
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
-AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", entry = "race=Orc,Troll", faction = "Horde", formatVersion = 3, id = "horde-durotar", kind = "route", levels = { 1, 18 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-durotar.lua at the matching GitHub tag", title = "Orc and Troll 1-18: Durotar and the Barrens", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Valley of Trials|", "84|Sen'jin Village|", "92|Razor Hill|", "120|The coast|", "147|North of Razor Hill|", "162|Orgrimmar, first visit|", "166|Level 10|", "191|Skull Rock|", "198|Orgrimmar, second visit|", "213|Into the Barrens|", "221|The Crossroads, first round|", "248|West of the Crossroads|", "264|Ratchet|", "285|North of the Crossroads|", "308|South of the Crossroads|", "338|Camp Taurajo|", "349|Back to Orgrimmar|" }, rows = {
+AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", entry = "race=Orc,Troll", faction = "Horde", formatVersion = 3, id = "horde-durotar", kind = "route", levels = { 1, 17 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-durotar.lua at the matching GitHub tag", title = "Orc and Troll 1-17: Durotar and the Barrens", version = "0.1.0" }, {
+    { id = "normal", title = "Normal", sections = { "1|Valley of Trials|", "84|Sen'jin Village|", "92|Razor Hill|", "120|The coast|", "147|North of Razor Hill|", "162|Orgrimmar, first visit|", "166|Level 10|", "191|Skull Rock|", "197|Orgrimmar, second visit|", "212|Into the Barrens|", "228|The Crossroads, first round|", "256|West of the Crossroads|", "272|Ratchet|", "293|North of the Crossroads|", "316|South of the Crossroads|", "346|Camp Taurajo|", "356|Back to Orgrimmar|" }, rows = {
         "du-acc-4641|accept|4641|10176|1411|43.2|68.4||Accept {quest} from Kaltunk||||att|confirmed=0;seen=2026-12",
         "du-ti-4641|turnin|4641|3143|1411|42.1|68.3||Hand in {quest} to Gornek in the Den, the cave to the west||||fdb|confirmed=0;seen=2026-12",
         "du-acc-788|accept|788|3143|1411|42.1|68.3||Accept {quest} from Gornek||||att|confirmed=0;seen=2026-12",
@@ -203,7 +203,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "du-obj-5726|objective|5726||1411|53|9.7|60|Kill the Burning Blade in the cave until one has the Lieutenant's Insignia||||att|confirmed=0;seen=2026-12",
         "du-ti-827|turnin|827|3208|1411|56.4|20||Hand in {quest} to Margoz||||cmg|confirmed=0;seen=2026-12",
         "du-acc-829|accept|829|3208|1411|56.4|20||Accept {quest} from Margoz||||att|confirmed=0;minLevel=4;seen=2026-12",
-        "du-lvl11|grind|||1411|53|9.7|60|Kill the Burning Blade in the cave until you are level 11||||own|level=11;why=Only if you are not level 11 yet: the next quests need it",
         "du-ti-829|turnin|829|3216|1454|49.6|50.4||Hand in {quest} to Neeru Fireblade in the Cleft of Shadow||||cmg|confirmed=0;seen=2026-12;why=The collar goes to Neeru, and Thrall waits for the insignia",
         "du-ti-1506|turnin|1506|5875|1454|48.2|45.5||Hand in {quest} to Dan'rul Bloodeye|||class=WARLOCK|cmg|confirmed=0;seen=2026-12",
         "du-acc-1501|accept|1501|5875|1454|48.2|45.5||Accept {quest} from Dan'rul Bloodeye|||class=WARLOCK|att|confirmed=0;minLevel=10;seen=2026-12",
@@ -224,8 +223,16 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "du-ti-840|turnin|840|3337|1413|62.3|19.4||Hand in {quest} to Kargal Battlescar at Far Watch Post||||cmg|confirmed=0;seen=2026-12",
         "du-acc-842|accept|842|3337|1413|62.3|19.4||Accept {quest} from Kargal Battlescar||||att|confirmed=0;minLevel=10;seen=2026-12",
         "du-ti-1505|turnin|1505|5810|1413|61.38|21.11||Hand in {quest} to Uzzek|||class=WARRIOR|cmg|confirmed=0;seen=2026-12",
+        "du-acc-1498|accept|1498|5810|1413|61.38|21.11||Accept {quest} from Uzzek|||class=WARRIOR|att|confirmed=0;minLevel=10;seen=2026-12",
+        "du-obj-1498|objective|1498||1411|40.4|29.5|60|Kill Thunder Lizards on Thunder Ridge, back over the river, and collect Singed Scales|||class=WARRIOR|att|confirmed=0;seen=2026-12;why=The warrior quest needs their scales, and they live just east of here",
+        "du-ti-1498|turnin|1498|5810|1413|61.38|21.11||Hand in {quest} to Uzzek|||class=WARRIOR|cmg|confirmed=0;seen=2026-12;why=Uzzek waits for the scales",
+        "du-acc-1502|accept|1502|5810|1413|61.38|21.11||Accept {quest} from Uzzek|||class=WARRIOR|att|confirmed=0;minLevel=10;seen=2026-12",
         "du-ti-2983|turnin|2983|5907|1413|55.8|20||Hand in {quest} to Kranal Fiss|||class=SHAMAN|cmg|confirmed=0;seen=2026-12",
         "du-road2|goto|||1413|55.5|28.5|40|Follow the road west to the Crossroads||||own|",
+        "du-ti-1502|turnin|1502|5878|1413|57.23|30.34||Hand in {quest} to Thun'grim Firegaze, on the hill east of the Crossroads|||class=WARRIOR|cmg|confirmed=0;seen=2026-12",
+        "du-acc-1503|accept|1503|5878|1413|57.23|30.34||Accept {quest} from Thun'grim Firegaze|||class=WARRIOR|att|confirmed=0;minLevel=10;seen=2026-12",
+        "du-obj-1503|objective|1503||1413|55|26.6|10|Take the Forged Steel Bars from the Stolen Iron Chest in the quilboar camp|||class=WARRIOR|att|confirmed=0;seen=2026-12",
+        "du-ti-1503|turnin|1503|5878|1413|57.23|30.34||Hand in {quest} to Thun'grim Firegaze|||class=WARRIOR|cmg|confirmed=0;seen=2026-12",
         "du-ti-842|turnin|842|3338|1413|52.23|31.01||Hand in {quest} to Sergra Darkthorn||||cmg|confirmed=0;seen=2026-12",
         "du-fp-xr|getfp||3615|1413|51.5|30.3||Get the flight path from Devrak||||att|confirmed=0;node=25;seen=2026-12",
         "du-bind-xr|sethearth||3934|1413|51.99|29.89||Set your hearthstone here with Innkeeper Boorand Plainswind||||att|confirmed=0;inn=The Crossroads;seen=2026-12",
@@ -237,6 +244,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "du-acc-844|accept|844|3338|1413|52.23|31.01||Accept {quest} from Sergra Darkthorn||||att|confirmed=0;minLevel=10;seen=2026-12;why=All quests at the Crossroads in one round",
         "du-acc-870|accept|870|3448|1413|52.26|31.92||Accept {quest} from Tonga Runetotem||||att|confirmed=0;minLevel=10;seen=2026-12",
         "du-obj-844|objective|844||1413|53.4|32.4|150|Collect Plainstrider Beaks||||att|confirmed=0;seen=2026-12",
+        "du-lvl11|grind|||1413|53.4|32.4|60|Kill plainstriders here until you are level 11||||own|level=11;why=Only if you are not level 11 yet: the next quests need it",
         "du-obj-871|objective|871||1413|55.4|26.7|60|Kill Razormane Water Seekers, Razormane Thornweavers and Razormane Hunters at the camps||||att|confirmed=0;seen=2026-12",
         "du-obj-5041|objective|5041||1413|59.4|24.7|25|Take the Crossroads' Supply Crates in the quilboar camp||||att|confirmed=0;seen=2026-12",
         "du-ti-844|turnin|844|3338|1413|52.23|31.01||Hand in {quest} to Sergra Darkthorn||||cmg|confirmed=0;seen=2026-12",
@@ -352,16 +360,15 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "du-obj-5052|objective|5052||1413|45.3|54|120|Find a Blood Shard: any Bristleback quilboar can have one||||att|confirmed=0;seen=2026-12",
         "du-obj-899|objective|899||1413|45.3|54|120|Collect Bristleback Quilboar Tusks for Mankrik||||att|confirmed=0;seen=2026-12",
         "du-ti-5052|turnin|5052|3430|1413|44.55|59.26||Hand in {quest} to Mangletooth||||cmg|confirmed=0;seen=2026-12",
-        "du-lvl18|grind|||1413|45.3|54|40|Kill the quilboars here until you are level 18||||own|level=18;why=Only if you are not level 18 yet: the next quests need it",
         "du-fly-xr3|fly|||1413|51.5|30.3||Fly to the Crossroads. Omusa Thunderhorn is the flight master||||own|node=25;why=Mankrik waits for the tusks, and Orgrimmar is one flight on",
         "du-ti-899|turnin|899|3432|1413|51.95|31.58||Hand in {quest} to Mankrik||||cmg|confirmed=0;seen=2026-12",
-        "du-fly-og|fly||3615|1413|51.5|30.3||Fly to Orgrimmar. Devrak is the flight master||||own|node=23;why=Your level 18 spells",
-        "du-learn18.war|learn||3354|1454|80.4|32.38||Learn your new abilities from Sorek|||class=WARRIOR|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-learn18.rog|learn||3328|1454|43.89|54.61||Learn your new abilities from Ormok|||class=ROGUE|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-learn18.hun|learn||3407|1454|67.8|17.8||Learn your new spells from Sian'dur|||class=HUNTER|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-learn18.sha|learn||3403|1454|37.82|36.44||Learn your new spells from Sian'tsu|||class=SHAMAN|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-learn18.pri|learn||6018|1454|35.6|87.6||Learn your new spells from Ur'kyo|||class=PRIEST|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-learn18.wlk|learn||3324|1454|47.98|45.92||Learn your new spells from Grol'dar|||class=WARLOCK|cmg|confirmed=0;minLevel=18;seen=2026-12;why=The end of this route",
-        "du-trn18.mag|train||5885|1454|38.6|86||Learn your new spells from Deino|||class=MAGE|att|confirmed=0;seen=2026-12",
+        "du-fly-og|fly||3615|1413|51.5|30.3||Fly to Orgrimmar. Devrak is the flight master||||own|node=23;why=New spells, and the end of this route",
+        "du-learn17.war|learn||3354|1454|80.4|32.38||Learn your new abilities from Sorek|||class=WARRIOR|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-learn17.rog|learn||3328|1454|43.89|54.61||Learn your new abilities from Ormok|||class=ROGUE|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-learn17.hun|learn||3407|1454|67.8|17.8||Learn your new spells from Sian'dur|||class=HUNTER|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-learn17.sha|learn||3403|1454|37.82|36.44||Learn your new spells from Sian'tsu|||class=SHAMAN|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-learn17.pri|learn||6018|1454|35.6|87.6||Learn your new spells from Ur'kyo|||class=PRIEST|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-learn17.wlk|learn||3324|1454|47.98|45.92||Learn your new spells from Grol'dar|||class=WARLOCK|cmg|confirmed=0;minLevel=16;seen=2026-12;why=The end of this route",
+        "du-trn17.mag|train||5885|1454|38.6|86||Learn your new spells from Deino|||class=MAGE|att|confirmed=0;seen=2026-12",
     } },
 })

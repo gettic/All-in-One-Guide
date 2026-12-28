@@ -15,21 +15,22 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
         "kalimdor/durotar.lua", "kalimdor/mulgore.lua", "kalimdor/1 - thunder bluff.lua",
         "eastern kingdoms/elwynn forest.lua", "eastern kingdoms/1 - stormwind city.lua",
         "eastern kingdoms/dun morogh.lua", "eastern kingdoms/1 - ironforge.lua", "kalimdor/teldrassil.lua",
-        "kalimdor/1 - darnassus.lua", "zephras isle.lua" },
+        "kalimdor/1 - darnassus.lua", "kalimdor/moonglade.lua", "zephras isle.lua" },
     MAPS = { TIRISFAL_GLADES = 1420, SILVERPINE_FOREST = 1421, UNDERCITY = 1458, EASTERN_KINGDOMS = 1415,
         THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411, MULGORE = 1412,
         ELWYNN_FOREST = 1429, STORMWIND_CITY = 1453, DUN_MOROGH = 1426, IRONFORGE = 1455, TELDRASSIL = 1438,
-        DARNASSUS = 1457, ZEPHRAS_ISLE = 2521 },
+        DARNASSUS = 1457, ZEPHRAS_ISLE = 2521, DARKSHORE = 1439, MOONGLADE = 1450, LOCH_MODAN = 1432 },
     -- bits as Engine\QuestGiver.lua reads them
     RACES = { HUMAN = 1, ORC = 2, DWARF = 4, NIGHTELF = 8, UNDEAD = 16, TAUREN = 32, GNOME = 64, TROLL = 128 },
     CLASSES = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
         DRUID = 1024 },
     -- "comes first" entries that can't be right: the two halves of A Rogue's Deal are both offered at once, and
     -- Rediscovering the Light is a level 2 quest after a level 8 one
-    NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true },
+    NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough
-    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true },
+    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true, [413] = true, [1678] = true,
+        [1683] = true, [5921] = true, [5929] = true },
 }
 
 local function Named(k) return "=" .. k end

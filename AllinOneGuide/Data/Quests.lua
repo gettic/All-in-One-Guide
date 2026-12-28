@@ -4,11 +4,148 @@
 -- What each table holds: Data\Own.lua.
 local _, ns = ...
 local G, R, M, O, N, I, T = ns.QuestGivers, ns.QuestReq, ns.QuestMobs, ns.QuestMobGoal, ns.MobNames, ns.ItemNames, ns.QuestItems
+G[6] = { 823, 823 }
+R[6] = { lv = 2, pre = { 18 } }
+M[6] = { 103 }
+G[7] = { 197, 197 }
+M[7] = { 6 }
 G[8] = { 6784, 5688 }
 M[8] = { 5688 }
+G[11] = { 963, 963 }
+R[11] = { lv = 6, pre = { 239 } }
+M[11] = { 478, 97 }
+G[15] = { 197, 197 }
+R[15] = { pre = { 7 } }
+M[15] = { 257 }
+G[18] = { 823, 823 }
+R[18] = { lv = 2 }
+M[18] = { 38 }
+G[21] = { 197, 197 }
+R[21] = { pre = { 15 } }
+M[21] = { 80 }
+G[33] = { 196, 196 }
+R[33] = { pre = { 5261 } }
+M[33] = { 299, 69 }
+G[35] = { 240, 261 }
+R[35] = { lv = 7, pre = { 40 } }
+G[37] = { 261, 0 }
+R[37] = { lv = 7, pre = { 35 } }
+G[39] = { 261, 240 }
+R[39] = { lv = 7, pre = { 71 } }
+G[40] = { 241, 240 }
+R[40] = { lv = 7 }
+G[45] = { -55, 0 }
+R[45] = { lv = 7, pre = { 37 } }
+G[46] = { 261, 261 }
+R[46] = { lv = 7, pre = { 39 } }
+M[46] = { 46, 732 }
+G[47] = { 241, 241 }
+R[47] = { lv = 4 }
+M[47] = { 327, 476, 40, 475 }
+G[52] = { 261, 261 }
+R[52] = { lv = 7 }
+M[52] = { 118, 822 }
+O[52] = { n = 2, [118] = 1, [822] = 2 }
+G[54] = { 197, 240 }
+R[54] = { pre = { 21 } }
+G[59] = { 240, 278 }
+R[59] = { lv = 7, pre = { 39 } }
+G[60] = { 253, 253 }
+R[60] = { lv = 3 }
+M[60] = { 327, 476, 40, 475 }
+G[61] = { 253, 279 }
+R[61] = { lv = 3, pre = { 60 } }
+G[62] = { 240, 240 }
+R[62] = { lv = 4 }
+G[71] = { -56, 261 }
+R[71] = { lv = 7, pre = { 45 } }
+G[76] = { 240, 240 }
+R[76] = { lv = 4, pre = { 62 } }
+G[83] = { 278, 278 }
+R[83] = { lv = 4 }
+M[83] = { 583, 116, 6866, 6846, 6927, 474, 880, 473, 881 }
+G[84] = { 246, 247 }
+R[84] = { lv = 5, pre = { 86 } }
+G[85] = { 246, 247 }
+R[85] = { lv = 5 }
+G[86] = { 247, 246 }
+R[86] = { lv = 5, pre = { 85 } }
+G[87] = { 247, 246 }
+R[87] = { lv = 5, pre = { 84 } }
+M[87] = { 327 }
+G[88] = { 244, 244 }
+R[88] = { lv = 6 }
+M[88] = { 330 }
 G[99] = { 1938, 1938 }
 R[99] = { lv = 9, pre = { 424 } }
 M[99] = { 3529, 1896, 3533, 1893, 3531, 1892, 3528, 1895, 3532, 1894, 3530, 1891 }
+G[106] = { 251, 252 }
+R[106] = { lv = 5 }
+G[107] = { 248, 253 }
+R[107] = { lv = 5, pre = { 111 } }
+G[111] = { 252, 248 }
+R[111] = { lv = 5, pre = { 106 } }
+G[112] = { 253, 253 }
+R[112] = { lv = 5, pre = { 107 } }
+M[112] = { 285, 735 }
+G[114] = { 253, 251 }
+R[114] = { lv = 5, pre = { 112 } }
+G[170] = { 713, 713 }
+R[170] = { pre = { 179 } }
+M[170] = { 707, 724 }
+O[170] = { n = 2, [707] = 1, [724] = 2 }
+G[176] = { -68, 240 }
+R[176] = { lv = 5, pre = { 239 } }
+M[176] = { 448 }
+G[179] = { 658, 658 }
+M[179] = { 705, 704 }
+G[182] = { 786, 786 }
+M[182] = { 706 }
+G[183] = { 714, 714 }
+M[183] = { 708 }
+G[218] = { 786, 786 }
+R[218] = { pre = { 182 } }
+M[218] = { 808 }
+G[233] = { 658, 714 }
+R[233] = { pre = { 179 } }
+G[234] = { 714, 786 }
+R[234] = { pre = { 233 } }
+G[239] = { 240, 963 }
+R[239] = { lv = 6, pre = { 76 } }
+G[282] = { 786, 1965 }
+R[282] = { pre = { 218 } }
+G[287] = { 1252, 1252 }
+R[287] = { lv = 7, pre = { 420 } }
+M[287] = { 1123 }
+G[291] = { 1252, 1274 }
+R[291] = { pre = { 287 } }
+G[310] = { 1375, 0 }
+R[310] = { lv = 2 }
+G[311] = { -270, 1375 }
+R[311] = { lv = 2, pre = { 310 } }
+G[312] = { 1266, 1266 }
+R[312] = { lv = 7 }
+G[313] = { 1377, 1377 }
+R[313] = { lv = 4 }
+M[313] = { 1134, 1137, 1271, 1135 }
+G[314] = { 1265, 1265 }
+R[314] = { lv = 6 }
+M[314] = { 1388 }
+G[315] = { 1374, 1374 }
+R[315] = { lv = 5 }
+M[315] = { 1397 }
+G[317] = { 1378, 1378 }
+R[317] = { lv = 2 }
+M[317] = { 1125, 1126, 1127, 1689, 1128, 1196 }
+O[317] = { n = 2, [1125] = 1, [1126] = 1, [1127] = 1, [1689] = 1, [1128] = 2, [1196] = 2 }
+G[318] = { 1378, 1374 }
+R[318] = { lv = 2, pre = { 317 } }
+G[319] = { 1374, 1374 }
+R[319] = { lv = 2, pre = { 318 } }
+M[319] = { 1196, 1127, 1201 }
+O[319] = { n = 3, [1196] = 1, [1127] = 2, [1201] = 3 }
+G[320] = { 1374, 1378 }
+R[320] = { lv = 2, pre = { 319 } }
 G[354] = { 1500, 1500 }
 R[354] = { lv = 7 }
 M[354] = { 1654, 1655, 1656 }
@@ -86,9 +223,15 @@ R[382] = { lv = 2, pre = { 381 } }
 M[382] = { 1667 }
 G[383] = { 1570, 1515 }
 R[383] = { lv = 2, pre = { 382 } }
+G[384] = { 1267, 1267 }
+R[384] = { lv = 5 }
+M[384] = { 1247 }
+O[384] = { n = 2, [1247] = 2 }
 G[398] = { -711, 1515 }
 R[398] = { lv = 6 }
 M[398] = { 1753 }
+G[400] = { 1872, 1376 }
+R[400] = { lv = 2 }
 G[404] = { 1496, 1496 }
 R[404] = { lv = 4 }
 M[404] = { 1526, 1525 }
@@ -104,6 +247,21 @@ G[409] = { 1497, 1497 }
 R[409] = { lv = 5, pre = { 366 } }
 G[411] = { 1497, 1498 }
 R[411] = { lv = 5, pre = { 409 } }
+G[412] = { 1269, 1269 }
+R[412] = { lv = 7 }
+M[412] = { 8503, 1211 }
+O[412] = { n = 2, [8503] = 0, [1211] = 0 }
+G[413] = { 1374, 1959 }
+R[413] = { lv = 8, any = { 415, 315 } }
+G[414] = { 1959, 1340 }
+R[414] = { lv = 8, pre = { 413 } }
+G[417] = { -2059, 1960 }
+R[417] = { lv = 8, pre = { 419 } }
+M[417] = { 1961 }
+G[419] = { 1960, 0 }
+R[419] = { lv = 8 }
+G[420] = { 1965, 1252 }
+R[420] = { pre = { 282 } }
 G[421] = { 1938, 1938 }
 R[421] = { lv = 9 }
 M[421] = { 1769 }
@@ -133,6 +291,12 @@ R[429] = { lv = 10, pre = { 428 } }
 M[429] = { 1765, 1766, 1923, 12431 }
 G[430] = { 1937, 1951 }
 R[430] = { lv = 10, pre = { 429 } }
+G[432] = { 1254, 1254 }
+R[432] = { lv = 5 }
+M[432] = { 1115 }
+G[433] = { 1977, 1977 }
+R[433] = { lv = 6 }
+M[433] = { 1117 }
 G[435] = { 1978, 1950 }
 R[435] = { lv = 10 }
 M[435] = { 1978 }
@@ -168,10 +332,25 @@ M[451] = { 1954, 1953, 1956, 1955, 1909, 1908, 1957, 1767, 1958, 1768 }
 O[451] = { n = 3, [1954] = 1, [1953] = 1, [1956] = 2, [1955] = 2, [1909] = 3, [1908] = 3, [1957] = 3, [1767] = 3, [1958] = 3, [1768] = 3 }
 G[452] = { 2058, 2058 }
 R[452] = { lv = 12 }
+G[456] = { 2079, 2079 }
+M[456] = { 2031, 1984 }
+O[456] = { n = 2, [2031] = 1, [1984] = 2 }
+G[457] = { 2079, 2079 }
+R[457] = { pre = { 456 } }
+M[457] = { 2032, 1985 }
+O[457] = { n = 2, [2032] = 1, [1985] = 2 }
+G[458] = { 2077, 1992 }
+G[459] = { 1992, 1992 }
+R[459] = { pre = { 458 } }
+M[459] = { 1988, 1989 }
 G[460] = { -1599, 0 }
 R[460] = { lv = 12 }
 G[461] = { -1599, 0 }
 R[461] = { lv = 12, pre = { 460 } }
+G[475] = { 2078, 2107 }
+R[475] = { lv = 4 }
+G[476] = { 2107, 2078 }
+R[476] = { lv = 4, pre = { 475 } }
 G[477] = { 2121, 0 }
 R[477] = { lv = 10 }
 G[478] = { -1627, 2121 }
@@ -186,6 +365,20 @@ G[481] = { 2121, 1938 }
 R[481] = { lv = 10, pre = { 478 } }
 G[482] = { 1938, 2121 }
 R[482] = { lv = 10, pre = { 481 } }
+G[483] = { 2078, 2078 }
+R[483] = { lv = 4, pre = { 476 } }
+G[486] = { 2078, 2078 }
+R[486] = { lv = 4, pre = { 483 } }
+M[486] = { 2039 }
+G[487] = { 2151, 2151 }
+R[487] = { lv = 5 }
+M[487] = { 2152 }
+G[488] = { 2150, 2150 }
+R[488] = { lv = 4 }
+M[488] = { 14430, 2042, 2043, 1995, 1996, 1998, 2000, 1999 }
+O[488] = { n = 3, [14430] = 1, [2042] = 1, [2043] = 1, [1995] = 2, [1996] = 2, [1998] = 3, [2000] = 3, [1999] = 3 }
+G[489] = { 2083, 2150 }
+R[489] = { lv = 4, pre = { 488 } }
 G[491] = { -112888, 1498 }
 R[491] = { lv = 12, pre = { 461 } }
 G[492] = { 1518, 2211 }
@@ -198,6 +391,7 @@ G[530] = { 2050, 2050 }
 R[530] = { lv = 10, pre = { 441 } }
 M[530] = { 2332 }
 G[590] = { 6784, 6784 }
+G[783] = { 823, 197 }
 G[784] = { 3139, 3139 }
 R[784] = { lv = 3 }
 M[784] = { 3128, 3129, 3192 }
@@ -366,6 +560,49 @@ R[903] = { lv = 10, pre = { 845 } }
 M[903] = { 3425 }
 G[905] = { 3338, 3338 }
 R[905] = { lv = 10, pre = { 881 } }
+G[916] = { 2082, 2082 }
+R[916] = { lv = 3 }
+M[916] = { 1986 }
+G[917] = { 2082, 2082 }
+R[917] = { pre = { 916 } }
+G[918] = { 2080, 2080 }
+R[918] = { lv = 4, pre = { 997 } }
+M[918] = { 2030, 2166, 2022, 2025, 2027 }
+G[919] = { 2080, 2080 }
+R[919] = { lv = 4, pre = { 997 } }
+G[920] = { 2082, 3514 }
+R[920] = { pre = { 917 } }
+G[921] = { 3514, 3514 }
+R[921] = { pre = { 920 } }
+G[922] = { 2080, 3517 }
+R[922] = { lv = 4, pre = { 918 } }
+G[923] = { 3517, 3517 }
+R[923] = { lv = 4, pre = { 922 } }
+M[923] = { 2030, 2029, 2027 }
+G[928] = { 3514, 3515 }
+R[928] = { pre = { 921 } }
+G[929] = { 3515, 3515 }
+R[929] = { pre = { 928 } }
+G[930] = { -6751, 2080 }
+R[930] = { lv = 4 }
+G[931] = { -6752, 2080 }
+R[931] = { lv = 4 }
+G[932] = { 3567, 3567 }
+R[932] = { lv = 4 }
+M[932] = { 2038 }
+G[933] = { 3515, 3515 }
+R[933] = { pre = { 929 } }
+G[935] = { 3515, 3516 }
+R[935] = { pre = { 7383 } }
+G[937] = { 3519, 3519 }
+R[937] = { lv = 6 }
+M[937] = { 2019, 2015, 2021, 2017, 2018, 2020, 14431 }
+G[938] = { 3568, 3519 }
+R[938] = { lv = 7 }
+G[997] = { 2083, 2080 }
+R[997] = { lv = 4 }
+G[1097] = { 514, 1416 }
+R[1097] = { lv = 9 }
 G[1358] = { 5204, 3390 }
 R[1358] = { lv = 10, pre = { 1359 } }
 G[1359] = { 1937, 5204 }
@@ -384,10 +621,17 @@ R[1485] = { c = 256 }
 M[1485] = { 3101 }
 G[1492] = { 3390, 3453 }
 R[1492] = { lv = 9 }
+G[1498] = { 5810, 5810 }
+R[1498] = { lv = 10, c = 1, pre = { 1505 } }
+M[1498] = { 3131, 3130 }
 G[1499] = { 5765, 3145 }
 R[1499] = { c = 256, pre = { 1485 } }
 G[1501] = { 5875, 5875 }
 R[1501] = { lv = 10, r = 146, c = 256, pre = { 1506 } }
+G[1502] = { 5810, 5878 }
+R[1502] = { lv = 10, c = 1, pre = { 1498 } }
+G[1503] = { 5878, 5878 }
+R[1503] = { lv = 10, c = 1, pre = { 1502 } }
 G[1504] = { 5875, 5875 }
 R[1504] = { lv = 10, r = 146, c = 256, pre = { 1501 } }
 G[1505] = { 3170, 5810 }
@@ -401,6 +645,43 @@ G[1517] = { 5887, 5891 }
 R[1517] = { lv = 4, c = 64, pre = { 1516 } }
 G[1518] = { 5891, 5887 }
 R[1518] = { lv = 4, c = 64, pre = { 1517 } }
+G[1598] = { 459, 459 }
+R[1598] = { c = 256 }
+G[1599] = { 460, 460 }
+R[1599] = { c = 256 }
+M[1599] = { 946 }
+G[1638] = { 913, 6089 }
+R[1638] = { lv = 10, c = 1 }
+G[1639] = { 6089, 6090 }
+R[1639] = { lv = 10, c = 1, any = { 1638, 1684, 1679 } }
+G[1640] = { 6090, 6090 }
+R[1640] = { lv = 10, c = 1, pre = { 1639 } }
+G[1665] = { 6090, 6089 }
+R[1665] = { lv = 10, c = 1, pre = { 1640 } }
+G[1666] = { 6089, 294 }
+R[1666] = { lv = 10, c = 1, pre = { 1665 } }
+G[1667] = { 294, 294 }
+R[1667] = { lv = 10, c = 1, pre = { 1666 } }
+M[1667] = { 6093 }
+G[1678] = { 6114, 6114 }
+R[1678] = { lv = 10, c = 1, any = { 1638, 1684, 1679 } }
+M[1678] = { 6113 }
+G[1679] = { 1229, 6114 }
+R[1679] = { lv = 10, c = 1 }
+G[1680] = { 6114, 6031 }
+R[1680] = { lv = 10, c = 1, pre = { 1678 } }
+G[1683] = { 4088, 4088 }
+R[1683] = { lv = 10, c = 1, any = { 1638, 1684, 1679 } }
+M[1683] = { 6128 }
+G[1684] = { 3657, 4088 }
+R[1684] = { lv = 10, c = 1 }
+G[1685] = { 6121, 6122 }
+R[1685] = { lv = 10, r = 65, c = 256 }
+G[1688] = { 6122, 6122 }
+R[1688] = { lv = 10, r = 65, c = 256, any = { 1685, 1715 } }
+M[1688] = { 881 }
+G[1689] = { 6122, 6122 }
+R[1689] = { lv = 10, r = 65, c = 256, pre = { 1688 } }
 G[1818] = { 2131, 1496 }
 R[1818] = { lv = 10, c = 1 }
 G[1819] = { 1496, 1496 }
@@ -414,6 +695,14 @@ G[1822] = { 1500, 1500 }
 R[1822] = { lv = 10, c = 1, pre = { 1821 } }
 G[1859] = { 3170, 6446 }
 R[1859] = { lv = 10, r = 130, c = 8 }
+G[1860] = { 328, 5497 }
+R[1860] = { lv = 10, c = 128 }
+G[1861] = { 5497, 5497 }
+R[1861] = { lv = 10, c = 128, pre = { 1860 } }
+G[1879] = { 1228, 5144 }
+R[1879] = { lv = 10, c = 128 }
+G[1880] = { 5144, 5144 }
+R[1880] = { lv = 10, c = 128, pre = { 1879 } }
 G[1881] = { 2128, 4568 }
 R[1881] = { lv = 10, r = 144, c = 128 }
 G[1882] = { 4568, 4568 }
@@ -435,9 +724,40 @@ M[1961] = { 1867, 3577, 1915, 1914, 3578, 1912, 1913, 1888, 1889 }
 O[1961] = { n = 2, [1867] = 2, [3577] = 2, [1915] = 2, [1914] = 2, [3578] = 2, [1912] = 2, [1913] = 2, [1888] = 2, [1889] = 2 }
 G[1962] = { 11049, 4576 }
 R[1962] = { lv = 15, c = 128, pre = { 1961 } }
+G[2158] = { 6774, 295 }
+G[2159] = { 6780, 6736 }
+G[2160] = { 6782, 6806 }
 G[2161] = { 6786, 6928 }
+G[2205] = { 917, 332 }
+R[2205] = { lv = 10, c = 8 }
+G[2206] = { 332, 332 }
+R[2206] = { lv = 10, c = 8, pre = { 2205 } }
+M[2206] = { 6846 }
+G[2218] = { 1234, 5165 }
+R[2218] = { lv = 10, c = 8 }
+G[2238] = { 5165, 6886 }
+R[2238] = { lv = 10, c = 8, pre = { 2218 } }
+G[2239] = { 6886, 5165 }
+R[2239] = { lv = 10, c = 8, pre = { 2238 } }
+G[2241] = { 3599, 4163 }
+R[2241] = { lv = 10, c = 8 }
+G[2242] = { 4163, 4163 }
+R[2242] = { lv = 10, c = 8, pre = { 2241 } }
+M[2242] = { 6909 }
 G[2383] = { 3143, 3153 }
 R[2383] = { r = 2, c = 1, pre = { 788 } }
+G[2399] = { -7510, 0 }
+R[2399] = { lv = 4, pre = { 931 } }
+G[2438] = { 3567, 3567 }
+G[2459] = { 3567, 3567 }
+R[2459] = { pre = { 2438 } }
+M[2459] = { 7235 }
+O[2459] = { n = 2, [7235] = 1 }
+G[2541] = { 7317, 7317 }
+R[2541] = { lv = 3 }
+M[2541] = { 2009 }
+G[2561] = { 7317, 7317 }
+R[2561] = { lv = 3, pre = { 2541 } }
 G[2983] = { 3173, 5907 }
 R[2983] = { lv = 10, r = 162, c = 64 }
 G[3065] = { 3143, 3153 }
@@ -470,21 +790,84 @@ G[3098] = { 1569, 2124 }
 R[3098] = { r = 16, c = 128, pre = { 364 } }
 G[3099] = { 1569, 2126 }
 R[3099] = { r = 16, c = 256, pre = { 364 } }
+G[3100] = { 197, 911 }
+R[3100] = { r = 1, c = 1, pre = { 7 } }
+G[3101] = { 197, 925 }
+R[3101] = { r = 1, c = 2, pre = { 7 } }
+G[3102] = { 197, 915 }
+R[3102] = { r = 1, c = 8, pre = { 7 } }
+G[3103] = { 197, 375 }
+R[3103] = { r = 1, c = 16, pre = { 7 } }
+G[3104] = { 197, 198 }
+R[3104] = { r = 1, c = 128, pre = { 7 } }
+G[3105] = { 197, 459 }
+R[3105] = { r = 1, c = 256, pre = { 7 } }
+G[3106] = { 658, 912 }
+R[3106] = { r = 4, c = 1, pre = { 179 } }
+G[3107] = { 658, 926 }
+R[3107] = { r = 4, c = 2, pre = { 179 } }
+G[3108] = { 658, 895 }
+R[3108] = { r = 4, c = 4, pre = { 179 } }
+G[3109] = { 658, 916 }
+R[3109] = { r = 4, c = 8, pre = { 179 } }
+G[3110] = { 658, 837 }
+R[3110] = { r = 4, c = 16, pre = { 179 } }
+G[3112] = { 658, 912 }
+R[3112] = { r = 64, c = 1, pre = { 179 } }
+G[3113] = { 658, 916 }
+R[3113] = { r = 64, c = 8, pre = { 179 } }
+G[3114] = { 658, 944 }
+R[3114] = { r = 64, c = 128, pre = { 179 } }
+G[3115] = { 658, 460 }
+R[3115] = { r = 64, c = 256, pre = { 179 } }
+G[3116] = { 2079, 3593 }
+R[3116] = { r = 8, c = 1, pre = { 457 } }
+G[3117] = { 2079, 3596 }
+R[3117] = { r = 8, c = 4, pre = { 457 } }
+G[3118] = { 2079, 3594 }
+R[3118] = { r = 8, c = 8, pre = { 457 } }
+G[3119] = { 2079, 3595 }
+R[3119] = { r = 8, c = 16, pre = { 457 } }
+G[3120] = { 2079, 3597 }
+R[3120] = { r = 8, c = 1024, pre = { 457 } }
 G[3221] = { 1952, 1937 }
 R[3221] = { lv = 10, pre = { 449 } }
 G[3281] = { 3464, 3464 }
 R[3281] = { lv = 9, pre = { 869 } }
+G[3361] = { 8416, 8416 }
+R[3361] = { lv = 3 }
+G[3364] = { 12738, 836 }
+R[3364] = { lv = 4 }
+G[3365] = { 836, 12738 }
+R[3365] = { lv = 4, pre = { 3364 } }
+G[3519] = { 8584, 8583 }
+R[3519] = { lv = 2, pre = { 4495 } }
+G[3521] = { 8583, 8583 }
+R[3521] = { lv = 2, pre = { 3519 } }
+M[3521] = { 1988, 1989, 1986 }
+O[3521] = { n = 3, [1988] = 1, [1989] = 1, [1986] = 3 }
+G[3522] = { 8583, 8584 }
+R[3522] = { lv = 2, pre = { 3521 } }
 G[3901] = { 1569, 1569 }
 R[3901] = { pre = { 364 } }
 M[3901] = { 1890 }
 G[3902] = { 1740, 1740 }
 R[3902] = { lv = 2, pre = { 376 } }
+G[3903] = { 823, 9296 }
+R[3903] = { lv = 2, pre = { 18 } }
+G[3904] = { 9296, 9296 }
+R[3904] = { lv = 2, pre = { 3903 } }
+G[3905] = { 9296, 952 }
+R[3905] = { lv = 2, pre = { 3904 } }
 G[3921] = { 3442, 9316 }
 R[3921] = { lv = 10, pre = { 902 } }
 G[3922] = { 9316, 9316 }
 R[3922] = { lv = 10, pre = { 3921 } }
+G[4161] = { 6286, 6286 }
 G[4402] = { 9796, 9796 }
 R[4402] = { pre = { 788 } }
+G[4495] = { 8583, 8584 }
+R[4495] = { lv = 2 }
 G[4641] = { 10176, 3143 }
 G[4921] = { 3432, 3432 }
 R[4921] = { lv = 14 }
@@ -493,6 +876,8 @@ G[5041] = { 3429, 3429 }
 R[5041] = { lv = 9 }
 G[5052] = { 3430, 3430 }
 R[5052] = { lv = 14, pre = { 878 } }
+G[5261] = { 823, 196 }
+R[5261] = { pre = { 783 } }
 G[5441] = { 11378, 11378 }
 R[5441] = { lv = 3 }
 M[5441] = { 10556 }
@@ -500,6 +885,30 @@ G[5481] = { 10666, 10665 }
 R[5481] = { lv = 5 }
 G[5482] = { 10665, 10665 }
 R[5482] = { lv = 5, pre = { 5481 } }
+G[5541] = { 1694, 1243 }
+R[5541] = { lv = 5 }
+M[5541] = { 1243 }
+O[5541] = { n = 2, [1243] = 2 }
+G[5545] = { 10616, 10616 }
+R[5545] = { lv = 5 }
+G[5621] = { 3600, 3600 }
+R[5621] = { lv = 5, r = 8, c = 16, pre = { 5622 } }
+M[5621] = { 12429 }
+G[5622] = { 3595, 3600 }
+R[5622] = { lv = 5, r = 8, c = 16 }
+G[5623] = { 375, 377 }
+R[5623] = { lv = 5, r = 1, c = 16 }
+G[5624] = { 377, 377 }
+R[5624] = { lv = 5, r = 1, c = 16, pre = { 5623 } }
+G[5625] = { 1226, 1226 }
+R[5625] = { lv = 5, r = 4, c = 16, pre = { 5626 } }
+M[5625] = { 12427 }
+G[5626] = { 837, 1226 }
+R[5626] = { lv = 5, r = 4, c = 16 }
+G[5627] = { 11401, 11401 }
+R[5627] = { lv = 10, r = 8, c = 16 }
+G[5629] = { 3600, 11401 }
+R[5629] = { lv = 10, r = 8, c = 16 }
 G[5648] = { 3706, 3706 }
 R[5648] = { lv = 5, r = 128, c = 16, pre = { 5649 } }
 G[5649] = { 3707, 3706 }
@@ -519,9 +928,24 @@ M[5726] = { 3198, 3197 }
 G[5727] = { 4949, 4949 }
 R[5727] = { lv = 9, pre = { 5726 } }
 M[5727] = { 3216 }
+G[5921] = { 4217, 11802 }
+R[5921] = { c = 1024, any = { 5923, 5924, 5925 } }
+G[5925] = { 3602, 4217 }
+R[5925] = { lv = 10, r = 8, c = 1024 }
+G[5929] = { 0, 11802 }
+R[5929] = { any = { 5921, 94914 } }
+G[5931] = { 11802, 4217 }
+R[5931] = { lv = 10, c = 1024, pre = { 5929 } }
+G[6001] = { 4217, 4217 }
+R[6001] = { lv = 10, c = 1024, pre = { 5931 } }
 G[6062] = { 3171, 3171 }
 R[6062] = { lv = 10, r = 146, c = 4, any = { 6068, 6069, 6070 } }
 M[6062] = { 3099 }
+G[6063] = { 3601, 3601 }
+R[6063] = { lv = 10, r = 8, c = 4 }
+G[6064] = { 1231, 1231 }
+R[6064] = { lv = 10, r = 4, c = 4 }
+M[6064] = { 1126 }
 G[6081] = { 3171, 3352 }
 R[6081] = { lv = 10, r = 146, c = 4, pre = { 6082 } }
 G[6082] = { 3171, 3171 }
@@ -530,6 +954,20 @@ M[6082] = { 3126 }
 G[6083] = { 3171, 3171 }
 R[6083] = { lv = 10, r = 146, c = 4, pre = { 6062 } }
 M[6083] = { 3107 }
+G[6084] = { 1231, 1231 }
+R[6084] = { lv = 10, r = 4, c = 4, pre = { 6064 } }
+M[6084] = { 1201 }
+G[6085] = { 1231, 1231 }
+R[6085] = { lv = 10, r = 4, c = 4, pre = { 6084 } }
+M[6085] = { 1196 }
+G[6086] = { 1231, 10090 }
+R[6086] = { lv = 10, r = 4, c = 4, pre = { 6085 } }
+G[6101] = { 3601, 3601 }
+R[6101] = { lv = 10, r = 8, c = 4, pre = { 6063 } }
+G[6102] = { 3601, 3601 }
+R[6102] = { lv = 10, r = 8, c = 4, pre = { 6101 } }
+G[6103] = { 3601, 4146 }
+R[6103] = { lv = 10, r = 8, c = 4, pre = { 6102 } }
 G[6321] = { 6389, 2226 }
 R[6321] = { lv = 10, r = 16 }
 G[6322] = { 4556, 4551 }
@@ -538,11 +976,19 @@ G[6323] = { 2226, 4556 }
 R[6323] = { lv = 10, r = 16, pre = { 6321 } }
 G[6324] = { 4551, 6389 }
 R[6324] = { lv = 10, r = 16, pre = { 6322 } }
+G[6341] = { 10118, 3838 }
+R[6341] = { lv = 10, r = 8, pre = { 6344 } }
+G[6342] = { 3838, 4200 }
+R[6342] = { lv = 10, r = 8, pre = { 6341 } }
+G[6344] = { 4241, 10118 }
+R[6344] = { lv = 10, r = 8 }
 G[6394] = { 11378, 11378 }
 R[6394] = { lv = 3, pre = { 5441 } }
 G[6395] = { 1661, 1661 }
 R[6395] = { lv = 3, pre = { 376 } }
 M[6395] = { 1919 }
+G[7383] = { 3515, 3515 }
+R[7383] = { pre = { 933 } }
 G[86784] = { 1742, 265812 }
 R[86784] = { lv = 4 }
 G[90902] = { 244808, 0 }
@@ -584,10 +1030,14 @@ O[97558] = { n = 3, [1553] = 1, [1554] = 1, [1547] = 2, [1548] = 2, [1544] = 3, 
 G[98389] = { 244808, 244808 }
 R[98389] = { lv = 2 }
 M[98389] = { 271961, 271968 }
+G[98574] = { 658, 837 }
+R[98574] = { r = 64, c = 16, pre = { 179 } }
 G[98575] = { 3143, 3156 }
 R[98575] = { r = 128, c = 256 }
 G[98576] = { 3143, 5884 }
 R[98576] = { r = 2, c = 128 }
+G[98581] = { 658, 257446 }
+R[98581] = { c = 64, pre = { 179 } }
 G[98601] = { 1569, 244808 }
 R[98601] = { r = 16, c = 2 }
 G[99134] = { 1515, 1515 }
@@ -602,6 +1052,114 @@ M[99144] = { 275954 }
 G[99156] = { 1495, 1495 }
 R[99156] = { lv = 6, pre = { 356 } }
 M[99156] = { 276020 }
+N[6] = "Kobold Vermin"
+N[38] = "Defias Thug"
+N[40] = "Kobold Miner"
+N[46] = "Murloc Forager"
+N[69] = "Timber Wolf"
+N[80] = "Kobold Laborer"
+N[97] = "Riverpaw Runt"
+N[103] = "Garrick Padfoot"
+N[116] = "Defias Bandit"
+N[118] = "Prowler"
+N[196] = "Eagan Peltskinner"
+N[197] = "Marshal McBride"
+N[240] = "Marshal Dughan"
+N[241] = "Remy \"Two Times\""
+N[244] = "Ma Stonefield"
+N[246] = "\"Auntie\" Bernice Stonefield"
+N[247] = "Billy Maclure"
+N[248] = "Gramma Stonefield"
+N[251] = "Maybell Maclure"
+N[252] = "Tommy Joe Stonefield"
+N[253] = "William Pestle"
+N[257] = "Kobold Worker"
+N[261] = "Guard Thomas"
+N[278] = "Sara Timberlain"
+N[285] = "Murloc"
+N[294] = "Marshal Haggard"
+N[299] = "Young Wolf"
+N[327] = "Goldtooth"
+N[328] = "Zaldimar Wefhellt"
+N[330] = "Princess"
+N[332] = "Master Mathias Shaw"
+N[352] = "Dungar Longdrink"
+N[375] = "Priestess Anetta"
+N[377] = "Priestess Josetta"
+N[448] = "Hogger"
+N[459] = "Drusilla La Salle"
+N[460] = "Alamar Grimm"
+N[473] = "Morgan the Collector"
+N[474] = "Defias Rogue Wizard"
+N[475] = "Kobold Tunneler"
+N[476] = "Kobold Geomancer"
+N[478] = "Riverpaw Outrunner"
+N[514] = "Smith Argus"
+N[583] = "Defias Ambusher"
+N[658] = "Sten Stoutarm"
+N[704] = "Ragged Timber Wolf"
+N[705] = "Ragged Young Wolf"
+N[706] = "Frostmane Troll Whelp"
+N[707] = "Rockjaw Trogg"
+N[708] = "Small Crag Boar"
+N[713] = "Balir Frosthammer"
+N[714] = "Talin Keeneye"
+N[724] = "Burly Rockjaw Trogg"
+N[732] = "Murloc Lurker"
+N[735] = "Murloc Streamrunner"
+N[786] = "Grelin Whitebeard"
+N[808] = "Grik'nir the Cold"
+N[822] = "Young Forest Bear"
+N[823] = "Deputy Willem"
+N[836] = "Durnan Furcutter"
+N[837] = "Branstock Khalder"
+N[880] = "Erlan Drudgemoor"
+N[881] = "Surena Caledon"
+N[913] = "Lyria Du Lac"
+N[917] = "Keryn Sylvius"
+N[925] = "Flail"
+N[926] = "Battle Axe"
+N[927] = "Brother Wilhelm"
+N[946] = "Frostmane Novice"
+N[963] = "Deputy Rainer"
+N[1115] = "Rockjaw Skullthumper"
+N[1117] = "Rockjaw Bonesnapper"
+N[1123] = "Frostmane Headhunter"
+N[1125] = "Crag Boar"
+N[1126] = "Large Crag Boar"
+N[1127] = "Elder Crag Boar"
+N[1128] = "Young Black Bear"
+N[1134] = "Young Wendigo"
+N[1135] = "Wendigo"
+N[1137] = "Edan the Howler"
+N[1196] = "Ice Claw Bear"
+N[1201] = "Snow Leopard"
+N[1211] = "Leper Gnome"
+N[1226] = "Maxan Anvol"
+N[1228] = "Magis Sparkmantle"
+N[1229] = "Granis Swiftaxe"
+N[1231] = "Grif Wildheart"
+N[1232] = "Azar Stronghammer"
+N[1234] = "Hogral Bakkan"
+N[1243] = "Hegnar Rumbleshot"
+N[1247] = "Innkeeper Belm"
+N[1252] = "Senir Whitebeard"
+N[1254] = "Foreman Stonebrow"
+N[1265] = "Rudra Amberstill"
+N[1266] = "Tundra MacGrann"
+N[1267] = "Ragnar Thunderbrew"
+N[1269] = "Razzle Sprysprocket"
+N[1271] = "Old Icebeard"
+N[1340] = "Mountaineer Kadrell"
+N[1373] = "Jarven Thunderbrew"
+N[1374] = "Rejold Barleybrew"
+N[1375] = "Marleth Barleybrew"
+N[1376] = "Beldin Steelgrill"
+N[1377] = "Pilot Stonegear"
+N[1378] = "Pilot Bellowfiz"
+N[1388] = "Vagash"
+N[1397] = "Frostmane Seer"
+N[1416] = "Grimand Elmore"
 N[1495] = "Deathguard Linnea"
 N[1496] = "Deathguard Dillinger"
 N[1497] = "Gunther Arcanus"
@@ -648,6 +1206,7 @@ N[1555] = "Vicious Night Web Spider"
 N[1568] = "Undertaker Mordo"
 N[1569] = "Shadow Priest Sarvis"
 N[1570] = "Executor Arren"
+N[1573] = "Gryth Thurden"
 N[1652] = "Deathguard Burgess"
 N[1654] = "Gregor Agamand"
 N[1655] = "Nissa Agamand"
@@ -662,6 +1221,8 @@ N[1665] = "Captain Melrache"
 N[1667] = "Meven Korgal"
 N[1674] = "Rot Hide Gnoll"
 N[1675] = "Rot Hide Mongrel"
+N[1689] = "Scarred Crag Boar"
+N[1694] = "Loslor Rudge"
 N[1738] = "Deathguard Terrence"
 N[1740] = "Deathguard Saltain"
 N[1742] = "Deathguard Bartholomew"
@@ -678,6 +1239,7 @@ N[1781] = "Mist Creeper"
 N[1782] = "Moonrage Darksoul"
 N[1797] = "Giant Grizzled Bear"
 N[1867] = "Dalaran Apprentice"
+N[1872] = "Tharek Blackstone"
 N[1888] = "Dalaran Watcher"
 N[1889] = "Dalaran Wizard"
 N[1890] = "Rattlecage Skeleton"
@@ -712,15 +1274,56 @@ N[1955] = "Lake Creeper"
 N[1956] = "Elder Lake Creeper"
 N[1957] = "Vile Fin Shorecreeper"
 N[1958] = "Vile Fin Tidecaller"
+N[1959] = "Mountaineer Barleybrew"
+N[1960] = "Pilot Hammerfoot"
+N[1961] = "Mangeclaw"
+N[1965] = "Mountaineer Thalos"
 N[1971] = "Ivar the Foul"
 N[1972] = "Grimson the Pale"
 N[1973] = "Ravenclaw Guardian"
 N[1974] = "Ravenclaw Drudger"
+N[1977] = "Senator Mehr Stonehallow"
 N[1978] = "Deathstalker Erland"
 N[1983] = "Nightlash"
+N[1984] = "Young Thistle Boar"
+N[1985] = "Thistle Boar"
+N[1986] = "Webwood Spider"
+N[1988] = "Grell"
+N[1989] = "Grellkin"
+N[1992] = "Tarindrella"
+N[1995] = "Strigid Owl"
+N[1996] = "Strigid Screecher"
+N[1998] = "Webwood Lurker"
+N[1999] = "Webwood Venomfang"
+N[2000] = "Webwood Silkspinner"
+N[2009] = "Gnarlpine Shaman"
+N[2015] = "Bloodfeather Harpy"
+N[2017] = "Bloodfeather Rogue"
+N[2018] = "Bloodfeather Sorceress"
+N[2019] = "Bloodfeather Fury"
+N[2020] = "Bloodfeather Wind Witch"
+N[2021] = "Bloodfeather Matriarch"
+N[2022] = "Timberling"
+N[2025] = "Bearded Axe"
+N[2027] = "Scimitar"
+N[2029] = "Cleaver"
+N[2030] = "Elder Timberling"
+N[2031] = "Young Nightsaber"
+N[2032] = "Mangy Nightsaber"
+N[2038] = "Lord Melenas"
+N[2039] = "Ursal the Mauler"
+N[2042] = "Nightsaber"
+N[2043] = "Nightsaber Stalker"
 N[2050] = "Raleigh Andrean"
 N[2055] = "Master Apothecary Faranell"
 N[2058] = "Deathstalker Faerleia"
+N[2077] = "Melithar Staghelm"
+N[2078] = "Athridas Bearmantle"
+N[2079] = "Conservator Ilthalaine"
+N[2080] = "Denalan"
+N[2082] = "Gilshalan Windwalker"
+N[2083] = "Syral Bladeleaf"
+N[2107] = "Gaerolas Talvethren"
 N[2120] = "Archmage Ataeric"
 N[2121] = "Shadow Priest Allister"
 N[2123] = "Dark Cleric Duesten"
@@ -728,6 +1331,10 @@ N[2128] = "Cain Firesong"
 N[2129] = "Dark Cleric Beryl"
 N[2130] = "Marion Call"
 N[2131] = "Austil de Mon"
+N[2150] = "Zenn Foulhoof"
+N[2151] = "Moon Priestess Amara"
+N[2152] = "Gnarlpine Ambusher"
+N[2166] = "Oakenscowl"
 N[2226] = "Karos Razok"
 N[2332] = "Valdred Moray"
 N[3098] = "Mottled Boar"
@@ -754,6 +1361,8 @@ N[3124] = "Scorpid Worker"
 N[3126] = "Armored Scorpid"
 N[3128] = "Kul Tiras Sailor"
 N[3129] = "Kul Tiras Marine"
+N[3130] = "Thunder Lizard"
+N[3131] = "Weighted Throwing Axe"
 N[3139] = "Gar'Thok"
 N[3140] = "Lar Prowltusk"
 N[3141] = "Makrura Elder"
@@ -851,6 +1460,11 @@ N[3466] = "Strong Flux"
 N[3467] = "Baron Longshore"
 N[3471] = "Tinkerer Sniggles"
 N[3475] = "Echeyakee"
+N[3514] = "Tenaron Stormgrip"
+N[3515] = "Corithras Moonrage"
+N[3516] = "Arch Druid Fandral Staghelm"
+N[3517] = "Rellian Greenspyre"
+N[3519] = "Sentinel Arynia Cloudsbreak"
 N[3528] = "Pyrewood Armorer"
 N[3529] = "Moonrage Armorer"
 N[3530] = "Pyrewood Tailor"
@@ -858,18 +1472,36 @@ N[3531] = "Moonrage Tailor"
 N[3532] = "Pyrewood Leatherworker"
 N[3533] = "Moonrage Leatherworker"
 N[3549] = "Shelene Rhobart"
+N[3567] = "Tallonkai Swiftroot"
+N[3568] = "Mist"
 N[3577] = "Dalaran Brewmaster"
 N[3578] = "Dalaran Miner"
+N[3595] = "Shanda"
+N[3598] = "Kyra Windblade"
+N[3599] = "Jannok Breezesong"
+N[3600] = "Laurna Morninglight"
+N[3601] = "Dazalar"
+N[3602] = "Kal"
 N[3615] = "Devrak"
+N[3657] = "Sentinel Elissa Starbreeze"
 N[3706] = "Tai'jin"
 N[3707] = "Ken'jai"
+N[3838] = "Vesprystus"
+N[4088] = "Elanaria"
+N[4146] = "Jocaste"
+N[4163] = "Syurna"
+N[4217] = "Mathrengyl Bearwalker"
+N[4241] = "Mydrannul"
 N[4551] = "Michael Garrett"
 N[4556] = "Gordon Wendham"
 N[4568] = "Anastasia Hartwell"
 N[4576] = "Josef Gregorian"
 N[4606] = "Aelthalyste"
 N[4949] = "Thrall"
+N[5144] = "Bink"
+N[5165] = "Hulfdan Blackbeard"
 N[5204] = "Apothecary Zinge"
+N[5497] = "Jennea Cannon"
 N[5667] = "Venya Marthand"
 N[5675] = "Carendin Halgar"
 N[5688] = "Innkeeper Renee"
@@ -883,43 +1515,82 @@ N[5837] = "Stonearm"
 N[5838] = "Brokespear"
 N[5841] = "Rocklance"
 N[5875] = "Dan'rul Bloodeye"
+N[5878] = "Thun'grim Firegaze"
 N[5880] = "Un'Thuwa"
 N[5885] = "Deino"
 N[5887] = "Canaga Earthcaller"
 N[5891] = "Minor Manifestation of Earth"
 N[5907] = "Kranal Fiss"
 N[6018] = "Ur'kyo"
+N[6031] = "Tormus Deepforge"
+N[6089] = "Harry Burlguard"
+N[6090] = "Bartleby"
+N[6093] = "Dead-Tooth Jack"
+N[6113] = "Vejrek"
+N[6114] = "Muren Stormpike"
+N[6121] = "Remen Marcot"
+N[6122] = "Gakin the Darkbinder"
+N[6128] = "Vorlus Vilehoof"
+N[6286] = "Zarrin"
 N[6389] = "Deathguard Podrig"
 N[6390] = "Ulag the Cleaver"
 N[6446] = "Therzok"
 N[6467] = "Mennet Carkad"
 N[6492] = "Rift Spawn"
 N[6497] = "Astor Hadren"
+N[6774] = "Falkhaan Isenstrider"
+N[6780] = "Porthannius"
+N[6782] = "Hands Springsprocket"
 N[6784] = "Calvin Montague"
 N[6786] = "Ukor"
+N[6846] = "Defias Dockmaster"
+N[6866] = "Defias Bodyguard"
+N[6886] = "Onin MacHammer"
+N[6909] = "Sethir the Ancient"
+N[6927] = "Defias Dockworker"
+N[7235] = "Gnarlpine Mystic"
 N[7311] = "Uthel'nay"
+N[7317] = "Oben Rageclaw"
+N[8416] = "Felix Whindlebolt"
+N[8503] = "Gibblewilt"
+N[8583] = "Dirania Silvershine"
+N[8584] = "Iverron"
+N[9296] = "Milly Osworth"
 N[9316] = "Wenikee Boltbucket"
 N[9336] = "Boss Copperplug"
 N[9456] = "Warlord Krom'zar"
 N[9523] = "Kolkar Stormseer"
 N[9524] = "Kolkar Invader"
 N[9796] = "Galgar"
+N[10118] = "Nessa Shadowsong"
 N[10176] = "Kaltunk"
 N[10378] = "Omusa Thunderhorn"
 N[10556] = "Lazy Peon"
+N[10616] = "Supervisor Raelen"
 N[10665] = "Junior Apothecary Holland"
 N[10666] = "Gordo"
 N[10668] = "Beaten Corpse"
 N[11049] = "Rhiannon Davis"
 N[11378] = "Foreman Thazz'ril"
+N[11401] = "Priestess Alathea"
+N[11800] = "Silva Fil'naveth"
+N[11802] = "Dendrite Starblaze"
+N[12427] = "Mountaineer Dolf"
 N[12428] = "Deathguard Kel"
+N[12429] = "Sentinel Shaya"
 N[12431] = "Gorefang"
 N[12432] = "Old Vicejaw"
 N[12433] = "Krethis the Shadowspinner"
+N[12738] = "Nori Pridedrift"
+N[14430] = "Duskstalker"
+N[14431] = "Fury Shelda"
 N[16227] = "Bragok"
 N[244808] = "Aramis Hammerhand"
 N[246143] = "Frightened Paladin"
 N[246152] = "Shari Stilwell"
+N[251507] = "Josephine Carson"
+N[257446] = "Teo Hammerstorm"
+N[258113] = "Ingrid Dunwald"
 N[259377] = "Injured Deathguard"
 N[265809] = "Brakk"
 N[265812] = "Eleanor Shackleton"
@@ -930,9 +1601,43 @@ N[271968] = "Forsaken Adventurer"
 N[275437] = "Dark Enforcer"
 N[275954] = "Bareth Dawnstone"
 N[276020] = "Riptear"
+I[182] = "Garrick's Head"
+T[182] = { q = 6 }
 T[730] = { q = 91920 }
+I[750] = "Tough Wolf Meat"
+T[750] = { q = 33 }
+I[752] = "Red Burlap Bandana"
+T[752] = { q = 18 }
+I[769] = "Chunk of Boar Meat"
+T[769] = { q = 86 }
+I[772] = "Large Candle"
+T[772] = { q = 60 }
+I[773] = "Gold Dust"
+T[773] = { q = 47 }
+I[780] = "Torn Murloc Fin"
+T[780] = { q = 46 }
+I[782] = "Painted Gnoll Armband"
+T[782] = { q = 11 }
+I[981] = "Bernice's Necklace"
+T[981] = { q = 87 }
+I[1006] = "Brass Collar"
+T[1006] = { q = 88 }
+I[1019] = "Red Linen Bandana"
+T[1019] = { q = 83 }
+I[1256] = "Crystal Kelp Frond"
+T[1256] = { q = 112 }
+I[1931] = "Huge Gnoll Claw"
+T[1931] = { q = 176 }
+I[2004] = "Grenlin Whitebeard's Journal"
+T[2004] = { q = 218 }
 T[2320] = { q = 375 }
 T[2589] = { q = 1961 }
+I[2667] = "MacGrann's Dried Meats"
+T[2667] = { q = 312 }
+I[2671] = "Wendigo Mane"
+T[2671] = { q = 313 }
+I[2676] = "Shimmerweed"
+T[2676] = { q = 315 }
 I[2828] = "Nissa's Remains"
 T[2828] = { q = 354 }
 I[2829] = "Gregor's Remains"
@@ -961,8 +1666,16 @@ I[2876] = "Duskbat Pelt"
 T[2876] = { q = 375 }
 I[2885] = "Scarlet Crusade Documents"
 T[2885] = { q = 382 }
+I[2886] = "Tender Boar Ribs"
+T[2886] = { q = 384 }
+I[2894] = "Rhapsody Malt"
+T[2894] = { q = 384 }
 I[3082] = "Dargol's Skull"
 T[3082] = { q = 408 }
+I[3083] = "Restabilization Cog"
+T[3083] = { q = 412 }
+I[3084] = "Gyromechanic Gear"
+T[3084] = { q = 412 }
 I[3155] = "Remedy of Arugal"
 T[3155] = { q = 422 }
 I[3156] = "Glutton Shackle"
@@ -975,6 +1688,8 @@ I[3163] = "Blackened Skull"
 T[3163] = { q = 426 }
 I[3164] = "Discolored Worg Heart"
 T[3164] = { q = 429 }
+I[3183] = "Mangy Claw"
+T[3183] = { q = 417 }
 I[3218] = "Pyrewood Shackle"
 T[3218] = { q = 99 }
 I[3236] = "Rot Hide Ichor"
@@ -997,8 +1712,26 @@ I[3265] = "Scavenger Paw"
 T[3265] = { q = 376 }
 I[3266] = "Scarlet Armband"
 T[3266] = { q = 381 }
+I[3297] = "Fel Moss"
+T[3297] = { q = 459 }
 I[3354] = "Dalaran Pendant"
 T[3354] = { q = 479 }
+I[3405] = "Raven Claw Talisman"
+T[3405] = { q = 483 }
+I[3406] = "Black Feather Quill"
+T[3406] = { q = 483 }
+I[3407] = "Sapphire of Sky"
+T[3407] = { q = 483 }
+I[3408] = "Rune of Nesting"
+T[3408] = { q = 483 }
+I[3409] = "Nightsaber Fang"
+T[3409] = { q = 488 }
+I[3411] = "Strigid Owl Feather"
+T[3411] = { q = 488 }
+I[3412] = "Webwood Spider Silk"
+T[3412] = { q = 488 }
+I[3418] = "Fel Cone"
+T[3418] = { q = 489 }
 I[3515] = "Ataeric's Staff"
 T[3515] = { q = 480 }
 I[3613] = "Valdred's Hands"
@@ -1007,6 +1740,8 @@ I[3621] = "Ivar's Head"
 T[3621] = { q = 425 }
 I[3622] = "Essence of Nightlash"
 T[3622] = { q = 437 }
+I[3627] = "Fang of Vagash"
+T[3627] = { q = 314 }
 I[3634] = "Head of Grimson"
 T[3634] = { q = 424 }
 I[3635] = "Maggot Eye's Paw"
@@ -1093,18 +1828,73 @@ I[5100] = "Echeyakee's Hide"
 T[5100] = { q = 881 }
 I[5165] = "Sunscale Feather"
 T[5165] = { q = 905 }
+I[5166] = "Webwood Venom Sac"
+T[5166] = { q = 916 }
+I[5167] = "Webwood Egg"
+T[5167] = { q = 917 }
+I[5168] = "Timberling Seed"
+T[5168] = { q = 918 }
+I[5169] = "Timberling Sprout"
+T[5169] = { q = 919 }
+I[5170] = "Mossy Tumor"
+T[5170] = { q = 923 }
+I[5184] = "Filled Crystal Phial"
+T[5184] = { q = 921 }
+I[5185] = "Crystal Phial"
+T[5185] = { q = 921 }
+I[5204] = "Bloodfeather Belt"
+T[5204] = { q = 937 }
+I[5221] = "Melenas' Head"
+T[5221] = { q = 932 }
+T[5465] = { q = 4161 }
+I[5619] = "Jade Phial"
+T[5619] = { q = 929 }
+I[5621] = "Tourmaline Phial"
+T[5621] = { q = 933 }
+I[5639] = "Filled Jade Phial"
+T[5639] = { q = 929 }
+I[5645] = "Filled Tourmaline Phial"
+T[5645] = { q = 933 }
 I[6281] = "Rattlecage Skull"
 T[6281] = { q = 1470 }
 I[6284] = "Runes of Summoning"
 T[6284] = { q = 1471 }
 I[6285] = "Egalin's Grimoire"
 T[6285] = { q = 1473 }
+I[6486] = "Singed Scale"
+T[6486] = { q = 1498 }
 I[6487] = "Vile Familiar Head"
 T[6487] = { q = 1485 }
+I[6534] = "Forged Steel Bars"
+T[6534] = { q = 1503 }
 I[6535] = "Tablet of Verga"
 T[6535] = { q = 1501 }
 I[6640] = "Felstalker Hoof"
 T[6640] = { q = 1516 }
+I[6753] = "Feather Charm"
+T[6753] = { q = 1599 }
+I[6782] = "Marshal Haggard's Badge"
+T[6782] = { q = 1667 }
+I[6783] = "Dead-tooth's Key"
+T[6783] = { q = 1667 }
+I[6785] = "Powers of the Void"
+T[6785] = { q = 1598 }
+I[6799] = "Vejrek's Head"
+T[6799] = { q = 1678 }
+I[6805] = "Horn of Vorlus"
+T[6805] = { q = 1683 }
+I[6810] = "Surena's Choker"
+T[6810] = { q = 1688 }
+I[6928] = "Bloodstone Choker"
+T[6928] = { q = 1689 }
+I[6952] = "Thick Bear Fur"
+T[6952] = { q = 317 }
+I[7206] = "Mirror Lake Water Sample"
+T[7206] = { q = 1861 }
+I[7207] = "Jennea's Flask"
+T[7207] = { q = 1861 }
+I[7226] = "Mage-tastic Gizmonitor"
+T[7226] = { q = 1880 }
 I[7227] = "Balnir Snapdragons"
 T[7227] = { q = 1882 }
 I[7231] = "Astor's Letter of Introduction"
@@ -1127,8 +1917,32 @@ I[7568] = "Agamand Family Dagger"
 T[7568] = { q = 1821 }
 I[7569] = "Agamand Family Mace"
 T[7569] = { q = 1821 }
+I[7675] = "Defias Shipping Schedule"
+T[7675] = { q = 2206 }
+I[7737] = "Sethir's Journal"
+T[7737] = { q = 2242 }
+I[8048] = "Emerald Dreamcatcher"
+T[8048] = { q = 2438 }
+I[8049] = "Gnarlpine Necklace"
+T[8049] = { q = 2459 }
+I[8050] = "Tallonkai's Jewel"
+T[8050] = { q = 2459 }
+I[8149] = "Voodoo Charm"
+T[8149] = { q = 2561 }
+I[8363] = "Shaman Voodoo Charm"
+T[8363] = { q = 2541 }
 I[10327] = "Horn of Echeyakee"
 T[10327] = { q = 881 }
+I[10438] = "Felix's Box"
+T[10438] = { q = 3361 }
+I[10639] = "Hyacinth Mushroom"
+T[10639] = { q = 3521 }
+I[10640] = "Webwood Ichor"
+T[10640] = { q = 3521 }
+I[10641] = "Moonpetal Lily"
+T[10641] = { q = 3521 }
+I[11119] = "Milly's Harvest"
+T[11119] = { q = 3904 }
 I[11127] = "Scavenged Goods"
 T[11127] = { q = 3902 }
 I[11143] = "Nugget Slug"
@@ -1141,20 +1955,40 @@ I[12737] = "Gloom Weed"
 T[12737] = { q = 5481 }
 I[13702] = "Doom Weed"
 T[13702] = { q = 5482 }
+I[13850] = "Rumbleshot's Ammo"
+T[13850] = { q = 5541 }
+I[13872] = "Bundle of Wood"
+T[13872] = { q = 5545 }
 I[14544] = "Lieutenant's Insignia"
 T[14544] = { q = 5726 }
+I[15208] = "Cenarion Moondust"
+T[15208] = { q = 6001 }
 I[15917] = "Taming Rod"
 T[15917] = { q = 6062 }
 I[15919] = "Taming Rod"
 T[15919] = { q = 6083 }
 I[15920] = "Taming Rod"
 T[15920] = { q = 6082 }
+I[15921] = "Taming Rod"
+T[15921] = { q = 6063 }
+I[15922] = "Taming Rod"
+T[15922] = { q = 6101 }
+I[15923] = "Taming Rod"
+T[15923] = { q = 6102 }
 I[16114] = "Foreman's Blackjack"
 T[16114] = { q = 5441 }
+I[16313] = "Felix's Chest"
+T[16313] = { q = 3361 }
+I[16314] = "Felix's Bucket of Bolts"
+T[16314] = { q = 3361 }
 I[16332] = "Thazz'ril's Pick"
 T[16332] = { q = 6394 }
 I[16333] = "Samuel's Remains"
 T[16333] = { q = 6395 }
+I[18151] = "Filled Amethyst Phial"
+T[18151] = { q = 7383 }
+I[18152] = "Amethyst Phial"
+T[18152] = { q = 7383 }
 I[275851] = "Necrotic Crystal Fragment"
 T[275851] = { q = 96898 }
 I[277653] = "Abandoned Training Weapon"
