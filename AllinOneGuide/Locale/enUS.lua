@@ -177,7 +177,7 @@ ns.Locale.Add("enUS", {
 
     -- default step texts (when a pack step has no text of its own); {quest} = quest name from the game
     STEP_ACCEPT = "Accept {quest}",
-    STEP_TURNIN = "Turn in {quest}",
+    STEP_TURNIN = "Hand in {quest}",
     STEP_OBJECTIVE = "Do what {quest} asks (see the lines below)",
     STEP_GOTO = "Go to the marked spot",
     STEP_LEVEL = "Reach level {level}",
@@ -563,9 +563,9 @@ ns.Locale.Add("enUS", {
     SET_LOCKED = "Lock the window",
     SETTIP_LOCKED = "The guide window can't be moved or resized; Alt+drag still moves it",
     SET_SMALL = "Small window",
-    SETTIP_SMALL = "Only the current step and the next one",
+    SETTIP_SMALL = "A smaller window with only the current step",
     SET_TICKBOX = "Tick box on the step",
-    SETTIP_TICKBOX = "A small box on the current step: tick it when you've done the step, or to skip it. Undo shows for 10 seconds",
+    SETTIP_TICKBOX = "A small box on the current step: tick it when you've done the step, or to skip it. Undo shows for 30 seconds",
     SET_OPACITY = "Background opacity",
     SETTIP_OPACITY = "How solid the window's background is",
     SET_WIDTH = "Width",
@@ -632,7 +632,6 @@ ns.Locale.Add("enUS", {
     HUB_GUIDES = "Guides",
     HUB_SETTINGS = "Settings",
     MAIN_CRUMB = "Settings > {page}",
-    MENU_MAIN = "Open guide menu",
     MENU_GUIDES = "Choose a guide",
     MENU_SETTINGS_MAIN = "Settings",
     HELP_MAIN = "open the guide menu (guides and settings)",
@@ -773,12 +772,12 @@ ns.Locale.Add("enUS", {
     NPC_MODE_MARK = "Mark",
     NPC_MODE_DIM = "Mark and dim",
     NPC_TAG_ROUTE = "Route: step {n}",
-    NPC_TAG_TURNIN = "Turn in: step {n}",
+    NPC_TAG_TURNIN = "Hand in: step {n}",
     NPC_TAG_LATER = "In a later guide",
     NPC_TAG_SKIPPED = "Skipped",
     -- the narrow forms, for a row whose quest title leaves little room (the tag never covers the title)
     NPC_TAG_ROUTE_SHORT = "#{n}",
-    NPC_TAG_TURNIN_SHORT = "Turn in #{n}",
+    NPC_TAG_TURNIN_SHORT = "Hand in #{n}",
     NPC_TAG_LATER_SHORT = "Later",
     NPC_TAG_SKIPPED_SHORT = "Skipped",
     NPC_LINE_ROUTE = "On your route: step {n}",
@@ -1086,7 +1085,7 @@ ns.Locale.Add("enUS", {
     CHOICE_SOUND_STEP = "Step done",
     CHOICE_SOUND_GOALS = "Goals and step",
     -- P9 keep the arrow (parts A + C)
-    SET_KEEPARROW = "Show the arrow without the guide window",
+    SET_KEEPARROW = "Arrow without the guide window",
     SETTIP_KEEPARROW = "The arrow stays when you close the guide window",
     -- P13 hide in combat / in dungeons (part A)
     SET_HIDEINCOMBAT = "Hide during fights",

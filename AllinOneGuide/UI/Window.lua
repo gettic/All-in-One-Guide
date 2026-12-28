@@ -2544,7 +2544,6 @@ function UI.MenuItems()
     local S = ns.Settings
     if ns.Hub and ns.Hub.Available() then
         local items = {
-            { text = L().MENU_MAIN, fn = function() ns.Hub.Open() end },
             { text = L().MENU_GUIDES, fn = function() ns.Errors.Call("hub", UI.OpenGuides) end },
             { text = L().MENU_SETTINGS_MAIN, fn = function() ns.SettingsUI.Open() end },
             { text = L().MENU_REPORT, fn = function() ns.HubReport.Open() end },
@@ -2552,7 +2551,7 @@ function UI.MenuItems()
             { text = L().MENU_LOCK, checked = S.Get("locked"), fn = function() S.Set("locked", not S.Get("locked")) end },
             { text = L().MENU_MODEL, checked = S.Get("modelViewer"),
                 fn = function() S.Set("modelViewer", not S.Get("modelViewer")) end },
-            { text = L().MENU_QUIET, checked = S.Get("quiet"), fn = function() S.Set("quiet", not S.Get("quiet")) end },
+            -- (quiet mode: on the General page and the minimap button's menu)
             -- Q4 (basics batch): the arrow on / off here too
             { text = L().MENU_ARROW_ON, checked = S.Get("arrow"), fn = function() S.Set("arrow", not S.Get("arrow")) end },
         }
