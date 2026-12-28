@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", faction = "Horde", formatVersion = 3, id = "horde-40-50", kind = "route", levels = { 40, 50 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-40-50.lua at the matching GitHub tag", title = "Horde 40-50", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Undercity: errands before you leave|", "16|Stranglethorn: around Grom'gol|", "33|Booty Bay and the wild coast|", "71|The troll cities|", "114|Swamp of Sorrows: the coast|", "142|Orgrimmar: training|", "157|Dustwallow Marsh: the black dragons|", "189|Feralas: Camp Mojache|", "211|Feralas: gnolls, darters and the Grimtotem|", "228|Feralas: insects, ogres and yetis|", "244|Orgrimmar: hand in and train|", "263|Tanaris: Gadgetzan|", "294|Tanaris: bandits and pirates|", "319|On the way to the Hinterlands|", "327|The Hinterlands: the west|", "340|The Hinterlands: Revantusk Village|", "404|Searing Gorge: Thorium Point|", "469|Orgrimmar: honey and training|", "479|Feralas: the coast|", "509|Tanaris: the south|", "548|Azshara: the way in|", "564|Azshara: Valormok|", "587|Orgrimmar: ready for level 50|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Undercity: errands before you leave|", "16|Stranglethorn: around Grom'gol|", "33|Booty Bay and the wild coast|", "73|The troll cities|", "120|Swamp of Sorrows: the coast|", "148|Orgrimmar: training|", "163|Dustwallow Marsh: the black dragons|", "195|Feralas: Camp Mojache|", "217|Feralas: gnolls, darters and the Grimtotem|", "234|Feralas: insects, ogres and yetis|", "250|Orgrimmar: hand in and train|", "269|Tanaris: Gadgetzan|", "300|Tanaris: bandits and pirates|", "325|On the way to the Hinterlands|", "333|The Hinterlands: the west|", "346|The Hinterlands: Revantusk Village|", "410|Searing Gorge: Thorium Point|", "475|Orgrimmar: honey and training|", "485|Feralas: the coast|", "515|Tanaris: the south|", "554|Azshara: the way in|", "570|Azshara: Valormok|", "593|Orgrimmar: ready for level 50|" }, rows = {
         "h4-start|goto|||1458|65.8|44.1|60|Start in the middle of the Undercity||||own|",
         "h4-bind-uc|sethearth||6741|1458|67.74|37.91||Set your hearthstone with Innkeeper Norman||||cmg|confirmed=0;inn=Undercity;seen=2026-12",
         "h4-acc-232|accept|232|5204|1458|49.9|68.3||Accept {quest} from Apothecary Zinge in the Apothecarium||||att|confirmed=0;minLevel=38;seen=2026-12",
@@ -47,11 +47,13 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h4-acc-2872|accept|2872|2501|1434|27.8|77.1||Accept {quest} from \"Sea Wolf\" MacKinley||||att|confirmed=0;minLevel=40;seen=2026-12",
         "h4-acc-617|accept|617|2494|1434|26.8|76.4||Accept {quest} from Privateer Bloads||||att|confirmed=0;minLevel=38;seen=2026-12",
         "h4-acc-595|accept|595|2490|1434|28.1|76.2||Accept {quest} from First Mate Crazz||||att|confirmed=0;minLevel=37;seen=2026-12",
+        "h4-acc-348|accept|348|2486|1434|27.7|76.7||Accept {quest} from Fin Fizracket||||att|confirmed=0;minLevel=40;seen=2026-12",
         "h4-tunnel1|goto|||1434|30.5|72.8|30|Leave Booty Bay through the tunnel||||own|",
         "h4-ti-595|turnin|595||1434|27.3|69.5||Hand in {quest} at the papers in the small pirate camp||||cmg|confirmed=0;seen=2026-12",
         "h4-acc-597|accept|597||1434|27.3|69.5||Accept {quest} at the same papers||||att|confirmed=0;from=object;minLevel=37;seen=2026-12",
         "h4-obj-606|objective|606||1434|33.5|65.5|130|Kill Elder Mistvale Gorillas and take their giblets||||att|confirmed=0;seen=2026-12",
         "h4-obj-571|objective|571||1434|33.5|65.5|130|Kill more Elder Mistvale Gorillas until one drops the sinew||||att|confirmed=0;seen=2026-12",
+        "h4-fangs|objective|||1434|33.5|65.5|170|Kill gorillas until you have 10 Gorilla Fangs for the witch doctor||||cmg|confirmed=0;count=10;item=2799;seen=2026-12",
         "h4-ti-606|turnin|606|2502|1434|26.9|73.6||Hand in {quest} to \"Shaky\" Phillipe, outside Booty Bay||||cmg|confirmed=0;seen=2026-12",
         "h4-acc-607|accept|607|2502|1434|26.9|73.6||Accept {quest} from \"Shaky\" Phillipe||||att|confirmed=0;minLevel=30;seen=2026-12",
         "h4-ti-597|turnin|597|2490|1434|28.1|76.2||Hand in {quest} to First Mate Crazz||||cmg|confirmed=0;seen=2026-12;why=The pirate quests go on in Booty Bay",
@@ -102,6 +104,9 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h4-obj-609.1|objective|609||1434|35|51.4|50|Kill Maury \"Club Foot\" Wilkins and Jon-Jon the Crow||||att|confirmed=0;obj=1,2;seen=2026-12",
         "h4-obj-621|objective|621||1434|39.6|58.3|130|Kill Zanzil's zombies and trolls and take Zanzil's Mixture||||att|confirmed=0;seen=2026-12",
         "h4-obj-609.3|objective|609||1434|40.2|58.6|40|Kill Chucky \"Ten Thumbs\" in the ruins and take his ring||||att|confirmed=0;obj=3;seen=2026-12",
+        "h4-unb|goto|||1434|35.2|63.9|30|Go around the hill to the south, to the hut of Witch Doctor Unbagwa||||own|",
+        "h4-obj-348|objective|348||1434|35.2|60.4|25|Give Unbagwa the 10 fangs, fight off the gorillas and take the Heart of Mokk||||att|confirmed=0;seen=2026-12",
+        "h4-spring|goto|||1434|27.6|58.9|30|Go west to the shore, around the hill to the Holy Spring||||own|",
         "h4-obj-573.1|objective|573||1434|28.9|62|15|Fill a bottle at the Holy Spring||||att|confirmed=0;obj=1;seen=2026-12",
         "h4-obj-617|objective|617||1434|27.3|63|130|Kill Naga Explorers and take Akiris Reeds||||att|confirmed=0;seen=2026-12",
         "h4-obj-573.2|objective|573||1434|27.3|63|130|Kill more Naga Explorers||||att|confirmed=0;obj=2;seen=2026-12",
@@ -109,6 +114,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h4-ti-209|turnin|209|737|1434|27|77.2||Hand in {quest} to Kebok||||fdb|confirmed=0;seen=2026-12",
         "h4-ti-621|turnin|621|2498|1434|27.1|77.3||Hand in {quest} to Crank Fizzlebub||||cmg|confirmed=0;seen=2026-12",
         "h4-ti-600|turnin|600|2498|1434|27.1|77.3||Hand in {quest} to Crank Fizzlebub||||fdb|confirmed=0;seen=2026-12",
+        "h4-ti-348|turnin|348|2486|1434|27.7|76.7||Hand in {quest} to Fin Fizracket||||cmg|confirmed=0;seen=2026-12",
         "h4-ti-609|turnin|609|2501|1434|27.8|77.1||Hand in {quest} to \"Sea Wolf\" MacKinley||||fdb|confirmed=0;seen=2026-12",
         "h4-ti-617|turnin|617|2494|1434|26.8|76.4||Hand in {quest} to Privateer Bloads||||fdb|confirmed=0;seen=2026-12",
         "h4-ti-608|turnin|608|2487|1434|27.1|77||Hand in {quest} to Fleet Master Seahorn||optional,group,elite||cmg|confirmed=0;seen=2026-12",
