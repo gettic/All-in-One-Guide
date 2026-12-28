@@ -45,9 +45,9 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
     RACES = { HUMAN = 1, ORC = 2, DWARF = 4, NIGHTELF = 8, UNDEAD = 16, TAUREN = 32, GNOME = 64, TROLL = 128 },
     CLASSES = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
         DRUID = 1024 },
-    -- "comes first" entries that can't be right: the two halves of A Rogue's Deal are both offered at once, and
+    -- "comes first" entries that can't be right:
     -- Rediscovering the Light is a level 2 quest after a level 8 one
-    NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
+    NO_PRE = { [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
         [729] = true, [982] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough

@@ -42,7 +42,12 @@ ns.ClassSpells = {
         12824,20,2000,118,2,12824,3,
     },
 }
-ns.WalkerPaths = {}      -- [creature] = its walk
+ns.WalkerPaths = {       -- [creature] = its walk: "map:x,y x,y ..." in thousandths of the map
+    -- Gordo, along the road west of Brill
+    [10666] = "1420:411,549 419,551 426,550 434,544 441,549 448,559 454,566 466,570 473,574 482,577 489,579 496,580 503,578 508,572 512,564 517,556 522,548 527,543 532,537 538,531 544,527 551,523 558,525",
+    -- Junior Apothecary Holland, between Brill and the graveyard
+    [10665] = "1420:583,504 583,499 580,498 578,495 574,493 573,490 574,488 577,484 580,480 585,477 590,471 592,467",
+}
 ns.ModelIds = {}         -- [creature] = display id
 ns.ModelFit = {}         -- [creature] = "w" wide, "b" big
 ns.ObjectModels = {}     -- [object] = model file id
