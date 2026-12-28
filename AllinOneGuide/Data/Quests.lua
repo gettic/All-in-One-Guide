@@ -323,6 +323,8 @@ M[319] = { 1196, 1127, 1201 }
 O[319] = { n = 3, [1196] = 1, [1127] = 2, [1201] = 3 }
 G[320] = { 1374, 1378 }
 R[320] = { lv = 2, pre = { 319 } }
+G[353] = { 1416, 1343 }
+R[353] = { pre = { 1097 } }
 G[354] = { 1500, 1500 }
 R[354] = { lv = 7 }
 M[354] = { 1654, 1655, 1656 }
@@ -978,6 +980,8 @@ R[1097] = { lv = 9 }
 G[1138] = { 10216, 10216 }
 R[1138] = { lv = 15 }
 M[1138] = { 2233, 2235 }
+G[1338] = { 1343, 5413 }
+R[1338] = { lv = 9, pre = { 1339 } }
 G[1339] = { 1340, 1343 }
 R[1339] = { lv = 9 }
 G[1358] = { 5204, 3390 }
@@ -1569,6 +1573,11 @@ G[91920] = { 1951, 1937 }
 R[91920] = { lv = 10, pre = { 430 } }
 G[91921] = { 1937, 1951 }
 R[91921] = { lv = 10, pre = { 91920 } }
+G[92742] = { 253092, 0 }
+R[92742] = { lv = 9 }
+G[92744] = { 253092, 0 }
+R[92744] = { lv = 9 }
+M[92744] = { 126, 458, 456, 513, 517, 515, 127, 171 }
 G[95805] = { 2982, 0 }
 G[95981] = { 2121, 2121 }
 R[95981] = { lv = 10 }
@@ -1595,9 +1604,16 @@ G[97558] = { 3549, 3549 }
 R[97558] = { lv = 6 }
 M[97558] = { 1553, 1554, 1547, 1548, 1544, 1545 }
 O[97558] = { n = 3, [1553] = 1, [1554] = 1, [1547] = 2, [1548] = 2, [1544] = 3, [1545] = 3 }
+G[98386] = { 341, 0 }
+R[98386] = { lv = 15, pre = { 89 } }
+M[98386] = { 505, 271898, 271988 }
+O[98386] = { n = 2, [505] = 1, [271898] = 1, [271988] = 1 }
 G[98389] = { 244808, 244808 }
 R[98389] = { lv = 2 }
 M[98389] = { 271961, 271968 }
+G[98407] = { 1070, 0 }
+R[98407] = { lv = 11 }
+M[98407] = { 712 }
 G[98574] = { 658, 837 }
 R[98574] = { r = 64, c = 16, pre = { 179 } }
 G[98575] = { 3143, 3156 }
@@ -1715,6 +1731,8 @@ N[449] = "Defias Knuckleduster"
 N[450] = "Defias Renegade Mage"
 N[452] = "Riverpaw Bandit"
 N[453] = "Riverpaw Mystic"
+N[456] = "Murloc Minor Oracle"
+N[458] = "Murloc Hunter"
 N[459] = "Drusilla La Salle"
 N[460] = "Alamar Grimm"
 N[464] = "Guard Parker"
@@ -1732,8 +1750,11 @@ N[500] = "Riverpaw Scout"
 N[501] = "Riverpaw Herbalist"
 N[502] = "Benny Blaanco"
 N[504] = "Defias Trapper"
+N[505] = "Greater Tarantula"
 N[506] = "Sergeant Brashclaw"
+N[513] = "Murloc Netter"
 N[514] = "Smith Argus"
+N[515] = "Murloc Raider"
 N[517] = "Murloc Oracle"
 N[518] = "Yowler"
 N[523] = "Thor"
@@ -1760,6 +1781,7 @@ N[705] = "Ragged Young Wolf"
 N[706] = "Frostmane Troll Whelp"
 N[707] = "Rockjaw Trogg"
 N[708] = "Small Crag Boar"
+N[712] = "Redridge Thrasher"
 N[713] = "Balir Frosthammer"
 N[714] = "Talin Keeneye"
 N[724] = "Burly Rockjaw Trogg"
@@ -1910,6 +1932,7 @@ N[1555] = "Vicious Night Web Spider"
 N[1568] = "Undertaker Mordo"
 N[1569] = "Shadow Priest Sarvis"
 N[1570] = "Executor Arren"
+N[1571] = "Shellei Brondir"
 N[1572] = "Thorgrum Borrelson"
 N[1573] = "Gryth Thurden"
 N[1646] = "Baros Alexston"
@@ -2329,6 +2352,7 @@ N[3739] = "Saltspittle Warrior"
 N[3740] = "Saltspittle Muckdweller"
 N[3742] = "Saltspittle Oracle"
 N[3838] = "Vesprystus"
+N[3841] = "Caylais Moonfeather"
 N[3845] = "Shindrell Swiftfire"
 N[3846] = "Talen"
 N[3879] = "Dark Strand Assassin"
@@ -2361,6 +2385,7 @@ N[5149] = "Brandur Ironhammer"
 N[5165] = "Hulfdan Blackbeard"
 N[5166] = "Ormyr Flinteye"
 N[5204] = "Apothecary Zinge"
+N[5413] = "Furen Longbeard"
 N[5495] = "Ursula Deline"
 N[5497] = "Jennea Cannon"
 N[5504] = "Sheldras Moontree"
@@ -2489,6 +2514,7 @@ N[244808] = "Aramis Hammerhand"
 N[246143] = "Frightened Paladin"
 N[246152] = "Shari Stilwell"
 N[251507] = "Josephine Carson"
+N[253092] = "Alba Fairmoon"
 N[257446] = "Teo Hammerstorm"
 N[258098] = "Eldrun Stormbreaker"
 N[258113] = "Ingrid Dunwald"
@@ -2497,8 +2523,10 @@ N[265810] = "Kaga Wildhoof"
 N[265812] = "Eleanor Shackleton"
 N[267006] = "Dark Neophyte"
 N[267009] = "Hadric Harlson"
+N[271898] = "Greater Tarantula"
 N[271961] = "Webbed Forsaken"
 N[271968] = "Forsaken Adventurer"
+N[271988] = "Greater Tarantula"
 N[275437] = "Dark Enforcer"
 N[275954] = "Bareth Dawnstone"
 N[276020] = "Riptear"
@@ -3118,6 +3146,12 @@ I[18151] = "Filled Amethyst Phial"
 T[18151] = { q = 7383 }
 I[18152] = "Amethyst Phial"
 T[18152] = { q = 7383 }
+I[254546] = "Jansen Stead Water Sample"
+T[254546] = { q = 92742 }
+I[254547] = "Molsen Farm Water Sample"
+T[254547] = { q = 92742 }
+I[254548] = "Longshore Murloc Gill"
+T[254548] = { q = 92744 }
 I[275851] = "Necrotic Crystal Fragment"
 T[275851] = { q = 96898 }
 I[277199] = "Pouch of Smoldering Incense"
@@ -3132,6 +3166,8 @@ I[278244] = "Vile Fin Murloc Skin"
 T[278244] = { q = 97558 }
 I[279991] = "Dry Branch"
 T[279991] = { q = 86784 }
+I[280911] = "Spiked Collar"
+T[280911] = { q = 98407 }
 I[286176] = "Executor's Motivator"
 T[286176] = { q = 99134 }
 I[286200] = "Dillinger's Report"

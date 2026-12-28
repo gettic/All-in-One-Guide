@@ -23,7 +23,7 @@ Fm.FLAGS = { elite = true, group = true, deadly = true, ahStep = true, tradeStep
     optional = true }   -- format 2
 -- our own notes, a recorded run, a look in the game, the game itself, or quest facts looked up elsewhere
 -- (att, fdb, cmg: Licenses\CREDITS.txt)
-Fm.SOURCES = { own = true, rec = true, lookup = true, client = true, att = true, fdb = true, cmg = true }
+Fm.SOURCES = { own = true, rec = true, lookup = true, client = true, att = true, fdb = true, cmg = true, egl = true, don = true }
 -- extra keys and their kinds: "number", "string", "list" (numbers, comma-separated), "bool"
 Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "string", leadsTo = "string",
     why = "string", level = "number", item = "number", count = "number", useItem = "number", targetNpc = "number",
