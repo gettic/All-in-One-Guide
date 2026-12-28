@@ -137,6 +137,14 @@ How it behaves:
 - Setting: Settings > Steps > "Mark route quests at NPCs": Off, Mark, or Mark and dim (default).
 - Addons that replace or reskin the quest and gossip windows may hide the tags or the line. Nothing breaks.
 
+### Automatic quests
+
+- Settings > Automation has three switches, all off until you tick them, for each character: "Accept quests", "Hand in quests" and "Quests outside your guide too". One button there turns all of it off.
+- It works only in a quest window you opened yourself, never in a fight. It opens your guide's quests from the NPC's list, one after another. Hold Shift when you talk to someone to do it yourself. A quest you close and open again within 10 seconds is left to you.
+- It leaves these to you: a choice of rewards, a hand-in that costs money, quests shared by other players, quests started by an item, escort, timed and deadly quests in the guide, and everything when your quest log is full.
+- With "Quests outside your guide too" it keeps 3 places free in your quest log and skips quests you can do again and again. The guide can't tell which quests outside it are escorts.
+- When another addon accepts or hands in quests by itself too, the guide says so once, and on the Automation page.
+
 ### Tooltip step line
 
 - Hover a mob, NPC or object that is part of your current step and its tooltip gets a last line, for example "Step: Kobold Vermin slain 4/10", "On the way: Young Wolf slain 0/4" or "Step: Accept <quest>". A finished goal says "(done)".
@@ -152,7 +160,7 @@ Open it with `/aog`, the first row of the minimap button's right-click menu, lef
 | Page | What it has |
 |---|---|
 | Guides | Every installed guide as a card with its levels, steps and how far you got. **Switch** changes guide. Search, and Alliance / Horde filters. A guide whose pack is missing or turned off says so, with a **Turn on** button when it is turned off. The open guide's card has a "..." menu (Start over, Skipped steps) and a **Show the guide** button while the window is hidden. |
-| Settings | Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced, with sliders and drop-downs. |
+| Settings | Find a setting, General, Guide window, Arrow, Map pins, Steps, Automation and Advanced, with sliders and drop-downs. |
 | Quest items | Advice for each quest item in your bags. |
 | Report a mistake | See [Report a mistake](#report-a-mistake). |
 | About | Version, licence and links. |
@@ -272,7 +280,7 @@ The guide menu, dialogs, copy box and menus are almost solid, so they are easy t
 
 ### Settings
 
-`/aog config` opens the Settings pages in the guide menu: Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced. They open on "Find a setting": type a word (arrow, sound, combat) and the matching settings show right there. Each setting has a tooltip with its default. Sliders take the mouse wheel only after you click them once (until then the wheel scrolls the page). "Reset this page" resets only that page. Among them: language, use the guide on this character, hide it in battlegrounds and raids, First Aid steps, which chat window gets messages (shown by its tab name, for example "3: Loot"), window size, text size (-4 to +4, default +2; the window keeps its top-left corner while you drag it), text font (see [Text font](#text-font)), high contrast, and colour-blind colours.
+`/aog config` opens the Settings pages in the guide menu: Find a setting, General, Guide window, Arrow, Map pins, Steps, Automation and Advanced. They open on "Find a setting": type a word (arrow, sound, combat) and the matching settings show right there. Each setting has a tooltip with its default. Sliders take the mouse wheel only after you click them once (until then the wheel scrolls the page). "Reset this page" resets only that page. Among them: language, use the guide on this character, hide it in battlegrounds and raids, First Aid steps, which chat window gets messages (shown by its tab name, for example "3: Loot"), window size, text size (-4 to +4, default +2; the window keeps its top-left corner while you drag it), text font (see [Text font](#text-font)), high contrast, and colour-blind colours.
 
 ### Text font
 

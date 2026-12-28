@@ -268,6 +268,12 @@ ns.ApiList = {
     { id = "QuestID", path = "GetQuestID", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:48 (not in the docs)" },
     { id = "ActiveQuestID", path = "GetActiveQuestID", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:362 (not in the docs)" },
     { id = "AvailQuestInfo", path = "GetAvailableQuestInfo", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:393 (5th return = questID; not in the docs)" },
+    -- Automatic quests (Engine\AutoQuest.lua; the calls that do something are looked up there, when used)
+    { id = "ActiveTitle", path = "GetActiveTitle", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (2nd = complete; not in the docs)" },
+    { id = "QuestCompletable", path = "IsQuestCompletable", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (not in the docs)" },
+    { id = "QuestMoney", path = "GetQuestMoneyToGet", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (what a hand-in costs; not in the docs)" },
+    { id = "QuestAutoTaken", path = "QuestGetAutoAccept", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (the game took it already; not in the docs)" },
+    { id = "DebugStack", path = "debugstack", kind = "function", src = "global (which addon folder a quest call came from)" },
     { id = "ScrollInitCb", path = "ScrollUtil.AddInitializedFrameCallback", kind = "function", src = "xml Blizzard_SharedXML\\Shared\\Scroll\\ScrollUtil.lua:21 (callbacks run through secureexecuterange)" },
     { id = "GossipAvail", path = "C_GossipInfo.GetAvailableQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:33 (self-check only)" },
     { id = "GossipActive", path = "C_GossipInfo.GetActiveQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:24 (self-check, quest giver check)" },
