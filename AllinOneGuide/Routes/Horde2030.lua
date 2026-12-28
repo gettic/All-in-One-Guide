@@ -9,10 +9,10 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
     { id = "normal", title = "Normal", sections = { "1|To the Undercity|", "18|The Sepulcher|", "54|A round through the Undercity|", "65|Silverpine, the south|", "81|Silverpine, the lake|", "116|Level 20: over to Kalimdor|", "137|The Crossroads and Camp Taurajo|", "146|Ratchet and Northwatch Hold|", "166|The road to Stonetalon|", "189|Windshear Crag and Sun Rock Retreat|", "223|The south of the Barrens|", "276|Camp Taurajo and Thunder Bluff|", "319|The Charred Vale and Stonetalon Peak|", "362|Over the sea to Tarren Mill|", "397|Durnholde Keep|", "411|The fields of Hillsbrad|", "455|Over the Undercity to Orgrimmar|", "474|Splintertree Post|", "494|Across Ashenvale|", "530|The coast, Thunder Bluff and the Great Lift|", "566|The canyon|", "577|Darkcloud Pinnacle|", "587|The west of the canyon|", "608|Level 30|" }, rows = {
         "h2-fly1|fly|||1413|51.5|30.3||Fly to the Crossroads|||race=Tauren|own|node=25;why=You go on in Silverpine Forest, over Orgrimmar and the zeppelin",
         "h2-far|goto|||1413|62.3|19.4|40|Follow the road east to Far Watch Post|||race=Tauren|own|",
-        "h2-gate|goto|||1411|45.6|12.2|30|Go over the bridge into Durotar and north to the gate of Orgrimmar|||race=Tauren|own|",
+        "h2-gate|goto|||1454|52.1|85.5|15|Go over the bridge into Durotar and north, in through the front gate of Orgrimmar|||race=Tauren|own|",
         "h2-fp-23|getfp||3310|1454|45.2|63.8||Get the flight path from Doras|||race=Tauren|att|confirmed=0;node=23;seen=2026-12",
         "h2-g-acc-1959|accept|1959|7311|1454|39|86||Accept {quest} from Uthel'nay|||race=Orc,Troll,Tauren and class=MAGE|att|confirmed=0;minLevel=15;seen=2026-12",
-        "h2-og-out0|goto|||1454|52.28|98.8|12|Leave Orgrimmar through the front gate. The zeppelin tower stands outside|||race=Orc,Troll,Tauren|own|",
+        "h2-og-out0|goto|||1454|52.28|98.8|12|Leave Orgrimmar through the front gate. The zeppelin tower stands outside|||race=Orc,Troll|own|",
         "h2-zep0|ride|||1411|51.03|13.92||Take the zeppelin to the Undercity from the tower in front of Orgrimmar. Ask Frezza if two are there|||race=Orc,Troll,Tauren|own|leg=orgrimmar>undercity;why=The next quests are in Silverpine Forest",
         "h2-g-tir-tower|goto|||1420|60.88|59.34|8|Walk down the zeppelin tower|||race=Orc,Troll,Tauren|own|why=The Undercity is right below",
         "h2-fp-11|getfp||4551|1458|63.6|48.6||Get the flight path from Michael Garrett|||race=Orc,Troll,Tauren|att|confirmed=0;node=11;seen=2026-12",
