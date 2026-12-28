@@ -987,11 +987,58 @@ function Guide:Load()
     end
 end
 
+-- What is still to do, behind the current step, for quest q: in the log its first open goal, or its hand-in once the
+-- game calls it ready; not taken, what must come before it, else its accept step. Never an optional or handed over
+-- step: those don't hold the route. -> index or nil
+function Guide:OpenBehind(q, depth)
+    if GS.IsDone(q) then return nil end
+    depth = depth or 0
+    local e, want = GS.Quest(q), "accept"
+    if e then
+        want = e.complete and "turnin" or "objective"
+    else
+        for _, p in ipairs(depth < 10 and self:PreMap()[q] or {}) do
+            local j = self:OpenBehind(p, depth + 1)
+            if j then return j end
+        end
+    end
+    local a = self:Scan()
+    for i = 1, math.min(self.pos - 1, a.count) do
+        if a.quest[i] == q and a.type[i] == want then
+            local s = self:Step(i)
+            if s and not s.flags.optional and self:IsStop(s, i) and not self:HandedOver(s) then return i end
+        end
+    end
+end
+
+-- The current step can't be done before something behind it: a hand-in with its goal still open, or a quest that
+-- follows one not handed in yet. That happens when a quest is given up and taken again further on. -> index or nil
+function Guide:NeedsBehind(s)
+    local q = s.quest
+    if not q or s.index ~= self.pos then return nil end
+    if s.type == "turnin" then
+        local e = GS.Quest(q)
+        return e and not e.complete and self:OpenBehind(q) or nil
+    elseif s.type == "accept" and not GS.InLog(q) then
+        for _, p in ipairs(self:PreMap()[q] or {}) do
+            local j = self:OpenBehind(p)
+            if j then return j end
+        end
+    end
+end
+
 -- The quest the current step needs is gone (abandoned): back to its accept step, if there is one.
-function Guide:CheckQuest()
+function Guide:CheckQuest(depth)
     self.status = nil
     local s = self:Current()
     if not s then return end
+    local behind = self:NeedsBehind(s)
+    if behind then
+        local from = self.pos
+        self.pos, self.pinned = behind, false
+        self:Rewind(from)
+        return
+    end
     local q = s.quest
     if q and (s.type == "objective" or s.type == "turnin") and not s.item and not GS.InLog(q) and not GS.IsDone(q) then
         -- v0.3 C8 lost quests (Engine\LostQuest.lua): "back" = the jump below (its quest giver is near), "held" =
@@ -1012,6 +1059,8 @@ function Guide:CheckQuest()
                     local from = self.pos
                     self.pos, self.pinned = j, false
                     self:Rewind(from)
+                    -- (that quest may need one before it: look once more from there)
+                    if (depth or 0) < 1 then self:CheckQuest(1) end
                     return
                 end
             end
