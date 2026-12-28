@@ -143,7 +143,7 @@ function Guide:Skipped(step)
         if ns.QuestData and ns.QuestData.NotAvailable(q) then return true end
         if self:Held(q) then return true end
         -- v0.3 C8: a lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua)
-        if ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return true end
+        if self:Lost(q) then return true end
         -- v0.3 B1: a quest from before the "start at my level" spot that was never taken (and its follow-ups)
         if self.save.startAt and self:BeforeStart(q) then return true end
     end
@@ -222,7 +222,7 @@ function Guide:SkipReason(step)
     if q and self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return "notdoing" end
     if q and ns.QuestData and ns.QuestData.NotAvailable(q) then return "na" end
     if q and self:Held(q) then return "notoffered" end
-    if q and ns.Lost and ns.Lost.any and ns.Lost.Held(q) then return "lost" end
+    if q and self:Lost(q) then return "lost" end
     if q and self.save.startAt and self:BeforeStart(q) then return "start" end
     return nil
 end
@@ -237,6 +237,19 @@ function Guide:Held(q, depth)
     if depth > 10 then return false end
     for _, p in ipairs(self:PreMap()[q] or {}) do
         if not GS.IsDone(p) and self:Held(p, depth + 1) then return true end
+    end
+    return false
+end
+
+-- A lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua), or one that follows it: that one
+-- can't be taken before the player goes back.
+function Guide:Lost(q, depth)
+    if not (ns.Lost and ns.Lost.any) then return false end
+    if ns.Lost.Held(q) then return true end
+    depth = depth or 0
+    if depth > 10 then return false end
+    for _, p in ipairs(self:PreMap()[q] or {}) do
+        if not GS.IsDone(p) and self:Lost(p, depth + 1) then return true end
     end
     return false
 end
@@ -261,7 +274,8 @@ function Guide:BringBack(q, near)
 end
 
 -- ------------------------------------------------------------------ not doing a quest (v0.2)
--- quest -> its pre-quests, from the steps' `pre` lists (built once per guide, on first use)
+-- quest -> its pre-quests, from the steps' `pre` lists, else the game's own (Data\Quests.lua): without them a quest
+-- left out took only itself along, and the guide went on to ask for the ones that follow it (built once, on first use)
 function Guide:PreMap()
     if self.preOf then return self.preOf end
     local map = {}
@@ -272,6 +286,10 @@ function Guide:PreMap()
             for _, p in P.Each(s.pre) do list[#list + 1] = p end
             map[s.quest] = list
         end
+    end
+    for q in pairs(self:RouteQuests()) do
+        local r = not map[q] and type(ns.QuestReq) == "table" and ns.QuestReq[q]
+        if type(r) == "table" and type(r.pre) == "table" and #r.pre > 0 then map[q] = r.pre end
     end
     self.preOf = map
     return map

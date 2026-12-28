@@ -369,6 +369,7 @@ local function WalkAway(g)
     if cur.live and TrainDetour(g) then
         local detourId = TrainDetour(g).save.id
         g:PopDetour()
+        g:Refresh()   -- quests taken or handed in while the "Train" stop showed: the route hadn't looked
         undo = { kind = "fn", label = ns.L.TRAIN_WAITS, fn = function()
             local sv = Save()
             sv.wave = nil
@@ -440,7 +441,10 @@ function TG.Decide(cause)
         local why = L.TRAIN_WHY   -- (never more than NEAR_SECONDS away, so no number)
         E.UndoLine(why, { kind = "fn", label = why, fn = function()
             local d = TrainDetour(g)
-            if d then g:PopDetour() end
+            if d then
+                g:PopDetour()
+                g:Refresh()
+            end
             TG.Wave(t.id)
             return true
         end }, { quiet = true })
