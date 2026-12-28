@@ -12,7 +12,7 @@
 --   .frame is an empty frame that is shown while the arrow points (Data\GatherMore.lua follows it).
 local _, ns = ...
 local Co = ns.Compat
-local A = { POLL = 0.25, WAIT = 4, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
+local A = { POLL = 0.25, WAIT = 4, CLOSE = 25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
 ns.Arrow = A
 
 -- Why the arrow is hidden although there may be a target, or nil.
@@ -175,6 +175,16 @@ function A.Find(t, map, x, y, source)
     if A.walked then return point, info end
     -- a house in between: past its corner
     local corner, yards = ns.Round.Aim(map, x, y, point or t, info and info.piece)
+    -- (no way known: the arrow can only show the direction, maybe through a wall, and says so until there is one)
+    if corner or yards ~= "search" then A.noWay = yards == "none" and to or nil end
+    -- (close by you see it yourself)
+    if not corner and A.noWay and A.noWay.x == to.x and A.noWay.y == to.y and not (info and info.wayIn)
+        and tx and wx and math.sqrt((wx - tx) ^ 2 + (wy - ty) ^ 2) > A.CLOSE then
+        local more = {}
+        for key, value in pairs(info or {}) do more[key] = value end
+        more.hint, more.point, more.noWay = ns.L.VIA_NO_WAY, more.point or to, true
+        return to, more
+    end
     if not corner then return point, info, yards == "search" end
     return corner, { via = info ~= nil or nil, round = true, wayIn = info and info.wayIn, outside = info and info.outside,
         hint = info and info.hint, yards = yards, point = corner }

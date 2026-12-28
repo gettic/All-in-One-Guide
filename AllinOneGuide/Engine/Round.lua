@@ -5,12 +5,14 @@
 -- inside: where two pieces have a common edge you can walk from one to the other, every other edge is a wall, a drop or
 -- deep water. Where there is no such map the arrow points straight. A place on another floor is led to by
 -- Engine\WayIn.lua, whose way starts outside the door. Display only: nothing moves for you.
---   ns.Round.Add(continent, a, b, "pieces joins")   the ground of one tile (533 yards wide). Each number is one letter
+--   ns.Round.Add(continent, a, b, "pieces joins", low)   the ground of one tile (533 yards wide); its first `low` pieces lie
+--       under other ground (a town below, a cave, a ground floor). Each number is one letter
 --       (Number), a large one two. A piece = its corners * 2 (+ 1 = water), then for each corner how many new corners ago it
 --       was new (89 = 89 and the number after it more); 0 = a new one, then its place, x and y, in half yards from the
 --       tile's edge: + 44 from the last new one, or 89 and the place itself.
 --       A join (over the edge of a tile, or by a ladder or a jump the map knows) = piece, tile next to this one, piece
 --       there, and the two ends of the open part, all large.
+--   ns.Round.Floor(continent, x, y, a, b, number)   a place of the routes with several floors: the piece it is on
 --   ns.Round.Aim(map, x, y, to, goal) -> point, yards | nil, state   to = { map, x, y }; goal = the piece it is on, where
 --       that is known (Trace); nil = nothing known is in between ("free"), "none" = no way known, "no map"
 --   ns.Round.Trace(continent, points) -> the piece at the end of a way, and the one at its start
@@ -27,6 +29,7 @@ local R = {
     AGAIN = 3,      -- seconds until the next search after one that found no way
     ISLAND = 1.5,   -- a place without a way to it: at most so many pieces of ground there for each one looked at here
     LOCAL = 200,    -- pieces looked at before that is asked (and again at 5 and 25 times as many)
+    OTHER = 150,    -- yards a way from another floor than the likely one must be shorter
     MOST = 40000,   -- pieces looked at in one search
     STUCK = 2, STUCK_YARDS = 3,   -- seconds of running on the same few yards: against a wall
     TIGHT = 12,     -- seconds the arrow leads from corner to corner, after you ran against something
@@ -42,9 +45,11 @@ local R = {
     AT = 4,         -- yards from the ground we know: still there
     GOAL = 8,       -- the same for the place you go to
     NEAR = { 15, 30, 50 },   -- yards from a place no way leads to: as near to it as there is one
-    TILES = 50,     -- parts of the map (533 yards wide) kept ready at most, about 0.2 MB each
+    TILES = 30,     -- parts of the map (533 yards wide) kept ready at most, about 0.4 MB each
     BUDGET = 250,   -- work in one look (a piece of a search = 1): a long search goes on at the next one
     FIRST = 2,      -- so many times that while there is nothing to point at yet
+    LOW = { [1455] = true, [1458] = true },   -- towns under other ground: Ironforge, Undercity
+    TOWN = 1455,    -- Ironforge: nobody walks on the mountain over it
     work = 0,
     nets = {}, last = nil,
 }
@@ -63,14 +68,19 @@ local function Empty(net)
     net.shut, net.read, net.age = {}, 0, net.age + 1
 end
 
-function R.Add(c, a, b, text)
+function R.Add(c, a, b, text, low)
     local net = R.nets[c]
     if not net then
-        net = { text = {}, age = 0 }
+        net = { text = {}, low = {}, floors = {}, age = 0 }
         Empty(net)
         R.nets[c] = net
     end
-    net.text[a * KEY + b] = text
+    net.text[a * KEY + b], net.low[a * KEY + b] = text, low
+end
+
+-- A place of the routes with ground over or under it: it is on this piece (yards, tile, number there).
+function R.Floor(c, x, y, a, b, number)
+    R.nets[c].floors[x * 40000 + y] = { a = a, b = b, number = number }
 end
 
 local function Tile(net, a, b)
@@ -82,7 +92,7 @@ local function Tile(net, a, b)
     local byte = string.byte
     local first, X, Y, next, of = net.first, net.X, net.Y, net.next, net.tile
     local x0, y0 = EDGE - b * TILE, EDGE - a * TILE
-    tile = { base = #first - 1, cells = {}, joins = {}, a = a, b = b }
+    tile = { base = #first - 1, low = net.low[key] or 0, cells = {}, joins = {}, a = a, b = b }
     net.tiles[key], net.read = tile, net.read + 1
     local cells = tile.cells
     local CX, CY, num, la, lb = {}, {}, 0, 0, 0
@@ -169,6 +179,18 @@ local function Other(net, join)
     return join.id > 0 and join.id or nil
 end
 
+-- The piece a place of the routes is on, where that is known.
+local function Known(net, x, y)
+    x, y = floor(x + 0.5), floor(y + 0.5)
+    for i = -1, 1 do
+        for j = -1, 1 do
+            local spot = net.floors[(x + i) * 40000 + y + j]
+            local tile = spot and Tile(net, spot.a, spot.b)
+            if tile then return tile.base + spot.number end
+        end
+    end
+end
+
 -- yards from x, y to a piece (0 = on it), and the nearest spot of it
 local function Off(net, id, x, y)
     local X, Y = net.X, net.Y
@@ -222,6 +244,24 @@ local function Find(net, x, y, reach)
 end
 
 -- All pieces up to so many yards from x, y, as a set.
+local function Under(net, id)
+    local tile = net.tile[id]
+    return id - tile.base <= tile.low
+end
+
+-- Those under other ground first (or last); only them when asked for and there is one.
+local function Sort(net, all, low, only)
+    local one, two = {}, {}
+    for _, id in ipairs(all) do
+        local list = Under(net, id) == low and one or two
+        list[#list + 1] = id
+    end
+    if not (only and one[1]) then
+        for _, id in ipairs(two) do one[#one + 1] = id end
+    end
+    return one
+end
+
 local function Within(net, x, y, reach)
     local set, had, any = {}, {}, false
     for i = -math.ceil(reach / CELL), math.ceil(reach / CELL) do
@@ -321,6 +361,12 @@ local function Round(net, id, x, y, reach)
     return at, best
 end
 
+-- The pieces you may be on at x, y, the likely one first.
+local function Floors(net, x, y, reach)
+    local low = here.low or ns.Compat.Indoors and ns.Compat.Indoors() == true or false
+    return Sort(net, Find(net, x, y, reach), low)
+end
+
 local function Here(c, net, x, y)
     local all = here.all
     if here.c == c and here.net == net and all[1] and Dist(here.x, here.y, x, y) < 20 then
@@ -351,7 +397,7 @@ local function Here(c, net, x, y)
         end
     end
     here.c, here.net, here.x, here.y = c, net, x, y
-    here.all = Find(net, x, y, R.AT)
+    here.all = Floors(net, x, y, R.AT)
     return here.all[1]
 end
 
@@ -386,7 +432,8 @@ function R.Trace(c, points)
     local net = R.nets[c]
     if not net or not points[2] then return nil end
     local last, first, least, area = nil, nil, huge, huge
-    for _, start in ipairs(Find(net, points[1].wx, points[1].wy, 2)) do
+    local only = points[1].map == R.TOWN
+    for _, start in ipairs(Sort(net, Find(net, points[1].wx, points[1].wy, 2), true, only)) do
         local id, px, py, bad = start, points[1].wx, points[1].wy, 0
         for k = 2, #points do
             local p = points[k]
@@ -408,6 +455,7 @@ function R.Trace(c, points)
         -- of a hill over a town comes in large ones)
         if id and bad <= least then
             local size = Area(net, start)
+            if R.LOW[points[1].map] and Under(net, start) then size = size - 1e6 end
             if bad < least or size < area then last, first, least, area = id, start, bad, size end
         end
     end
@@ -423,6 +471,36 @@ end
 -- The numbers of pieces hold as long as this stays the same.
 function R.Age(c)
     return R.nets[c] and R.nets[c].age
+end
+
+-- True when we know the ground at a place and which floor it is on.
+function R.Sure(map, x, y)
+    local c, wx, wy = ns.Geo.World(map, x, y)
+    local net = R.nets[c]
+    if not net then return false end
+    if Known(net, wx, wy) then return true end
+    local all = Find(net, wx, wy, 1.5)
+    for k = 2, #all do
+        local beside = false
+        for i = net.first[all[k]], net.first[all[k] + 1] - 1 do
+            for j = 1, k - 1 do beside = beside or net.next[i] == all[j] end
+        end
+        if not beside then return false end
+    end
+    return all[1] ~= nil
+end
+
+-- True when one of these maps is a town whose lifts are joined with the ground.
+function R.Lift(...)
+    for i = 1, select("#", ...) do
+        if select(i, ...) == 1458 then return true end
+    end
+    return false
+end
+
+-- True while a way over the ground to this piece is known.
+function R.Leads(goal)
+    return goal ~= nil and R.last ~= nil and R.last.goal == goal and R.last.way ~= nil
 end
 
 -- How many pieces lie at this place, one over the other?
@@ -471,7 +549,7 @@ function R.Shut(c, wx, wy, x, y)
         local at = l.on and l.on[n]
         local next = at and l.pieces[at + 1]
         local other = {}
-        for _, id in ipairs(Find(net, wx, wy, 1)) do
+        for _, id in ipairs(Floors(net, wx, wy, 1)) do
             if id ~= n then other[#other + 1] = id end
         end
         if other[1] then
@@ -588,13 +666,12 @@ local function Pulled(x, y, tx, ty, gates)
 end
 
 -- Is the place cut off, with only a little ground of its own? Then there is no need to look everywhere.
-local function Island(net, goals, n, most)
-    if goals[n] then return false end
+local function Island(net, goals, starts, most)
     local own, had, k, island = {}, {}, 1, true
     for id in pairs(goals) do own[#own + 1], had[id] = id, true end
     while own[k] and island do
         Ways(net, own[k], function(to)
-            if to == n or #own > most then island = false end
+            if starts[to] or #own > most then island = false end
             if not had[to] then own[#own + 1], had[to] = to, true end
         end)
         k = k + 1
@@ -603,22 +680,31 @@ local function Island(net, goals, n, most)
     return island
 end
 
--- The way from x, y on piece n to tx, ty: its corners and its pieces, or nil when there is none.
-local function Search(net, n, x, y, tx, ty, goal, near)
+-- The way from x, y to tx, ty: its corners and its pieces, or nil when there is none. all = the pieces you may be on (floors
+-- over each other), the likely one first: another one only when the way from there is much shorter, or the only one.
+local function Search(net, all, x, y, tx, ty, low, goal, near)
     local goals = near
     if not goals then
-        local all = goal and { goal } or Find(net, tx, ty, R.GOAL)
-        if not all[1] then return nil end
+        local to = goal and { goal } or Find(net, tx, ty, R.GOAL)
+        if low then to = Sort(net, to, true, true) end
+        if not to[1] then return nil end
         goals = {}
-        for _, id in ipairs(all) do goals[id] = true end
+        for _, id in ipairs(to) do goals[id] = true end
     end
-    local cost, from, done, heap = { [n] = 0 }, {}, {}, {}
-    local PX, PY, gate = { [n] = x }, { [n] = y }, {}
-    Push(heap, Dist(x, y, tx, ty), n)
+    local cost, from, done, heap = {}, {}, {}, {}
+    local PX, PY, gate = {}, {}, {}
+    local starts, at = {}, false
+    for k, n in ipairs(all) do
+        if not cost[n] then
+            cost[n], PX[n], PY[n], starts[n] = (k - 1) * R.OTHER, x, y, true
+            at = at or goals[n]
+            Push(heap, cost[n] + Dist(x, y, tx, ty), n)
+        end
+    end
     local last
     for k = 1, R.MOST do
-        if not heap[1] or not near and (k == R.LOCAL or k == 5 * R.LOCAL or k == 25 * R.LOCAL)
-            and Island(net, goals, n, k * R.ISLAND) then break end
+        if not heap[1] or (k == R.LOCAL or k == 5 * R.LOCAL or k == 25 * R.LOCAL)
+            and not at and Island(net, goals, starts, k * R.ISLAND) then break end
         local id = Pop(heap)
         if not done[id] then
             done[id] = true
@@ -798,14 +884,23 @@ function R.Aim(map, x, y, to, goal)
     local ct, tx, ty = ns.Geo.World(to.map, to.x, to.y)
     local net = R.nets[c]
     if not c or c ~= ct or not net then return nil, "no map" end
+    -- (over the Undercity you are under the sky)
+    local indoors = ns.Compat.Indoors and ns.Compat.Indoors()
+    local given = goal
+    local under = R.LOW[map] and not (map == 1458 and indoors == false) or false
+    if map == R.TOWN and not here.town then here.c = nil end
+    here.low, here.town = under, map == R.TOWN
+    local low = R.LOW[to.map]
+    goal = goal or Known(net, tx, ty)
     local l = R.last
     if not l or l.c ~= c or l.map ~= map or l.goal ~= goal or Dist(l.tx, l.ty, tx, ty) > 0.5 then
         -- (until the way to the new place is found the arrow stays as it is)
-        if net.read > R.TILES and not goal then
+        if net.read > R.TILES and not given then
             -- (after a long journey: what lies far behind you is read again when you come back)
             Empty(net)
             here.c = nil
             l = nil
+            goal = Known(net, tx, ty)
         end
         local now = ns.Compat.Now()
         local old = l and l.c == c and l.looked and now - l.looked < 1 and l
@@ -841,17 +936,21 @@ function R.Aim(map, x, y, to, goal)
         if not at or now - at.now > R.AGAIN or Dist(at.x, at.y, wx, wy) > R.OFF then
             at = { now = now, x = wx, y = wy, go = coroutine.create(function()
                 local way, pieces
-                -- (first to the floor the place is on, then to any there)
-                for turn = goal and 1 or 2, 2 do
-                    for k, from in ipairs(here.all) do
-                        way, pieces = Search(net, from, wx, wy, tx, ty, turn == 1 and goal or nil)
-                        if way then
-                            -- (no way from the floors before: you are on this one, then)
-                            for _ = 2, k do table.remove(here.all, 1) end
-                            break
+                -- (first to the floor the place is on, then from any floor here, then to any there)
+                for turn = goal and (here.town and 1 or 2) or 2, goal and 3 or 2 do
+                    if turn == 2 and here.town then
+                        local had = {}
+                        for _, id in ipairs(here.all) do had[id] = true end
+                        for _, id in ipairs(Floors(net, wx, wy, 1)) do
+                            if not had[id] then here.all[#here.all + 1] = id end
                         end
                     end
-                    if way then break end
+                    way, pieces = Search(net, here.all, wx, wy, tx, ty, low, turn < 3 and goal or nil)
+                    if way then
+                        -- (no good way from the floors before: you are on this one, then)
+                        while here.all[2] and here.all[1] ~= pieces[1] do table.remove(here.all, 1) end
+                        break
+                    end
                 end
                 if not way and pieces then
                     -- (you are on something small that nothing leads to or from: from the ground beside it)
@@ -861,14 +960,14 @@ function R.Aim(map, x, y, to, goal)
                         if not pieces[id] and d < best then best, from, fx, fy = d, id, ex, ey end
                     end
                     pieces = nil
-                    if from then way, pieces = Search(net, from, fx, fy, tx, ty, goal) end
+                    if from then way, pieces = Search(net, { from }, fx, fy, tx, ty, low, goal) end
                 end
                 if not way then
                     -- (no way to the place itself: to the ground nearest to it)
                     for _, reach in ipairs(R.NEAR) do
                         local near = Within(net, tx, ty, reach)
                         if near and not near[here.all[1]] and Dist(wx, wy, tx, ty) > reach then
-                            way, pieces = Search(net, here.all[1], wx, wy, tx, ty, goal, near)
+                            way, pieces = Search(net, here.all, wx, wy, tx, ty, low, goal, near)
                         end
                         if way then break end
                     end
@@ -905,12 +1004,26 @@ function R.Aim(map, x, y, to, goal)
         l.yards = all and Dist(wx, wy, tx, ty) or nil
         return nil, l.why
     end
-    -- back to numbers on the map, yours or (past its edge) the one of the place
-    for _, m in ipairs({ map, to.map }) do
-        local mx, my = OnMap(m, px, py)
+    -- back to numbers on the map, yours or (past its edge) the one of the place, the one you came from or the one around it
+    if R.map ~= map then R.map, R.before = map, R.map end
+    for _, m in ipairs({ map, to.map, R.before or map, ns.Compat.MapParent and ns.Compat.MapParent(map) or map }) do
+        local cm = ns.Geo.World(m, 0, 0)
+        local mx, my
+        if cm == c then mx, my = OnMap(m, px, py) end
         if mx and mx >= 0 and mx <= 1 and my >= 0 and my <= 1 then
             l.point = { map = m, x = mx, y = my, wc = c, wx = px, wy = py }
             break
+        end
+    end
+    if not l.point then
+        -- (on none of them: as far as your map goes)
+        local mx, my = OnMap(map, px, py)
+        for u = 0.9, 0.1, -0.1 do
+            local ex, ey = x + ((mx or x) - x) * u, y + ((my or y) - y) * u
+            if mx and ex >= 0 and ex <= 1 and ey >= 0 and ey <= 1 then
+                l.point = { map = map, x = ex, y = ey, wc = c, wx = wx + (px - wx) * u, wy = wy + (py - wy) * u }
+                break
+            end
         end
     end
     if not l.point then

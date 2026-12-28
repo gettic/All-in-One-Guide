@@ -409,6 +409,7 @@ ns.Locale.Add("enUS", {
     VIA_STAIRS_DOWN_NEAR = "To the stairs down",
     VIA_LOOK_FOR_STAIRS = "Inside: look for the stairs",
     VIA_LOOK_FOR_DOOR = "Look for the way in",
+    VIA_NO_WAY = "Way not known here: this is only the direction",
     VIA_LOOK_STAIRS_UP = "Look for the stairs up",
     VIA_LOOK_STAIRS_DOWN = "Look for the stairs down",
     -- a stairwell with a turn (Deathknell crypt): one line per leg, shown under the arrow

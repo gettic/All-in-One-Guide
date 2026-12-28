@@ -8,10 +8,16 @@ the builder changes.
 1. Get ForeverDB_Nav from https://github.com/foreverfraddons/forever-db (GPL-3.0).
 2. In a work folder, put `spawns0.txt` and `spawns1.txt`: one `x y z` per line (world yards), places where mobs or people
    stand on that continent; `spots0.txt` and `spots1.txt`: the same for places of the routes. Ground that none of them can
-   be reached from (roofs, closed-off hills) is left out.
+   be reached from (roofs, closed-off hills) is left out. `goals0.txt` and `goals1.txt`: `x y` per line, every place the
+   routes lead to. Where several floors lie over each other there and somebody stands close by, the floor is written down
+   (the `F` lines at the end).
 3. `g++ -O2 -march=native -std=c++17 -o ground ground.cpp`
 4. `NAV=<folder of ForeverDB_Nav> ./ground 0 Ground0.lua`, the same with 1 (a few seconds each).
    With `HEIGHTS=<file>` it also writes how high each corner lies (for tests; the addon doesn't need it).
+
+The builder adds what the source leaves out: the three lifts of the Undercity, and joins over cracks up to half a yard wide
+inside a tile. Pieces that lie under other ground (a town below, a cave) come first in each tile; their number is the last
+argument of `A`.
 
 Don't squeeze it into a grid: with squares of a yard, thin walls inside houses got lost, and a test on the same squares
 didn't see it.
