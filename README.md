@@ -2,14 +2,14 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.32.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.33.
 
 ## What you get now
 
-**Three routes, each for every class of its race.** "Undead 1-20: Tirisfal, Silverpine and the Barrens", "Orc and Troll 1-17: Durotar and the Barrens" and "Human 1-11: Elwynn Forest" all go from the first second in the game. The other races come next. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
+**A starting route for almost every race, each for every class.** "Undead 1-20: Tirisfal, Silverpine and the Barrens", "Orc and Troll 1-17: Durotar and the Barrens", "Human 1-11: Elwynn Forest", "Dwarf and Gnome 1-11: Dun Morogh" and "Night Elf 1-11: Teldrassil and Darnassus" all go from the first second in the game. The other races come next. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
 - **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
-- **Doors and stairs:** in Deathknell and Brill the arrow leads through the door and up or down the stairs.
+- **Doors, stairs and caves:** the arrow leads through the door and up or down the stairs. Where the way in isn't known well enough, it leads near it and says "Look for the way in" or "Look for the stairs".
 - **Path line:** a line from you to the goal on the world map and the minimap.
 - **Route recorder:** `/aog route on` writes down the way you level, so it can become a route (see [Your data](#your-data)).
 - Not tested in the real game before release. If something looks wrong, please [report it](#report-a-mistake).
@@ -174,7 +174,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 **The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
-- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs. Doors and stairs are known only in the Undead start zones.
+- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs. Doors and stairs are known only for the places on our routes.
 - The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
