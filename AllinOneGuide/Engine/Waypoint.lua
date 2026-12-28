@@ -50,7 +50,9 @@ function WP.Set(source, t)
         -- live for your class, faction and place (Engine\Trainers.lua)
         if t and ns.Trainers and ns.Trainers.Stand then t = ns.Trainers.Stand(t) end
         -- a kill step with no place of its own: a stand-in at its mobs' spawn spots (Engine\Spots.lua)
-        if t and not (t.map and t.x and t.y) and ns.Spots and ns.Spots.Stand then t = ns.Spots.Stand(t) end
+        if t and not (t.map and t.x and t.y) and ns.Spots and ns.Spots.Stand then t = ns.Spots.Stand(t) or t end
+        -- any step still without a place: the game's place for its quest, or where to look (Engine\QuestPlace.lua)
+        if t and ns.QuestPlace then t = ns.QuestPlace.Stand(t) end
         WP.targets.step = (t and t.map and t.x and t.y) and t or nil
     elseif t == nil then
         WP.targets[source] = nil

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Our own game facts: quests, people, mobs, items, spells and travel. Empty until we have recorded them ourselves
--- (Dev\RouteRec.lua keeps a run, tools\routebuild.lua turns it into a guide). Nothing from other projects goes in here.
+-- Our own game facts: quests, people, mobs, items, spells and travel. Data\Quests.lua fills in the quests of our routes;
+-- what is written here is our own. A recorded run (Dev\RouteRec.lua, tools\routebuild.lua) can add to both.
 -- Every table is keyed by the game's own ids. The code that reads a table does without what is missing.
 local _, ns = ...
 
@@ -20,8 +20,20 @@ ns.MobLevels = {}        -- [creature] = { min, max, rank }
 ns.MobsBrought = {}      -- [creature] = what brings it
 ns.ItemNames = {}        -- [item] = name
 ns.ServiceNpcs = {}      -- [step id] = flight master, innkeeper or trainer
-ns.ClassTrainers = {}    -- [CLASS] = { id, side, spots, map, x, y, ... }
-ns.ClassSpells = {}      -- [CLASS] = { spell, level, cost, needs, rank, teaching spell, side, ... }
+-- [CLASS] = { id, side (2 = Horde), spots, map, x, y, ... }
+ns.ClassTrainers = {
+    MAGE = { 2124, 2, 1, 1420, 30.9, 66.1, 2128, 2, 1, 1420, 61.8, 52.4, 4568, 2, 1, 1458, 85, 10.2 },
+}
+-- [CLASS] = { spell, level, cost, needs, rank, teaching spell (its own id where we don't know it), side, ... }
+-- From memory of the old game, not checked in Forever; the trainer's own window corrects it (Engine\Training.lua).
+ns.ClassSpells = {
+    MAGE = {
+        1459,1,10,0,1,1459,3, 116,4,100,0,1,116,3, 5504,4,100,0,1,5504,3, 143,6,100,133,2,143,3, 587,6,100,0,1,587,3,
+        2136,6,100,0,1,2136,3, 118,8,200,0,1,118,3, 205,8,200,116,2,205,3, 5143,8,200,0,1,5143,3, 122,10,400,0,1,122,3,
+        5505,10,400,5504,2,5505,3, 7300,10,400,168,2,7300,3, 130,12,600,0,0,130,3, 145,12,600,143,3,145,3,
+        597,12,600,587,2,597,3, 604,12,600,0,1,604,3,
+    },
+}
 ns.WalkerPaths = {}      -- [creature] = its walk
 ns.ModelIds = {}         -- [creature] = display id
 ns.ModelFit = {}         -- [creature] = "w" wide, "b" big

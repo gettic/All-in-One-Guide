@@ -21,8 +21,9 @@ Fm.TYPES = { accept = true, turnin = true, objective = true, ["goto"] = true, le
 Fm.FLAGS = { elite = true, group = true, deadly = true, ahStep = true, tradeStep = true, extra = true, future = true,
     noAutoAccept = true, walk = true, leaveArea = true, grind = true,
     optional = true }   -- format 2
--- our own notes, a recorded run, a look in the game, or the game itself; never another project's data
-Fm.SOURCES = { own = true, rec = true, lookup = true, client = true }
+-- our own notes, a recorded run, a look in the game, the game itself, or quest facts looked up elsewhere
+-- (att, fdb, cmg: Licenses\CREDITS.txt)
+Fm.SOURCES = { own = true, rec = true, lookup = true, client = true, att = true, fdb = true, cmg = true }
 -- extra keys and their kinds: "number", "string", "list" (numbers, comma-separated), "bool"
 Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "string", leadsTo = "string",
     why = "string", level = "number", item = "number", count = "number", useItem = "number", targetNpc = "number",
@@ -54,7 +55,10 @@ Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "st
     leg = "string",
     -- v0.3.1 P3: where a step takes you without a walk ("map/x/y" in percent, e.g. a class teleport): the build
     -- tools start the next walking leg there (tools\walklegs.lua); readers without it just ignore it
-    lands = "string" }
+    lands = "string",
+    -- a quest step without a place of its own: "map/x/y" in percent, where to look while the game shows no place
+    -- (Engine\QuestPlace.lua)
+    try = "string" }
 -- the `waits` words (packcheck; the window's countdown)
 Fm.WAITS = { escort = true, timed = true, event = true, respawn = true }
 Fm.DEFAULT_RADIUS = 10

@@ -360,6 +360,7 @@ ns.Locale.Add("enUS", {
     ARROW_NEXT_STEP = "To this step's place",
     ARROW_GOAL_UPSTAIRS = "Upstairs from here",
     ARROW_GOAL_DOWNSTAIRS = "Downstairs, in the cellar",
+    ARROW_LOOK_AROUND = "Look around here, exact spot not known",
     QUEST_ARROW_DO = "Quest: {quest}",
     QUEST_ARROW_DONE = "Hand in: {quest}",
     QUEST_ARROW_NEW = "New quest: {quest}",
@@ -692,7 +693,6 @@ ns.Locale.Add("enUS", {
     ABOUT_SOURCE = "The source code for this version is the matching tag on GitHub.",
     ABOUT_COPY_SOURCE = "Copy the source link",
     ABOUT_COPY_ISSUES = "Copy the issues link",
-    ABOUT_CREDITS = "Fonts: Open Sans and an easy-read font. The full list is in CREDITS.txt.",
     ABOUT_BLIZZARD = "World of Warcraft is a trademark of Blizzard Entertainment. This addon is made by players, not by Blizzard.",
 
     -- v0.2 M6: /aog where (everyone) and the dev recorder (/aog dev, /aog rec: not in the help)

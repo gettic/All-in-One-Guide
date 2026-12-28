@@ -71,8 +71,11 @@ function Q.Pick(map, x, y)
     return best
 end
 
+-- No route is open, or the open one is finished: the arrow goes on with your own quests.
 local function Wanted()
-    return ns.Settings.Get("questArrow") and not ns.safeMode and not (ns.Engine and ns.Engine.Focused())
+    if not ns.Settings.Get("questArrow") or ns.safeMode then return false end
+    local g = ns.Engine and ns.Engine.Focused()
+    return not g or g:Finished()
 end
 
 function Q.Check()

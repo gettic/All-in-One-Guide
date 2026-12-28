@@ -1,0 +1,91 @@
+All-in-One Guide - credits and licences
+=======================================
+
+All-in-One Guide - a leveling guide addon for WoW Forever
+Copyright (C) 2026 gettic
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details.
+
+You should have received a copy of the GNU General Public License along
+with this program (the file LICENSE). If not, see
+<https://www.gnu.org/licenses/>.
+
+Source code for each release: the matching tag at
+https://github.com/gettic/All-in-One-Guide
+
+
+Third-party content
+-------------------
+
+Fonts (media\fonts\, SIL Open Font License 1.1; the licence and the
+copyright notices are in media\fonts\OFL.txt; the fonts stay under the OFL):
+- OpenSans.ttf: a subset of Open Sans SemiBold, Copyright 2020 The Open Sans
+  Project Authors (https://github.com/googlefonts/opensans).
+- AOGReadable.ttf ("Easy-read"): a renamed subset of OpenDyslexic Regular by
+  Abbie Gonzalez (https://github.com/antijingoist/opendyslexic). OpenDyslexic
+  is a Reserved Font Name, so our changed copy has its own name.
+Both are built by tools\build_fonts.py (in the source repository).
+
+Warcraft Wiki (https://warcraft.wiki.gg), by the Warcraft Wiki contributors,
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/): map ids in
+the build tools and two spell ids in Data\GatherWorld.lua. No text or images.
+
+forever-db (https://github.com/foreverfraddons/forever-db), GNU GPL version 3.
+Used: only its own in-game recordings, of who takes a quest back and where
+people, mobs and things stand (the route files and Data\MobPlaces.lua).
+Uses data from ForeverDB, the open World of Warcraft: Forever database.
+
+CMaNGOS classic-db (https://github.com/cmangos/classic-db), GNU GPL version 3,
+by the CMaNGOS contributors. Used: who takes a quest back, which mobs a quest
+needs, and where they stand (the same files).
+
+Both were picked out, combined, converted and changed for this addon in
+December 2026. The GNU GPL version 3 is in the file LICENSE.
+
+AllTheThings (https://github.com/ATTWoWAddon/AllTheThings), MIT. Used: quest
+facts for the guide routes (Data\Quests.lua and the route files): who gives
+a quest and where, what it asks for, its level, race and class limits, the
+quests before it, and the places of trainers and other people. Ids, names and
+numbers only; the order and the texts are our own. Its licence:
+
+MIT License
+
+Copyright (c) 2026 AllTheThings WoW Addon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
+GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
+walking grid, for the ways into buildings, up and down stairs
+(Data\WaysIn.lua). Only the resulting points ship: bare coordinates and the
+height above the door, converted and changed by gettic, 2026-12-28. None of
+its code or files ship. This addon is under the same licence, see LICENSE.
+
+
+World of Warcraft and its content are trademarks and copyrights of
+Blizzard Entertainment. This addon is not made or endorsed by Blizzard
+Entertainment.

@@ -3,10 +3,11 @@
 -- Way in: a goal inside a house, on another floor or in a cave is led to through its door and stairs, one point after
 -- the other, then to the goal itself. Being over or under the goal is not being there: the goal counts only after its
 -- stairs. Coming from a goal inside, it leads back the same way: down or up the stairs, then on or out of the door.
--- The game tells addons no height, so the floor you are on is known from the points you passed. No ways are
--- known yet: they are added once we have measured points of our own. Until then a step whose text names a floor only
--- says so on the arrow (TextFloor). Display only: the player's own position and "am I indoors"; nothing moves for you.
---   ns.WayIn.Add(map, "step ids", "ways")   ids = "id@x,y id@x,y" (x, y in 1/10000 of the map)
+-- The game tells addons no height, so the floor you are on is known from the points you passed. The ways are in
+-- Data\WaysIn.lua. A way you walked to the goal yourself (GGA\Paths.lua) goes first. Where no way is known, a step
+-- whose text names a floor only says so on the arrow (TextFloor). Display only: the player's own position and "am I
+-- indoors"; nothing moves for you.
+--   ns.WayIn.Add(map, "places", "ways")   places = "@x,y @x,y", or "id@x,y" for one step only (x, y in 1/10000 of the map)
 --       ways = "x,y,h x,y,h ... H|...": the door first, h = yards above (+) or below (-) the ground outside, H = the
 --       same for the step's place, "|" between ways through other doors
 --   ns.WayIn.Aim(t, map, x, y, source) -> point, info | nil   (nil = no way known, or all of it passed)
@@ -26,7 +27,9 @@ local W = {
     LOST = 20,      -- yards from the way: led anew
     SWITCH = 8,     -- yards another door must be nearer
     HOUSE = 25,     -- yards between two goals that may be in one room
-    ids = {}, state = nil, last = nil,
+    SAME = 0.0004,  -- of the map: the same place
+    OWN_EVERY = 3,  -- seconds between two looks for a way you walked yourself
+    ids = {}, places = {}, state = nil, last = nil,
 }
 ns.WayIn = W
 
@@ -43,9 +46,27 @@ end
 
 function W.Add(map, ids, text)
     local entry = { map = map, text = text }
-    for id, x, y in ids:gmatch("(%S+)@(%d+),(%d+)") do
-        W.ids[id] = { way = entry, x = tonumber(x) / 10000, y = tonumber(y) / 10000 }
+    for id, x, y in ids:gmatch("(%S*)@(%d+),(%d+)") do
+        local place = { way = entry, x = tonumber(x) / 10000, y = tonumber(y) / 10000 }
+        if id ~= "" then
+            W.ids[id] = place
+        else
+            local list = W.places[map] or {}
+            W.places[map] = list
+            list[#list + 1] = place
+        end
     end
+end
+
+-- What is known for a step: its own entry, else the one for its place.
+local function Known(t)
+    if not t then return nil end
+    if t.id and W.ids[t.id] then return W.ids[t.id] end
+    if not (t.x and t.y) then return nil end
+    for _, p in ipairs(W.places[t.map] or {}) do
+        if abs(p.x - t.x) <= W.SAME and abs(p.y - t.y) <= W.SAME then return p end
+    end
+    return nil
 end
 
 local function Point(map, x, y, h)
@@ -57,7 +78,7 @@ end
 -- The ways to a step: { { door, point, ..., the goal; len = yards } ... }, or nil. The game may have no world position
 -- ready right after login; then it is asked again.
 local function Ways(t)
-    local place = t and t.id and W.ids[t.id]
+    local place = Known(t)
     local entry = place and place.way
     -- (a step can be led to another place than its own, such as a nearer trainer: no way in is known there)
     if not entry or t.map ~= entry.map or abs(t.x - place.x) > 0.001 or abs(t.y - place.y) > 0.001 then return nil end
@@ -253,17 +274,31 @@ local function Hint(way, i)
     return nil
 end
 
+-- True when you walked a way from here to the goal yourself: then the arrow follows that one, not ours. Only decided
+-- outside; once on the way in or back out, that way is finished first.
+local own = {}
+local function Own(st, t)
+    if st.way.back or st.i > 1 then return false end
+    local now = ns.Compat.Now()
+    if not st.ownAt or now - st.ownAt >= W.OWN_EVERY then
+        own.map, own.x, own.y = t.map, t.x * 100, t.y * 100
+        st.ownAt, st.own = now, GGA.WayTo ~= nil and GGA:WayTo(own) ~= nil
+    end
+    return st.own
+end
+
 function W.Aim(t, map, x, y, source)
     if source ~= nil and source ~= "step" then return nil end
     local c, wx, wy = ns.Geo.World(map, x, y)
     if not (t and t.id and c) then return nil end
-    if not W.ids[t.id] and not W.last and not (W.state and W.state.id == t.id) then
+    if not Known(t) and not W.last and not (W.state and W.state.id == t.id) then
         W.state = nil
         return nil
     end
     local indoors = ns.Compat.Indoors and ns.Compat.Indoors()
     local st = State(t, wx, wy, indoors)
     if not st.way or st.way[1].wc ~= c then return nil end
+    if Own(st, t) then return nil end
     Walk(st, wx, wy, indoors)
     local way = st.way
     local p = way and way[st.i]
@@ -275,7 +310,7 @@ end
 
 function W.Ahead(t)
     local st = W.state
-    local way = st and t and st.id == t.id and st.way
+    local way = st and t and st.id == t.id and not st.own and st.way
     if not way then return nil end
     local out = {}
     for k = st.i, #way do
@@ -291,7 +326,7 @@ end
 
 function W.OtherFloor(t)
     local st = W.state
-    local way = st and t and st.id == t.id and st.way
+    local way = st and t and st.id == t.id and not st.own and st.way
     if not way or not way[#way].goal then return false end
     for k = max(st.i, 2), #way do
         if not SameFloor(way[k], way[k - 1]) then return true end
@@ -301,7 +336,7 @@ end
 
 -- What the step's own text says about its floor: 1 = upstairs, -1 = downstairs, nil = nothing, or its way is known.
 function W.TextFloor(t)
-    if not t or type(t.text) ~= "string" or W.ids[t.id or 0] then return nil end
+    if not t or type(t.text) ~= "string" or Known(t) then return nil end
     local text = t.text:lower()
     if text:find("cellar", 1, true) or text:find("basement", 1, true) or text:find("downstairs", 1, true) then
         return -1
@@ -312,6 +347,6 @@ end
 
 function W.RouteKey(t)
     local st = W.state
-    if st and t and st.id == t.id and st.way then return st.way, st.i end
+    if st and t and st.id == t.id and st.way and not st.own then return st.way, st.i end
     return nil
 end

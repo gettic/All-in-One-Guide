@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Compiles the readable pack sources (packs-src\*.lua) into readable rows in the guide pack addons (v0.2.5):
 -- <folder>\Routes\*.lua next to AllinOneGuide\, one folder per entry of tools\data\pack-folders.lua, each with a
--- generated .toc (LoadOnDemand, depends on AllinOneGuide), LICENSE and CREDITS.txt; plus the index
+-- generated .toc (LoadOnDemand, depends on AllinOneGuide), LICENSE and Licenses\CREDITS.txt; plus the index
 -- AllinOneGuide\Data\KnownPacks.lua. The pack checker runs first; any error stops the build. Every compiled pack
 -- file must pass the T29 scan (plain data only, packlib ScanOutput). Same source, same bytes (LF line ends).
 -- Run (from the repository folder; tools\build.ps1 does this):
@@ -50,7 +50,7 @@ end
 local ns = L.AddonParts(opts.addon)
 local exploits = assert(L.LoadData(opts.exploits))
 local words = PC.LoadWords(opts.words)
-local credits = L.ReadFile(opts.addon .. "/CREDITS.txt") or ""
+local credits = L.ReadFile(opts.addon .. "/Licenses/CREDITS.txt") or ""
 local toc = L.ReadFile(opts.addon .. "/AllinOneGuide_Forever.toc") or ""
 
 local failed, built, same, skipped = 0, 0, 0, 0
@@ -160,14 +160,14 @@ for _, f in ipairs(opts.files) do
         end
     end
 end
--- the pack folders: .toc (generated), LICENSE and CREDITS.txt (copies: each zip carries its licence and credits)
+-- the pack folders: .toc (generated), LICENSE and Licenses\CREDITS.txt (copies: each zip carries its licence and credits)
 local license = L.ReadFile("LICENSE")
 for _, fd in ipairs(folders) do
     if #fd.files > 0 then
         local root = Root(fd.folder)
         Out(root .. "/" .. fd.folder .. "_Forever.toc", L.PackToc(fd, interface, fd.files, fd.ids))
         if license then Out(root .. "/LICENSE", license) end
-        Out(root .. "/CREDITS.txt", credits)
+        Out(root .. "/Licenses/CREDITS.txt", credits)
     end
 end
 -- the chain check over every pack built (tools\packcheck.lua): joins targets, must-do quests per faction

@@ -2,11 +2,10 @@ All-in-One Guide - where the source is
 ======================================
 
 This addon is free software under the GNU General Public License, version 3
-or (at your option) any later version. See LICENSE and CREDITS.txt.
+or (at your option) any later version. See LICENSE.
 
 Everything in this folder is readable Lua and is the source itself.
-Data\KnownPacks.lua (which guide routes exist; none yet) is written by a
-script. The pack format, the build tools and the drawing scripts are in the
+Data\KnownPacks.lua (which guide routes exist) is written by a script. The pack format, the build tools and the drawing scripts are in the
 GitHub repository, at the tag that matches this addon's version (## Version in
 the .toc file):
 

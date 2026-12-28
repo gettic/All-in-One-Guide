@@ -2,18 +2,19 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.24.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.25.
 
 ## What you get now
 
-**There are no guide routes in this version.** The old routes used data from other projects. They are gone, and we are making our own from real play. Version 0.3.1-beta.20 is the last published version with the old routes.
+**One route: the Undead start.** "Undead 1-11: Deathknell and Tirisfal" goes from the first second in the game to the way into Silverpine Forest, for every class an Undead can be. The other zones and races come later. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
-- **Arrow:** it leads to the quests in your quest log, to a spot you pick, and to your corpse. The places come from the game itself while you play.
+- **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
+- **Doors and stairs:** in Deathknell and Brill the arrow leads through the door and up or down the stairs.
 - **Path line:** a line from you to the goal on the world map and the minimap.
 - **Route recorder:** `/aog route on` writes down the way you level, so it can become a route (see [Your data](#your-data)).
 - Not tested in the real game before release. If something looks wrong, please [report it](#report-a-mistake).
 
-The rest of this page describes what the guide does with a route open. Where it speaks of routes, mob areas, trainers, flights or item names, it needs our own data first.
+The rest of this page describes everything the guide can do. Parts of it (flights, boats, the 3D view, First Aid) still wait for data.
 
 - The guide window shows only the step to do now, with its optional box under it. The arrow points to the spot.
 - Texts are in English only for now (see [Language](#language)).
@@ -154,7 +155,7 @@ Open it with `/aog`, the first row of the minimap button's right-click menu, lef
 | Settings | Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced, with sliders and drop-downs. |
 | Quest items | Advice for each quest item in your bags. |
 | Report a mistake | See [Report a mistake](#report-a-mistake). |
-| About | Version, licence, links and credits. |
+| About | Version, licence and links. |
 
 **Start over** asks first and clears your skips, ticks and place in that guide (quests the game says are done stay done). Undo, or "Bring back my old progress" on the guide's card, takes it back, also after a `/reload`. `/aog restart` does the same for the open guide.
 
@@ -173,7 +174,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 **The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
-- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs, or up stairs.
+- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs. Doors and stairs are known only in the Undead start zones.
 - The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
@@ -400,14 +401,9 @@ Reports you press **Send** on are different: they become public issues (see [Rep
 - **Checks:** the Lua is checked with luacheck, and the addon is run against a fake game world in offline test scenarios. Both are kept by the maintainer and are not in this repo.
 - **Pack format:** guide pack format 2 is in `packs-src\FORMAT.md`. Conditions can test bag items (`item=<id>`, only on optional steps) and First Aid skill (`skill=firstaid>=50`). `tools\packcheck.lua` also warns about route mistakes (turn-in before accept, full log, hearth before setting it, the same dungeon too often). `tools\textlint.lua` checks our own texts (length, banned words, signs of copied text); a pack can set `strict = true` to make its findings errors.
 - **Trial build:** `tools\build.lua --out <folder>` builds to another folder and puts every folder under it and skips packs not listed in `pack-folders.lua`. `--all` builds them too.
-- **Importer:** `tools\import` reads other projects' data as data only and keeps a record only when its licence and origin allow it (`--provenance <file>`).
-- **Facts in packs:** every fact has a source: our own notes, a recorded run or the game itself.
+- **Facts in packs:** every step says where its facts come from (`src`, see `packs-src\FORMAT.md`). `tools\questfacts.lua` and `tools\mobplaces.lua` write the quest and mob tables in `AllinOneGuide\Data`.
 
-## Credits
-
-The guide holds no quest, mob, item, travel or walking data from other projects. A few ids come from the [Warcraft Wiki](https://warcraft.wiki.gg), by its contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-
-Fonts: [Open Sans](https://github.com/googlefonts/opensans) (Copyright 2020 The Open Sans Project Authors) and a renamed copy of [OpenDyslexic](https://github.com/antijingoist/opendyslexic) by Abbie Gonzalez (shown as "Easy-read"; the original name is reserved, so our copy has its own). Both are under the SIL Open Font License 1.1; the notices are in `AllinOneGuide\media\fonts\OFL.txt`.
+## Trademarks
 
 World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment. This addon is not made or endorsed by Blizzard Entertainment.
 

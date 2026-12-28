@@ -42,6 +42,8 @@ local function Title(hunt)
     -- near a goal on another floor: the game tells no height, so say it instead of "You're here"
     local floor = not hunt and A.yards and A.yards <= A.FLOOR_NEAR and ns.WayIn.TextFloor(t)
     if floor then return floor > 0 and L.ARROW_GOAL_UPSTAIRS or L.ARROW_GOAL_DOWNSTAIRS end
+    -- near a place that is only where to look: say so instead of "You're here"
+    if not hunt and A.yards and A.yards <= A.FLOOR_NEAR and ns.QuestPlace.Guess(t) then return L.ARROW_LOOK_AROUND end
     local row = ns.UI.model and ns.UI.model.rows and ns.UI.model.rows[1]
     return hunt and PlainLine(hunt.hint) or row and PlainLine(row.text) or L.ARROW_NEXT_STEP
 end
@@ -74,7 +76,7 @@ local function Send(aim, hunt)
     local wayIn = hunt and hunt.wayIn
     local ok, why = GGA:SetTarget(A.OWNER, {
         map = aim.map, x = aim.x * 100, y = aim.y * 100, title = title,
-        arrive = (wayIn or not hunt and A.source == "step" and ns.WayIn.TextFloor(A.target)) and A.WAY_ARRIVE or hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
+        arrive = (wayIn or not hunt and A.source == "step" and (ns.WayIn.TextFloor(A.target) or ns.QuestPlace.Guess(A.target))) and A.WAY_ARRIVE or hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
         keep = true,
         open = hunt ~= nil and not wayIn,
         direct = direct,

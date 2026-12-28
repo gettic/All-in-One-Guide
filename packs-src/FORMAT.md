@@ -15,7 +15,7 @@ environment, so it can't call anything). The addon never runs `loadstring`.
 ```lua
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt
+-- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see Licenses\CREDITS.txt
 return {
     id = "demo-elwynn",                 -- pack id: lowercase letters, digits, "-"
     file = "Elwynn",                    -- compiled file name: AllinOneGuide\Routes\Elwynn.lua
@@ -110,7 +110,8 @@ shows the new types as plain manual steps and ignores the new keys.
 | `node` | taxi node id (`fly`, `getfp`) |
 | `inn` | the bind location the route expects (`sethearth`) |
 | `spell` | spell id (`learn`, `train`) |
-| `minLevel` | the step waits for this level: until then it shows "in N levels" and the route goes on; it comes back once the level is there |
+| `minLevel` | the step waits for this level: until then it shows "in N levels" and the route goes on; it comes back once the level is there. On an `accept` step the quest's goals, hand-in and follow-ups wait too, and the route goes back to it when its giver is near |
+| `try` | `"map/x/y"` in percent, for a quest step whose place isn't known: where to look. The arrow leads there, says that the exact spot isn't known, and uses the game's own place as soon as the map shows one (`Engine\QuestPlace.lua`) |
 | `dungeon` | a dungeon id; packcheck warns at more than 2 visits of the same dungeon in a row (the instance limit is a limit, not a target) |
 | `waits` (v0.2.5) | on an `accept` (or `objective`) step: what the quest makes you wait for: `escort`, `timed`, `event` (scripted event / spawn wave), `respawn` (one NPC / object others also need). The window counts it down (a timed quest's timer while it runs; "wait up to N min" for the others) |
 | `waitMin` (v0.2.5) | `escort` / `event` / `respawn`: wait up to this many minutes (1-60, needed) |
@@ -199,7 +200,7 @@ names an item that has no field, or calls it something else than its real name.
 From v0.2.5 the packs ship in their own LoadOnDemand addons next to the guide: `AllinOneGuide_Alliance\` and
 `AllinOneGuide_Horde\`, listed in `tools\data\pack-folders.lua` (a pack not listed there doesn't ship). The build writes
 each folder's `.toc` (`<folder>_Forever.toc`: LoadOnDemand, `Dependencies: AllinOneGuide`, `X-AOG-Packs: <ids>`),
-LICENSE and CREDITS.txt, and the index `AllinOneGuide\Data\KnownPacks.lua` (which pack is in which folder). The guide
+LICENSE and Licenses\CREDITS.txt, and the index `AllinOneGuide\Data\KnownPacks.lua` (which pack is in which folder). The guide
 loads only the folder a character needs. A compiled pack file is plain data and nothing else (tos T29): the build's
 scan fails on any other code, `\ddd` escapes or long encoded-looking runs. Must-do quests (`tools\data\must-do.lua`):
 a pack of the quest's faction whose levels overlap gets a warning without it; in the build's chain check (every
@@ -220,7 +221,7 @@ AOG.RegisterPack({ id = "demo-elwynn", ... header ... }, {
 ```
 
 - The header is the source header without `routes`, `blocks`, `file` and `credits` (the credits are in
-  `AllinOneGuide\CREDITS.txt`; the build fails when a URL is missing there).
+  `AllinOneGuide\Licenses\CREDITS.txt`; the build fails when a URL is missing there).
 - One string per step, 14 fields separated by `|`. Empty field = not set. Numbers are written plainly
   (`48.2`, no exponent). `flags` is comma-separated.
 - `extra` holds the less common fields as `key=value;key=value` (keys sorted, lists comma-separated, booleans 1/0).
@@ -321,8 +322,9 @@ Every step names its source in `src` (section 2). Two of them come from our own 
   item), `m`, `x`, `y` (0-100), `n` (sightings), `it` (item ids)). `tools\recmerge.lua` merges exports: median
   coordinates, `seen` = sightings, at least 2 sightings by default, far-apart sightings marked `spread`. A recorder
   fact in a step: `src = "rec"`, `seen = "YYYY-MM"`, and `confirmed = true` once it matches the route.
-- **`own`**, **`lookup`** and **`client`**: our own notes, a look in the game, or the game itself. No other project's data
-  goes in.
+- **`own`**, **`lookup`** and **`client`**: our own notes, a look in the game, or the game itself.
+- **`att`**, **`fdb`** and **`cmg`**: quest facts looked up elsewhere, ids, names and numbers only. `tools\credits.lua`
+  names the sites, and the build fails when one has no entry in `AllinOneGuide\Licenses\CREDITS.txt`.
 
 Between pack versions, `tools\packdiff.lua <old> <new>` lists kept / changed / gone / new step ids, suggests
 `renamedSteps` and `retiredSteps` entries, and fails on a reused retired id.

@@ -424,6 +424,29 @@ function Guide:LevelLeave()
     if not next(self.levelBack) then self.levelBack = nil end
 end
 
+-- A quest passed over for its level isn't taken yet, so nothing of it can be done: its goals and hand-in, and the
+-- quests that follow it, are passed over too. When the level is there and the giver is near, the route goes back to it
+-- (Refresh) and walks on from there: what is done already is passed.
+function Guide:WaitsForLevel(q, depth)
+    if not self.levelWait or GS.InLog(q) or GS.IsDone(q) then return false end
+    for _, i in ipairs(self:AcceptsOf()[q] or {}) do
+        if self.levelWait[i] then return true end
+    end
+    depth = depth or 0
+    if depth > 10 then return false end
+    local req = ns.QuestReq and ns.QuestReq[q]
+    for _, p in ipairs(self:PreMap()[q] or type(req) == "table" and req.pre or {}) do
+        if self:WaitsForLevel(p, depth + 1) then return true end
+    end
+    return false
+end
+
+-- An accept step only its minimum level keeps back.
+local function LowForAccept(self, s)
+    return s.type == "accept" and s.minLevel ~= nil and s.quest ~= nil and not s.flags.optional
+        and not self:Applicable(s) and self:Applicable(s, true) and not self:Skipped(s) and not self:Done(s)
+end
+
 local function Unwait(self, i)
     local v = self.levelWait[i]
     self.levelWait[i] = nil
@@ -737,7 +760,9 @@ function Guide:Advance()
     while i <= n do
         local s = self:Step(i)
         -- a step passed over only for its level comes back once the level is there (see Refresh)
-        if s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) then
+        if s and LowForAccept(self, s) then
+            self:LevelWait(i, s)
+        elseif s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) then
             self.levelWait = self.levelWait or {}
             self.levelWait[i] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then
@@ -753,7 +778,7 @@ function Guide:Advance()
                 self.pos = i
                 return
             end
-            if self:IsStop(s, i) then
+            if self:IsStop(s, i) and not (s.quest and self:WaitsForLevel(s.quest)) then
                 local untilIndex = s.whileUntil and self:IndexOf(s.whileUntil)
                 if untilIndex and untilIndex > i then
                     AddBg(self, i)
@@ -827,7 +852,9 @@ function Guide:ScanBehind(i)
             self.itemWait[j] = true
         end
         -- steps passed over for their level
-        if s and s.minLevel and not self:Applicable(s) then
+        if s and LowForAccept(self, s) then
+            self:LevelWait(j, s)
+        elseif s and s.minLevel and not self:Applicable(s) then
             self.levelWait = self.levelWait or {}
             self.levelWait[j] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then
@@ -1010,9 +1037,13 @@ function Guide:Refresh()
                         Unwait(self, i)
                     elseif (s.type == "accept" or GS.InLog(s.quest)) and self:NearRoute(s, Guide.LEVEL_NEAR) then
                         Unwait(self, i)
-                        if self.pos > self:Count() then self.pos = i else self:LevelBack(i, s) end
+                        if self.pos > self:Count() or s.minLevel then
+                            self.pos, self.pinned = math.min(i, self.pos), false
+                        else
+                            self:LevelBack(i, s)
+                        end
                     end
-                elseif i < self.pos and not self:CondLevelNeed(s) then
+                elseif i < self.pos and not s.minLevel and not self:CondLevelNeed(s) then
                     Unwait(self, i)   -- not doing it any more, or a higher level doesn't help now
                 end
             elseif i >= self.pos then

@@ -375,7 +375,7 @@ function Lib.Compile(ns, pack, routes, srcName)
     L[#L + 1] = "-- SPDX-License-Identifier: GPL-3.0-or-later"
     L[#L + 1] = "-- Copyright (C) 2026 gettic"
     if Lib.UsesWiki(routes) then
-        L[#L + 1] = "-- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see CREDITS.txt"
+        L[#L + 1] = "-- Contains facts from warcraft.wiki.gg (CC BY-SA 4.0), see Licenses\\CREDITS.txt"
     end
     L[#L + 1] = "-- Compiled by tools\\build.ps1 from packs-src\\" .. srcName .. "; do not edit."
     L[#L + 1] = "-- The readable source and packs-src\\FORMAT.md are in the GitHub repository at the matching tag."

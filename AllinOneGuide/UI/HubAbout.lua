@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- v0.2 M5: the Hub's About page: what the addon is, the version, the GPL notice, where the source for this
--- version is (the matching tag), credits (only the free sources we use; the full list is CREDITS.txt), and
--- copyable links. No links asking for money of any kind (tos fix, Policy rule 5).
+-- version is (the matching tag), and copyable links. No links asking for money of any kind (tos fix, Policy rule 5).
 --   ns.HubAbout.SourceLink(), .IssuesLink(), .page
 local _, ns = ...
 local Th, K = ns.Theme, ns.UIKit
@@ -59,7 +58,6 @@ local function Build(parent, width)
     else
         p.issues:SetPoint("LEFT", p.source, "RIGHT", 10, 0)
     end
-    y = Para(parent, y, width, L().ABOUT_CREDITS, "goal", "text.dim")
     y = Para(parent, y, width, L().ABOUT_BLIZZARD, "small", "text.dim")
     return y + 8
 end
