@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", faction = "Alliance", formatVersion = 3, id = "alliance-tanaris", kind = "route", knownNodes = { 2, 4, 5, 6, 7, 8, 12, 14, 16, 19, 32, 37, 80 }, levels = { 40, 50 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-tanaris.lua at the matching GitHub tag", title = "Alliance 40-50: Tanaris, Feralas and Searing Gorge", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Riverglades|", "28|Farholde and the farms|", "83|The Twilight camps|", "157|The goblin port|", "248|Swamp of Sorrows|", "270|Booty Bay and the ruins|", "315|To Tanaris|", "350|Tanaris|", "398|Feralas|", "517|Darnassus|", "534|The Hinterlands|", "591|The Bloodsail captains|", "609|Searing Gorge|", "721|The Blasted Lands|", "781|Back to Feralas|", "822|Tanaris again|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Riverglades|", "28|Farholde and the farms|", "83|The Twilight camps|", "158|The goblin port|", "249|Swamp of Sorrows|", "271|Booty Bay and the ruins|", "316|To Tanaris|", "351|Tanaris|", "399|Feralas|", "518|Darnassus|", "535|The Hinterlands|", "592|The Bloodsail captains|", "610|Searing Gorge|", "722|The Blasted Lands|", "782|Back to Feralas|", "823|Tanaris again|" }, rows = {
         "ta-start|sethearth||6740|1453|60.4|75.3||Set your hearthstone to Stormwind with Innkeeper Allison||||cmg|confirmed=0;inn=Stormwind City;seen=2026-12",
         "ta-fly-wf1|fly|||1436|56.6|52.6||Fly from Stormwind to Sentinel Hill||||own|node=4;why=Grimbooze in the south of Westfall wants a drink made from things you pass on the way",
         "ta-road-wf|goto|||1436|51.5|74|35|Go south from Sentinel Hill to the Dust Plains||||own|",
@@ -132,6 +132,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-ti-94963|turnin|94963||2548|41.6|47.8||Open Fuzzle's Treasure to hand in {quest}||||fdb|confirmed=0;seen=2026-12",
         "ta-ti-94931|turnin|94931|256438|2548|41.1|63||Hand in {quest} to Halligan Turner||||egl|confirmed=0;seen=2026-12",
         "ta-ti-94678|turnin|94678|259353|2548|39.5|74.6||Hand in {quest} to Cedric Dalton||||egl|confirmed=0;seen=2026-12",
+        "ta-ti-94679|turnin|94679|259353|2548|39.5|74.6||Hand in {quest} to Cedric Dalton||||egl|confirmed=0;seen=2026-12",
         "ta-obj-95943|objective|95943||2548|51.1|57.5|10|Pick up the Foreman's Crate||||att|confirmed=0;seen=2026-12",
         "ta-ti-95329|turnin|95329|259352|2548|59.6|64||Hand in {quest} to Watcher Cornelius||||egl|confirmed=0;seen=2026-12",
         "ta-acc-95066|accept|95066|259352|2548|59.6|64||Accept {quest} from Watcher Cornelius||||att|confirmed=0;minLevel=36;seen=2026-12",
@@ -836,6 +837,8 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ta-acc-2605|accept|2605|7564|1446|51.8|28.7||Accept {quest} from Marin Noggenfogger||||att|confirmed=0;minLevel=44;seen=2026-12",
         "ta-acc-2781|accept|2781||1446|51.9|27||Accept {quest} from the Wanted Poster||||att|confirmed=0;minLevel=39;seen=2026-12",
         "ta-acc-97530|accept|97530|7882|1446|67|23.9||Accept {quest} from Security Chief Bilgewhizzle||||att|confirmed=0;minLevel=40;seen=2026-12",
+        "ta-obj-95321|objective|95321||1446|67.4|23.9|10|Talk to Tazzik in Steamwheedle Port||||att|confirmed=0;seen=2026-12",
+        "ta-ti-95321|turnin|95321|260857|1446|67.4|23.9||Hand in {quest} to Tazzik||||egl|confirmed=0;seen=2026-12",
         "ta-ti-3520|turnin|3520|8579|1446|67|22.4||Hand in {quest} to Yeh'kinya||||fdb|confirmed=0;seen=2026-12;why=Yeh'kinya still waits for the spirits",
         "ta-acc-3527|accept|3527|8579|1446|67|22.4||Accept {quest} from Yeh'kinya||optional,group||att|confirmed=0;minLevel=40;seen=2026-12",
         "ta-obj-2781|objective|2781|7847|1446|61.8|38.2|60|Kill Caliph Scorpidsting, who walks around the camps with two guards, and take his head||||att|confirmed=0;seen=2026-12",
