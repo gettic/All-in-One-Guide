@@ -1351,10 +1351,10 @@ ns.Spots.Register("own", {
     ["275954@1420"] = "320,463,30",
 })
 ns.QuestObjects[151] = { 2724 }
-ns.QuestObjects[299] = { 334 }
+ns.QuestObjects[299] = { 333 }
 ns.QuestObjects[315] = { 276 }
 ns.QuestObjects[489] = { 1673 }
-ns.QuestObjects[771] = { 2910 }
+ns.QuestObjects[771] = { 2912 }
 ns.QuestObjects[815] = { 3240 }
 ns.QuestObjects[825] = { 3236 }
 ns.QuestObjects[834] = { 3290 }
@@ -1366,7 +1366,7 @@ ns.QuestObjects[1069] = { 19542 }
 ns.QuestObjects[1172] = { 20359 }
 ns.QuestObjects[2845] = { 144054 }
 ns.QuestObjects[3161] = { 140971 }
-ns.QuestObjects[3517] = { 148513 }
+ns.QuestObjects[3517] = { 148514 }
 ns.QuestObjects[3521] = { 152094 }
 ns.QuestObjects[3601] = { 153123 }
 ns.QuestObjects[3661] = { 153239 }
