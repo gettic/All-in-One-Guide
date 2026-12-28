@@ -37,6 +37,7 @@ return {
     source = "packs-src/elwynn.lua at the matching GitHub tag",
     credits = { "https://warcraft.wiki.gg/wiki/..." },   -- one URL per wiki page used
     renamedSteps = { ["eln-004"] = "eln-004a" },          -- old id -> new id (saves follow the rename)
+    oldEnd = "eln-120",                                    -- the last step before the route became longer (old saves)
     retiredSteps = { "eln-009" },                         -- ids that are gone; never used again
     blocks = {                                            -- shared step blocks for `include`
         letter = { { id = "acc", type = "accept", quest = "{q}", text = "Accept the letter" } },

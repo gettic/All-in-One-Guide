@@ -206,7 +206,15 @@ local function Mobs(t)
     Add(t.npc)
     if #ids == 0 and Num(t.quest) and type(ns.QuestMobs) == "table" then
         local mobs = ns.QuestMobs[t.quest]
-        if type(mobs) == "table" then for _, id in ipairs(mobs) do Add(id) end end
+        -- a step for one goal of the quest: only the mobs of that goal
+        local goal = t.obj and type(ns.QuestMobGoal) == "table" and ns.QuestMobGoal[t.quest]
+        local function Fits(id)
+            local n = goal and goal[id]
+            if not n or n == 0 then return true end
+            for _, i in ns.Packs.Each(t.obj) do if i == n then return true end end
+            return false
+        end
+        if type(mobs) == "table" then for _, id in ipairs(mobs) do if Fits(id) then Add(id) end end end
         -- (2026-12-21, the computer player: "leaves me standing with 0 found") things to pick up lie at places too:
         -- game objects, as -entry (their places: a spots file "-<entry>@<map>")
         local things = #ids == 0 and type(ns.QuestObjects) == "table" and ns.QuestObjects[t.quest]

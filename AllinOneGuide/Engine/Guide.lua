@@ -929,7 +929,9 @@ function Guide:Store()
     local id = self:CurrentId()
     self.save.current = id
     self.save.pin = self.pinned and id or nil
-    self.save.finished = self:Finished() or nil
+    -- (the last step of the route as it is now: a later version can be longer)
+    local last = self:Finished() and self:Step(self:Count())
+    self.save.finished = last and last.id or nil
 end
 
 -- First refresh after opening: restore the saved position (following renames).
@@ -957,7 +959,11 @@ function Guide:Load()
     elseif self.save.finished then
         -- (messy-play fix) a finished route stays finished after /reload, also when it was finished by picking the
         -- last step and pressing Next (no current step is saved then)
-        self.pos = self:Count() + 1
+        -- and one that has become longer since goes on after its old end (older saves hold only `true`: then the
+        -- pack's `oldEnd` names it)
+        local last = self.save.finished
+        if type(last) ~= "string" then last = self.header.oldEnd end
+        self.pos = (last and self:IndexOf(self:Resolve(last)) or self:Count()) + 1
     else
         self.pos = 1
     end

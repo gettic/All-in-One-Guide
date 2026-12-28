@@ -2,11 +2,11 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.26.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.27.
 
 ## What you get now
 
-**One route: the Undead start.** "Undead 1-11: Deathknell and Tirisfal" goes from the first second in the game to the way into Silverpine Forest, for every class an Undead can be. The other zones and races come later. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
+**One route: the Undead start.** "Undead 1-20: Tirisfal, Silverpine and the Barrens" goes from the first second in the game to level 20, for every class an Undead can be. The other zones and races come later. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
 - **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
 - **Doors and stairs:** in Deathknell and Brill the arrow leads through the door and up or down the stairs.

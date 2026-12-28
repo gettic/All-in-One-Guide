@@ -44,7 +44,7 @@ people, mobs and things stand (the route files and Data\MobPlaces.lua).
 Uses data from ForeverDB, the open World of Warcraft: Forever database.
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GNU GPL version 3,
-by the CMaNGOS contributors. Used: who takes a quest back, which mobs a quest
+by the CMaNGOS contributors. Used: who takes a quest back, trainers' spells and prices, which mobs a quest
 needs, and where they stand (the same files).
 
 Both were picked out, combined, converted and changed for this addon in
@@ -81,7 +81,7 @@ SOFTWARE.
 Shortest Path Forever (https://github.com/cjber/shortest-path-forever),
 GPL-3.0-or-later, by Cillian Berragan. Used: positions read off its baked
 walking grid, for the ways into buildings, up and down stairs
-(Data\WaysIn.lua). Only the resulting points ship: bare coordinates and the
+(Data\WaysIn.lua), and for where the zeppelins land (Data\Own.lua). Only the resulting points ship: bare coordinates and the
 height above the door, converted and changed by gettic, 2026-12-28. None of
 its code or files ship. This addon is under the same licence, see LICENSE.
 

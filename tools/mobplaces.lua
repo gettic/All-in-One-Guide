@@ -11,9 +11,11 @@ local here = (arg and arg[0] or "tools/mobplaces.lua"):gsub("\\", "/"):match("^(
 local Lib = assert(loadfile(here .. "/packlib.lua"))()
 local MP = {
     -- zone map = { continent, minX, maxX, minY, maxY } in world yards (x north, y west)
-    MAPS = { [1420] = { 0, 825, 3837, -1485, 3033 }, [1421] = { 0, -1133, 1667, -750, 3450 } },
+    MAPS = { [1420] = { 0, 825, 3837, -1485, 3033 }, [1421] = { 0, -1133, 1667, -750, 3450 },
+        [1413] = { 1, -5144, 1612, -7510, 2623 } },
     -- goals under the ground or inside: the arrow keeps to the step's own place there, never from mob to mob through walls
-    INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true },
+    INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
+        [425] = true, [435] = true, [863] = true, [452] = true },
     RESPAWN = 30,   -- tens of seconds: the facts don't have it
     SAME = 0.2,     -- percent: the same place twice
 }
@@ -72,19 +74,18 @@ local function Json(s)
     return Value()
 end
 
-local function OnMap(p)
-    for map, m in pairs(MP.MAPS) do
-        local x, y = (m[5] - p[3]) / (m[5] - m[4]) * 100, (m[3] - p[2]) / (m[3] - m[2]) * 100
-        if p[1] == m[1] and x > 0 and x < 100 and y > 0 and y < 100 then return map, x, y end
-    end
+local function OnMap(p, map)
+    local m = MP.MAPS[map]
+    local x, y = (m[5] - p[3]) / (m[5] - m[4]) * 100, (m[3] - p[2]) / (m[3] - m[2]) * 100
+    if p[1] == m[1] and x > 0 and x < 100 and y > 0 and y < 100 then return x, y end
     return nil
 end
 
--- "x,y,respawn;..." per map, x and y in tenths of a percent.
-function MP.Places(e)
+-- "x,y,respawn;..." per map, x and y in tenths of a percent. maps = the maps our goals are on: two zones can overlap.
+function MP.Places(e, maps)
     local out = {}
     local function Add(map, x, y)
-        if not MP.MAPS[map] then return end
+        if not MP.MAPS[map] or not maps[map] then return end
         local list = out[map] or {}
         out[map] = list
         for _, p in ipairs(list) do
@@ -94,8 +95,10 @@ function MP.Places(e)
     end
     for map, list in pairs(e.recorded or {}) do for _, p in ipairs(list) do Add(tonumber(map), p[1], p[2]) end end
     for _, p in ipairs(e.cmangos_world or {}) do
-        local map, x, y = OnMap(p)
-        if map then Add(map, x, y) end
+        for map in pairs(maps) do
+            local x, y = OnMap(p, map)
+            if x then Add(map, x, y) end
+        end
     end
     for map, list in pairs(out) do
         table.sort(list, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
@@ -125,7 +128,8 @@ function MP.Main(args)
                     if s.type == "objective" and s.quest and not MP.INSIDE[s.quest] then
                         for _, g in pairs(facts.goals[tostring(s.quest)] or {}) do
                             for _, who in ipairs(g.who) do
-                                want[who] = true
+                                want[who] = want[who] or {}
+                                if MP.MAPS[s.map] then want[who][s.map] = true end
                                 local object = tonumber(who:match("^o:(%d+)$"))
                                 if object then things[s.quest] = object end
                             end
@@ -141,10 +145,10 @@ function MP.Main(args)
         "-- guess). Not checked in the game. Used by Engine\\Spots.lua.",
         "local _, ns = ...", "ns.Spots.Register(\"own\", {" }
     local rows, n = {}, 0
-    for who in pairs(want) do
+    for who, maps in pairs(want) do
         local kind, id = who:match("^(%a):(%d+)$")
         id = tonumber(id) * (kind == "o" and -1 or 1)
-        for map, text in pairs(MP.Places(facts.places[who] or {})) do
+        for map, text in pairs(MP.Places(facts.places[who] or {}, maps)) do
             rows[#rows + 1] = { id, map, text }
             n = n + select(2, text:gsub(";", "")) + 1
         end

@@ -46,6 +46,8 @@ end
 -- A step table is used as it is (the arrow reads map / x / y / r); others are copied and checked.
 function WP.Set(source, t)
     if source == "step" then
+        -- a step to fly: to the nearest flight master first (Engine\Flights.lua)
+        if t and ns.Flights then t = ns.Flights.Stand(t) end
         -- (2026-12-06) a train step without a trainer of its own: the arrow points at your class trainer, picked
         -- live for your class, faction and place (Engine\Trainers.lua)
         if t and ns.Trainers and ns.Trainers.Stand then t = ns.Trainers.Stand(t) end

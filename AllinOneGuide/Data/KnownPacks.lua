@@ -7,6 +7,6 @@ ns.KnownPacks = {
     folders = {
     },
     packs = {
-        ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", kind = "route", levels = { 1, 11 }, title = "Undead 1-11: Deathknell and Tirisfal" },
+        ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", kind = "route", levels = { 1, 20 }, title = "Undead 1-20: Tirisfal, Silverpine and the Barrens" },
     },
 }
