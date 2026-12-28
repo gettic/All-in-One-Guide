@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", faction = "Alliance", formatVersion = 3, id = "alliance-50-60", kind = "route", knownNodes = { 2, 4, 5, 6, 7, 12, 14, 16, 19, 26, 27, 31, 32, 37, 39, 41, 43, 45, 74, 80 }, levels = { 50, 60 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-50-60.lua at the matching GitHub tag", title = "Alliance 50-60: Un'Goro Crater to Silithus", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|To Un'Goro Crater|", "15|Un'Goro Crater: Torwa Pathfinder|", "32|Un'Goro Crater: the north|", "56|Un'Goro Crater: the west and the south|", "78|Un'Goro Crater: the crystal pylons|", "93|Azshara|", "125|Felwood: the south|", "158|Felwood: the north|", "204|Burning Steppes|", "238|Western Plaguelands|", "284|The Scarlet Crusade and Andorhal|", "319|Eastern Plaguelands|", "356|The story of Darrowshire|", "391|Felwood: Shadow Hold|", "443|Winterspring|", "492|Winterspring: Donova Snowden|", "513|Silithus|", "630|The last levels|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|To Un'Goro Crater|", "15|Un'Goro Crater: Torwa Pathfinder|", "32|Un'Goro Crater: the north|", "56|Un'Goro Crater: the west and the south|", "78|Un'Goro Crater: the crystal pylons|", "93|Azshara|", "125|Felwood: the south|", "158|Felwood: the north|", "203|Burning Steppes|", "237|Western Plaguelands|", "283|The Scarlet Crusade and Andorhal|", "317|Eastern Plaguelands|", "354|The story of Darrowshire|", "389|Felwood: Shadow Hold|", "441|Winterspring|", "490|Winterspring: Donova Snowden|", "511|Silithus|", "627|The last levels|" }, rows = {
         "a5-start|sethearth||6740|1453|60.38|75.28||Set your hearthstone to Stormwind with Innkeeper Allison. This route comes back to the trainers here several times||||cmg|confirmed=0;inn=Stormwind City;seen=2026-12",
         "a5-fly1|fly|||1434|27.53|77.78||Fly from Stormwind to Booty Bay||||own|node=19;why=The first quests are in Un'Goro Crater, across the sea",
         "a5-boat1|ride|||1434|25.9|73.1||Take the boat from Booty Bay to Ratchet||||own|leg=bootybay>ratchet;why=Un'Goro Crater is in Kalimdor",
@@ -189,7 +189,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "a5-acc-939|accept|939||1448|51.3|81.55||Use the Flute of Xavaric in your bags to start {quest}||||att|confirmed=0;from=item;minLevel=49;seen=2026-12",
         "a5-obj-939|objective|939||1448|41.2|85.9|150|Kill satyrs in the ruins until you have 5 Jadefire Felbinds||||att|confirmed=0;seen=2026-12",
         "a5-ti-939|turnin|939|9116|1448|51.3|81.55||Hand in {quest} to Eridan Bluewind||||cmg|confirmed=0;seen=2026-12",
-        "a5-lvl52|grind|||1448|41.2|85.95|60|Kill satyrs in the ruins until you are level 52||||own|level=52;why=Only if you are not level 52 yet: the next quests need it",
         "a5-way45|goto|||1440|58.1|34.1|30|Ride back to Astranaar||||own|why=The flight master there brings you to Ratchet",
         "a5-way46|goto|||1440|60.8|47.2|30|Ride back to Astranaar||||own|why=The flight master there brings you to Ratchet",
         "a5-way47|goto|||1440|57.1|55.9|30|Ride back to Astranaar||||own|why=The flight master there brings you to Ratchet",
@@ -308,7 +307,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "a5-ti-5226|turnin|5226|11053|1422|43|84.5||Hand in {quest} to High Priestess MacDonnell||||cmg|confirmed=0;seen=2026-12",
         "a5-acc-5237|accept|5237|10838|1422|42.7|84||Accept {quest} from Commander Ashlam Valorfist||||att|confirmed=0;minLevel=50;seen=2026-12",
         "a5-ti-5237|turnin|5237|10838|1422|42.7|84||Hand in {quest} to Commander Ashlam Valorfist||||cmg|confirmed=0;seen=2026-12",
-        "a5-lvl53|grind|||1422|60.9|51|60|Kill Diseased Grizzlies until you are level 53||||own|level=53;why=Only if you are not level 53 yet: the next quests need it",
         "a5-acc-4971|accept|4971|10667|1422|39.45|66.8||Accept {quest} from Chromie, upstairs in the inn of Andorhal||||att|confirmed=0;minLevel=53;seen=2026-12",
         "a5-obj-4971|objective|4971|10717|1422|49|66.8|60|Use the Temporal Displacer next to a silo and kill the Temporal Parasites that appear||||att|confirmed=0;seen=2026-12",
         "a5-ti-4971|turnin|4971|10667|1422|39.45|66.8||Hand in {quest} to Chromie||||fdb|confirmed=0;seen=2026-12",
@@ -552,7 +550,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "a5-obj-8277.2|objective|8277||1451|57.8|20.6|170|Kill Sand Skitterers and take their fangs||||att|confirmed=0;obj=2;seen=2026-12",
         "a5-obj-8277.1|objective|8277||1451|61|22.3|170|Kill Stonelash Scorpids and take their stingers||||att|confirmed=0;obj=1;seen=2026-12",
         "a5-obj-8280|objective|8280||1451|51.7|18.4|170|Kill Dredge Strikers, the worms in the sand||||att|confirmed=0;seen=2026-12",
-        "a5-lvl56|grind|||1451|51.7|18.45|60|Kill Dredge Strikers and Sand Skitterers until you are level 56||||own|level=56;why=Only if you are not level 56 yet: the next quests need it",
         "a5-ti-8280|turnin|8280|15191|1451|51.15|38.2||Hand in {quest} to Windcaller Proudhorn||||cmg|confirmed=0;seen=2026-12",
         "a5-acc-8281|accept|8281|15191|1451|51.15|38.2||Accept {quest} from Windcaller Proudhorn||||att|confirmed=0;minLevel=54;seen=2026-12",
         "a5-ti-8277|turnin|8277|15189|1451|51.65|38.65||Hand in {quest} to Beetix Ficklespragg||||cmg|confirmed=0;seen=2026-12",
