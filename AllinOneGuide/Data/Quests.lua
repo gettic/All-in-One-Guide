@@ -957,8 +957,6 @@ O[985] = { n = 2, [2167] = 1, [2324] = 2 }
 G[986] = { 3693, 3693 }
 R[986] = { lv = 10, pre = { 985 } }
 M[986] = { 2071, 2237 }
-G[990] = { 3694, 3691 }
-R[990] = { lv = 15 }
 G[991] = { 3691, 3891 }
 R[991] = { lv = 18 }
 G[993] = { 3693, 3692 }
@@ -1564,9 +1562,6 @@ G[7383] = { 3515, 3515 }
 R[7383] = { pre = { 933 } }
 G[86784] = { 1742, 265812 }
 R[86784] = { lv = 4 }
-G[90902] = { 244808, 0 }
-R[90902] = { lv = 2, r = 16, c = 2 }
-M[90902] = { 259377 }
 G[91208] = { 244808, 244808 }
 R[91208] = { lv = 4, r = 16, c = 2 }
 M[91208] = { 246143 }
@@ -2324,7 +2319,6 @@ N[3667] = "Anaya Dawnrunner"
 N[3691] = "Raene Wolfrunner"
 N[3692] = "Volcor"
 N[3693] = "Terenthis"
-N[3694] = "Sentinel Selarin"
 N[3701] = "Tharnariun Treetender"
 N[3702] = "Alanndarian Nightsong"
 N[3706] = "Tai'jin"
@@ -2504,7 +2498,6 @@ N[251507] = "Josephine Carson"
 N[257446] = "Teo Hammerstorm"
 N[258098] = "Eldrun Stormbreaker"
 N[258113] = "Ingrid Dunwald"
-N[259377] = "Injured Deathguard"
 N[265809] = "Brakk"
 N[265810] = "Kaga Wildhoof"
 N[265812] = "Eleanor Shackleton"
