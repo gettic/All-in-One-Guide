@@ -810,8 +810,6 @@ return {
                   text = "Hand in {quest} to Magmar Fellhew", src = "cmg", seen = "2026-12", confirmed = false },
                 { id = "dm-ti-2038", type = "turnin", quest = 2038, npc = 6577, map = 1432, x = 63.56, y = 47.91,
                   text = "Hand in {quest} to Bingles Blastenheimer", src = "cmg", seen = "2026-12", confirmed = false },
-                { id = "dm-lvl15", type = "grind", map = 1432, x = 66, y = 45, r = 60, level = 15, why = "Only if you are not level 15 yet: the next quests need it",
-                  text = "Kill boars and bears east of the lake until you are level 15", src = "own" },
                 { id = "dm-hearth5", type = "hearth", map = 1432, x = 35.5, y = 48.4,
                   text = "Use your hearthstone to go back to Thelsamar, or walk if it is not ready", src = "own" },
             } },

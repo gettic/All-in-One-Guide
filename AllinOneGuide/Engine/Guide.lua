@@ -139,7 +139,7 @@ function Guide:Skipped(step)
     if self.save.skips[step.id] == true then return true end
     local q = step.quest
     if q then
-        if self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return true end
+        if self:AnyDropped() and self:Dropped(q) then return true end
         if ns.QuestData and ns.QuestData.NotAvailable(q) then return true end
         if self:Held(q) then return true end
         -- v0.3 C8: a lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua)
@@ -219,7 +219,7 @@ end
 function Guide:SkipReason(step)
     if self.save.skips[step.id] == true then return "skip" end
     local q = step.quest
-    if q and self.save.notDoing and next(self.save.notDoing) and self:Dropped(q) then return "notdoing" end
+    if q and self:AnyDropped() and self:Dropped(q) then return "notdoing" end
     if q and ns.QuestData and ns.QuestData.NotAvailable(q) then return "na" end
     if q and self:Held(q) then return "notoffered" end
     if q and self:Lost(q) then return "lost" end
@@ -235,10 +235,7 @@ function Guide:Held(q, depth)
     if QG.Marked(q) then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if not GS.IsDone(p) and self:Held(p, depth + 1) then return true end
-    end
-    return false
+    return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Held(p, depth + 1) end)
 end
 
 -- A lost quest waiting for the player's "Go back / Skip it" (Engine\LostQuest.lua), or one that follows it: that one
@@ -248,10 +245,7 @@ function Guide:Lost(q, depth)
     if ns.Lost.Held(q) then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if not GS.IsDone(p) and self:Lost(p, depth + 1) then return true end
-    end
-    return false
+    return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Lost(p, depth + 1) end)
 end
 
 -- Quest giver check: quest q may be offered again. Its accept step ahead of the current step needs nothing
@@ -295,23 +289,67 @@ function Guide:PreMap()
     return map
 end
 
--- A quest is dropped when the player isn't doing it, or it follows (through `pre`) one that is dropped.
+-- True when test(p) holds for a quest in `pre` of q, or for every one of its `any` that this character can still take
+-- on this route (the others are another race's or class's).
+function Guide:FollowsOne(q, test)
+    for _, p in ipairs(self:PreMap()[q] or {}) do
+        if test(p) then return true end
+    end
+    local r = type(ns.QuestReq) == "table" and ns.QuestReq[q]
+    local hit = false
+    for _, p in ipairs(type(r) == "table" and type(r.any) == "table" and r.any or {}) do
+        if GS.IsDone(p) or GS.InLog(p) then return false end
+        for _, i in ipairs(self:AcceptsOf()[p] or {}) do
+            local a = self:Step(i)
+            if a and self:Applicable(a, true) then
+                if not test(p) then return false end
+                hit = true
+                break
+            end
+        end
+    end
+    return hit
+end
+
+-- Anything dropped or skipped by hand at all (cheap; asked before Dropped, which walks the follow-ups).
+function Guide:AnyDropped()
+    return next(self.save.skips) ~= nil or (self.save.notDoing ~= nil and next(self.save.notDoing) ~= nil)
+end
+
+-- Next pressed on every step here (`kind`: accept / turnin) that takes or hands in quest q: the player doesn't want
+-- it. Nothing is saved for this: taking the quest after all, or bringing the step back, ends it.
+function Guide:PassedByHand(q, kind)
+    local steps = self:QuestSteps()[q]
+    local skips, any = self.save.skips, false
+    for _, i in ipairs(steps and steps[kind] or {}) do
+        local s = self:Step(i)
+        if skips[s.id] == true then any = true
+        elseif self:Applicable(s, true) then return false end
+    end
+    return any
+end
+
+-- A quest is dropped when the player isn't doing it, never took it (Next on its accept step), or it follows
+-- (through `pre`) one that is dropped or was never handed in (Next on the hand-in).
 function Guide:Dropped(q, depth)
     local nd = self.save.notDoing
-    if not nd then return false end
-    if nd[q] then return true end
+    if nd and nd[q] then return true end
+    local open = not GS.InLog(q) and not GS.IsDone(q)
+    if open and self:PassedByHand(q, "accept") then return true end
     depth = depth or 0
     if depth > 10 then return false end
-    for _, p in ipairs(self:PreMap()[q] or {}) do
-        if self:Dropped(p, depth + 1) then return true end
-    end
-    return false
+    if not open and not (nd and next(nd)) then return false end
+    return self:FollowsOne(q, function(p)
+        return self:Dropped(p, depth + 1) or (open and not GS.IsDone(p) and self:PassedByHand(p, "turnin"))
+    end)
 end
 
 function Guide:NotDoing(q, on)
     if type(q) ~= "number" then return false end
     if on == false then
         if self.save.notDoing then self.save.notDoing[q] = nil end
+        -- (dropped by Next on its accept step: that step comes back too)
+        for _, i in ipairs(self:AcceptsOf()[q] or {}) do self.save.skips[self:Step(i).id] = nil end
     else
         self.save.notDoing = self.save.notDoing or {}
         self.save.notDoing[q] = true
@@ -538,9 +576,72 @@ function Guide:Done(step)
     return d == true
 end
 
+-- The furthest step the guide has shown (0: not known yet).
+function Guide:Far()
+    local id = self.save.far
+    return type(id) == "string" and self:IndexOf(self:Resolve(id)) or 0
+end
+
+-- The next stop after i that is still to do, up to the furthest step (that one when there is none).
+function Guide:NextOpen(i, far)
+    local a, c = self:Scan(), self.farSeen   -- (farSeen: only while Advance walks on, the next stop found)
+    if c and c.from and i >= c.from and i < c.to then return c.to end
+    local stop = far
+    for j = i + 1, far - 1 do
+        if a.has[j] and not a.bg[j] and not ST.Get(a.type[j]).travel then
+            local s = self:Step(j)
+            if self:Applicable(s) and not self:Skipped(s) and not self:Done(s) then stop = j break end
+        end
+    end
+    if c then c.from, c.to = i, stop end
+    return stop
+end
+
+-- A ship already taken, but the guide went back over the sea since: the next stop lies on the other side again.
+function Guide:RideAgain(step, i)
+    if step.type ~= "ride" or not self.reached[step.id] or not ns.Ride then return false end
+    local far = self:Far()
+    if i >= far then return false end
+    local a, stop = self:Scan(), self:NextOpen(i, far)
+    local dock, to, Geo = ns.Ride.Dock(step), ns.Ride.To(step), ns.Geo
+    if not (dock and to and a.map[stop] and a.x[stop]) then return false end
+    if Geo.PlayerDistance(a.map[stop], a.x[stop], a.y[stop]) or not Geo.PlayerDistance(dock.map, dock.x, dock.y)
+        or not Geo.Distance(to.map, to.x, to.y, a.map[stop], a.x[stop], a.y[stop]) then return false end
+    self.reached[step.id] = nil
+    return true
+end
+
+-- Travel from before, after the guide went back for one quest: up to the furthest step it had reached, a walk or
+-- flight only shows when something is still to do after it before that step. And a flight or hearthstone further on
+-- that takes the player there from where they are now makes the ones before it needless.
+local LONG = { fly = true, hearth = true, ride = true }
+function Guide:OldTravel(i)
+    local far = self:Far()
+    if i >= far then return false end
+    local a, stop = self:Scan(), self:NextOpen(i, far)
+    if stop == far then
+        -- nothing left before it: only a player on another continent still needs the way there
+        if not (a.map[far] and a.x[far]) or ns.Geo.PlayerDistance(a.map[far], a.x[far], a.y[far]) ~= nil then return true end
+    end
+    local between = false
+    for j = i + 1, stop - 1 do
+        if a.has[j] and not a.bg[j] then
+            if not ST.Get(a.type[j]).travel then
+                between = true
+            elseif between and LONG[a.type[j]] then
+                local s = self:Step(j)
+                if self:Applicable(s) and not self:Skipped(s) and (a.type[j] == "hearth"
+                    or (a.map[j] and ns.Geo.PlayerDistance(a.map[j], a.x[j], a.y[j]) ~= nil)) then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- A travel step whose target (leadsTo, or the next non-travel step) is already done.
 function Guide:TravelDone(step, i)
     if not ST.Get(step.type).travel then return false end
+    if self:OldTravel(i) then return true end
     local target
     if step.leadsTo then
         local j = self:IndexOf(step.leadsTo)
@@ -562,7 +663,9 @@ function Guide:TravelDone(step, i)
 end
 
 function Guide:IsStop(step, i)
-    return self:Applicable(step) and not self:Skipped(step) and not self:Done(step) and not self:TravelDone(step, i)
+    if not self:Applicable(step) or self:Skipped(step) then return false end
+    if self:Done(step) and not self:RideAgain(step, i) then return false end
+    return not self:TravelDone(step, i)
 end
 
 -- Travel side goals (hand-over): a background goal whose target is an objective step of the same quest isn't
@@ -624,11 +727,22 @@ local function QuestStep(s)
     return s.quest ~= nil and (t == "accept" or t == "turnin" or t == "objective" or t == "useitem")
 end
 
+-- An innkeeper, trainer or flight master you're standing close to, not done yet: a quest taken or handed in first at
+-- the same place doesn't move the guide past it (it never came back, and every later hearthstone step was wrong).
+Guide.HERE_NEAR = 150
+local HERE = { sethearth = true, learn = true, train = true, getfp = true }
+function Guide:HereFirst(s)
+    if not (HERE[s.type] and s.map and s.x and s.y) or s.flags.optional or self:Done(s) then return false end
+    local d = ns.Geo.PlayerDistance(s.map, s.x, s.y)
+    return d ~= nil and d <= Guide.HERE_NEAR
+end
+
 -- Is the guide waiting on a step a later done step may move it past? (also used for the engine's event wiring)
 function Guide:WatchesAhead()
     if self:Finished() then return false end
     local s = self:Step(self.pos)
     if not s or s.anyOrder then return false end
+    if not self.pinned and self:HereFirst(s) then return false end
     if self.pinned then return self.pinDone or Passable(s) end
     return Passable(s)
 end
@@ -646,6 +760,12 @@ function Guide:DoneAhead()
         a = { pos = i, id = s.id, seen = {}, items = {} }   -- items: counted item ids ahead (the engine watches them)
         self.ahead = a
     end
+    -- arrived at this step's own place: a later flight or hearthstone to the same place is done by it too,
+    -- but the stops in between (a trainer, a shop) are still to do. The guide goes on to the next one as always.
+    local landed = not QuestStep(s) and self:Done(s)
+    -- a trainer, innkeeper or flight master still to do: walking over a later "go to" spot on the way there
+    -- (the same street) doesn't move the guide past it, only a quest, a flight or a hearthstone does
+    local stop = HERE[s.type] and not s.flags.optional and not self:Done(s)
     local hit, looked = nil, 0
     for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
         local t = self:Step(j)
@@ -654,12 +774,15 @@ function Guide:DoneAhead()
             if looked > Guide.AHEAD then break end
             local quest = QuestStep(t)
             if not quest and not Passable(t) then break end   -- level / grind / unknown: the watch ends
+            if self:HereFirst(t) then break end
             if t.item then a.items[t.item] = true end
             -- (a set-hearth step ahead is never asked: "the bind changed while it showed" starts when it shows)
             if t.type ~= "sethearth" then
                 local d = self:Done(t)
-                if a.seen[j] == false and d then hit = j end
+                if a.seen[j] == false and d and (quest or not landed)
+                    and not (stop and (t.type == "goto" or t.type == "ride")) then hit = j end
                 a.seen[j] = d
+                stop = stop or (HERE[t.type] and not d)
                 if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)
             end
         end
@@ -773,6 +896,12 @@ function Guide:PickInGroup(i)
 end
 
 function Guide:Advance()
+    self.farSeen = {}
+    self:WalkOn()
+    self.farSeen = nil
+end
+
+function Guide:WalkOn()
     local n = self:Count()
     local i = self:GroupStart(self.pos)
     while i <= n do
@@ -780,7 +909,7 @@ function Guide:Advance()
         -- a step passed over only for its level comes back once the level is there (see Refresh)
         if s and LowForAccept(self, s) then
             self:LevelWait(i, s)
-        elseif s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) then
+        elseif s and s.minLevel and not self:Applicable(s) and self:UnderLevel(s) and self:Applicable(s, true) then
             self.levelWait = self.levelWait or {}
             self.levelWait[i] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then
@@ -872,7 +1001,7 @@ function Guide:ScanBehind(i)
         -- steps passed over for their level
         if s and LowForAccept(self, s) then
             self:LevelWait(j, s)
-        elseif s and s.minLevel and not self:Applicable(s) then
+        elseif s and s.minLevel and not self:Applicable(s) and self:Applicable(s, true) then
             self.levelWait = self.levelWait or {}
             self.levelWait[j] = true
         elseif s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then
@@ -881,12 +1010,12 @@ function Guide:ScanBehind(i)
     end
 end
 
--- Level fix: the `level>=N` steps from index a to b the player is still short for wait for their level, as if the
+-- Level fix: the `level>=N` steps and the quests from index a to b the player is still short for wait for their level, as if the
 -- walk had passed them (an Undo forward, a jump ahead by picking a step: the same as after a /reload).
 function Guide:ScanLevel(a, b)
     for j = math.max(a, 1), math.min(b, self:Count()) do
         local s = self:Step(j)
-        if s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then self:LevelWait(j, s) end
+        if s and (LowForAccept(self, s) or s.condAst and self:CondLevelNeed(s) and not self:Skipped(s)) then self:LevelWait(j, s) end
     end
 end
 
@@ -947,6 +1076,7 @@ function Guide:Store()
     local id = self:CurrentId()
     self.save.current = id
     self.save.pin = self.pinned and id or nil
+    if id and self.pos > self:Far() then self.save.far = id end
     -- (the last step of the route as it is now: a later version can be longer)
     local last = self:Finished() and self:Step(self:Count())
     self.save.finished = last and last.id or nil
@@ -975,7 +1105,7 @@ function Guide:Load()
         -- v0.3 B1: started at the player's level: route quests in the log come along from behind the start spot
         if self.save.startAt then self:StartBack() end
     elseif self.save.finished then
-        -- (messy-play fix) a finished route stays finished after /reload, also when it was finished by picking the
+        -- a finished route stays finished after /reload, also when it was finished by picking the
         -- last step and pressing Next (no current step is saved then)
         -- and one that has become longer since goes on after its old end (older saves hold only `true`: then the
         -- pack's `oldEnd` names it)
@@ -987,11 +1117,58 @@ function Guide:Load()
     end
 end
 
+-- What is still to do, behind the current step, for quest q: in the log its first open goal, or its hand-in once the
+-- game calls it ready; not taken, what must come before it, else its accept step. Never an optional or handed over
+-- step: those don't hold the route. -> index or nil
+function Guide:OpenBehind(q, depth)
+    if GS.IsDone(q) then return nil end
+    depth = depth or 0
+    local e, want = GS.Quest(q), "accept"
+    if e then
+        want = e.complete and "turnin" or "objective"
+    else
+        for _, p in ipairs(depth < 10 and self:PreMap()[q] or {}) do
+            local j = self:OpenBehind(p, depth + 1)
+            if j then return j end
+        end
+    end
+    local a = self:Scan()
+    for i = 1, math.min(self.pos - 1, a.count) do
+        if a.quest[i] == q and a.type[i] == want then
+            local s = self:Step(i)
+            if s and not s.flags.optional and self:IsStop(s, i) and not self:HandedOver(s) then return i end
+        end
+    end
+end
+
+-- The current step can't be done before something behind it: a hand-in with its goal still open, or a quest that
+-- follows one not handed in yet. That happens when a quest is given up and taken again further on. -> index or nil
+function Guide:NeedsBehind(s)
+    local q = s.quest
+    if not q or s.index ~= self.pos then return nil end
+    if s.type == "turnin" then
+        local e = GS.Quest(q)
+        return e and not e.complete and self:OpenBehind(q) or nil
+    elseif s.type == "accept" and not GS.InLog(q) then
+        for _, p in ipairs(self:PreMap()[q] or {}) do
+            local j = self:OpenBehind(p)
+            if j then return j end
+        end
+    end
+end
+
 -- The quest the current step needs is gone (abandoned): back to its accept step, if there is one.
-function Guide:CheckQuest()
+function Guide:CheckQuest(depth)
     self.status = nil
     local s = self:Current()
     if not s then return end
+    local behind = self:NeedsBehind(s)
+    if behind then
+        local from = self.pos
+        self.pos, self.pinned = behind, false
+        self:Rewind(from)
+        return
+    end
     local q = s.quest
     if q and (s.type == "objective" or s.type == "turnin") and not s.item and not GS.InLog(q) and not GS.IsDone(q) then
         -- v0.3 C8 lost quests (Engine\LostQuest.lua): "back" = the jump below (its quest giver is near), "held" =
@@ -1012,6 +1189,8 @@ function Guide:CheckQuest()
                     local from = self.pos
                     self.pos, self.pinned = j, false
                     self:Rewind(from)
+                    -- (that quest may need one before it: look once more from there)
+                    if (depth or 0) < 1 then self:CheckQuest(1) end
                     return
                 end
             end
@@ -1152,7 +1331,8 @@ function Guide:Skip(id)
     return true
 end
 
-function Guide:SetCurrent(id)
+-- keep (E.Auto: the guide itself goes back for a lost quest): what was done or skipped by hand since then stays so.
+function Guide:SetCurrent(id, keep)
     local i = self:IndexOf(self:Resolve(id))
     if not i then return false end
     local s = self:Step(i)
@@ -1160,7 +1340,7 @@ function Guide:SetCurrent(id)
     if self.save.done then self.save.done[s.id] = nil end
     local from = self.pos
     self.pos, self.pinned, self.pinDone = i, true, self:Done(s)
-    self:Rewind(from, true)   -- picked (or Back to) an earlier step: the guide as it is there (beta.11 fix)
+    self:Rewind(from, not keep)   -- picked (or Back to) an earlier step: the guide as it is there (beta.11 fix)
     if i > from then self:ScanLevel(from, i - 1) end   -- level fix: a jump ahead, as a /reload would see it
     self:Store()
     return true
