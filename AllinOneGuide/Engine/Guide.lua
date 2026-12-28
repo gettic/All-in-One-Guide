@@ -816,6 +816,15 @@ function Guide:DoneAhead()
     -- a trainer, innkeeper or flight master still to do: walking over a later "go to" spot on the way there
     -- (the same street) doesn't move the guide past it, only a quest, a flight or a hearthstone does
     local stop = HERE[s.type] and not s.flags.optional and not self:Done(s)
+    -- the person of the last quest step before this one: a quest they give right after a hand-in (often taken by itself)
+    -- says nothing about the trainer or flight master the guide sends the player to in between
+    local before
+    if stop then
+        for j = i - 1, math.max(1, i - Guide.AHEAD_RAW), -1 do
+            local t = self:Step(j)
+            if t and t.quest and t.npc and self:Applicable(t, true) then before = t.npc break end
+        end
+    end
     local hit, looked = nil, 0
     for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
         local t = self:Step(j)
@@ -830,7 +839,8 @@ function Guide:DoneAhead()
             if t.type ~= "sethearth" then
                 local d = self:Done(t)
                 if a.seen[j] == false and d and (quest or not landed)
-                    and not (stop and (t.type == "goto" or t.type == "ride")) then hit = j end
+                    and not (stop and (t.type == "goto" or t.type == "ride"
+                        or t.type == "accept" and before ~= nil and t.npc == before)) then hit = j end
                 a.seen[j] = d
                 stop = stop or (HERE[t.type] and not d)
                 if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)
