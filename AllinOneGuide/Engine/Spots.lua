@@ -1481,7 +1481,7 @@ end
 
 -- the line under the arrow: in a fight nothing new; all cleared: the respawn estimate; else the quest's own counter
 -- ("Scavenger Paw: 3 of 6"), never a camp number (the user, 2026-12-12); no counter known: where it leads.
--- Second return: the counter line shown under a hint that takes the counter's place (the shore, outside the circle;
+-- Second return: the counter line shown under a hint that takes the counter's place (the shore;
 -- the user, 2026-12-14: "Show both (Recommended)"), else nil
 local function Hint(st, ctr)
     local L = ns.L
@@ -1501,24 +1501,6 @@ local function Hint(st, ctr)
     -- (B13, the user: "Shore, up to 40 yd") the camp is in the water: the arrow leads to the shore beside it
     local sc = st.cur and st.spots[st.cur]
     if sc and sc.shore then return L.SPOT_SHORE, CountLine(ctr) end
-    -- (2026-12-13, the user: "On the arrow line (Recommended, player's pick)") the target camp lies outside the step's
-    -- circle: "To the next camp, outside the circle" (no compass word, no yards: the arrow and distance show them), only
-    -- while it leads there; the arrow's way line, so it shows with the guide window closed too
-    if st.outFor ~= st.cur then
-        st.outFor, st.outside = st.cur, false
-        local t, c = st.target, st.cur and st.spots[st.cur]
-        if c and t and not t.standIn and Num(t.x) and Num(t.y) then
-            local r = Num(t.r) and t.r or ns.Format.DEFAULT_RADIUS
-            local place = st.spot or { map = t.map, x = t.x, y = t.y }
-            local dmin
-            for _, s in ipairs(c.spots) do
-                local d = Yards(place, s)
-                if d and (not dmin or d < dmin) then dmin = d end
-            end
-            st.outside = dmin ~= nil and dmin > r + SP.ARRIVE
-        end
-    end
-    if st.outside then return L.SPOT_OUTSIDE, CountLine(ctr) end
     return CountLine(ctr) or L.SPOT_NEXT
 end
 

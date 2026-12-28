@@ -3,16 +3,17 @@
 -- The optional box (2026-12-06, the user's pick "Own box under the step"): every background goal ("as you go",
 -- whileUntil) and every optional step or line gets its own box under the current step, apart from the step's own
 -- goals. Per box: the header "OPTIONAL - do it at the same time", the counters (item name left, count right), the quest's
--- name with its XP, a why line worked out
+-- name with its XP (an optional quest to accept: only while its quest giver is near), a why line worked out
 -- from the data (which creatures drop the items, "Kill them as you meet them" / "Pick them up as you pass"; the
 -- step's own text when nothing is known) and a plain [Skip it] button (the same as
 -- "Not doing this quest"; undo works as usual; never a secure button, fine in combat). At most OB.MAX boxes, then
 -- "+n more optional". Small mode: one compact line per box (title, counts, Skip).
 --   ns.OptBox.Model(top, step) -> boxes, more;  ns.OptBox.Draw(row, d, h, reserve) -> h;  ns.OptBox.Hide(row)
 --   ns.OptBox.Why(q, counters, fallback), .Plural(word), .Skip(box)
--- A box: { key, quest, title, xp, why, counters = { { text, have, need, done, kind } }, texts = { ... }, skip, stepId }
+-- A box: { key, quest, title, xp, why, counters = { { text, have, need, done, kind } }, texts = { ... }, skip, stepId,
+--   also = { quests of the same name and giver } }
 local _, ns = ...
-local Th, K = ns.Theme, ns.UIKit
+local Th, K, Co = ns.Theme, ns.UIKit, ns.Compat
 local OB = { MAX = 2 }
 ns.OptBox = OB
 
@@ -166,12 +167,58 @@ end
 
 local COUNTER_TYPES = { objective = true, useitem = true }
 
+-- An optional quest to accept shows only while the player is near its quest giver, so it doesn't stay on screen
+-- after they moved on. It comes at NEAR yards and goes at FAR, so it can't flicker at the edge. No position (a cave,
+-- a loading screen): as it was. A slow ticker looks again, only while the step has such a quest.
+OB.NEAR, OB.FAR, OB.POLL = 150, 200, 2
+local near, watched = {}, nil
+
+local function NearGiver(b)
+    if not (b.map and b.x and b.y) then return true end
+    local map, x, y = ns.Geo.Player()
+    if map then
+        local yd = ns.Geo.Distance(map, x, y, b.map, b.x, b.y)
+        near[b.id] = yd ~= nil and yd <= (near[b.id] and OB.FAR or OB.NEAR)
+    end
+    return near[b.id] == true
+end
+
+local function Look()
+    for _, b in ipairs(watched or {}) do
+        local was = near[b.id] == true
+        if NearGiver(b) ~= was then return ns.UI.Refresh() end
+    end
+end
+
+local function Watch(list)
+    watched = #list > 0 and list or nil
+    if watched and not OB.ticker then
+        OB.ticker = Co.Ticker(OB.POLL, function() ns.Errors.Call("ui", Look) end)
+    elseif not watched and OB.ticker then
+        OB.ticker:Cancel()
+        OB.ticker = nil
+    end
+end
+
+-- An accept's line under the quest's name says "it", not the name again.
+local function LineText(text, title)
+    local a, z = text:find(title, 1, true)
+    return a and text:sub(1, a - 1) .. L().OPTBOX_IT .. text:sub(z + 1) or text
+end
+
+-- Two quests with the same name from the same quest giver (one follows the other) are one box.
+local function SameBox(list, box)
+    for _, o in ipairs(list) do
+        if o.accept and o.title == box.title and #o.texts == 1 and o.texts[1] == box.texts[1] then return o end
+    end
+end
+
 -- The boxes for the current step (background goals and optional steps riding along, then the First Aid tips), in
 -- route order; boxes over OB.MAX are counted in `more`. A goal whose quest isn't in the log shows nothing (it comes
 -- back when it is), like the old side lines.
 function OB.Model(top, step)
     local UI = ns.UI
-    local list, byKey = {}, {}
+    local list, byKey, givers = {}, {}, {}
     for _, b in ipairs(top:Background()) do
         if b ~= step then
             local counters
@@ -179,6 +226,10 @@ function OB.Model(top, step)
             if COUNTER_TYPES[b.type] or b.whileUntil then
                 counters = UI.SideLines(top, b, {})
                 if #counters == 0 then show = false end
+            end
+            if b.type == "accept" then
+                givers[#givers + 1] = b
+                show = NearGiver(b)
             end
             if show then
                 local key = b.quest and ("q" .. b.quest) or ("s:" .. tostring(b.id))
@@ -197,12 +248,25 @@ function OB.Model(top, step)
                     box.own[#box.own + 1] = top:Text(b)
                 elseif box.title ~= top:Text(b) then
                     -- an optional accept / turn-in / walk: its own text is the line to read
-                    box.texts[#box.texts + 1] = top:Text(b)
+                    box.accept = b.type == "accept" and b.quest ~= nil and #box.texts == 0
+                    box.texts[#box.texts + 1] = b.type == "accept" and LineText(top:Text(b), box.title) or top:Text(b)
                 end
             end
         end
     end
     -- route order (the background list keeps the order the goals came in; an Undo adds them back at its end)
+    Watch(givers)
+    local all = list
+    list = {}
+    for _, box in ipairs(all) do
+        local same = box.accept and #box.counters == 0 and #box.texts == 1 and SameBox(list, box)
+        if same then
+            same.also = same.also or {}
+            table.insert(same.also, box.quest)
+        else
+            list[#list + 1] = box
+        end
+    end
     for i, box in ipairs(list) do box.n = i end
     table.sort(list, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.n < b.n end)
     for _, box in ipairs(list) do
@@ -241,7 +305,16 @@ end
 function OB.Skip(box)
     if type(box) ~= "table" then return false end
     local E = ns.Engine
-    if box.skip == "quest" and box.quest then return E.NotDoing(box.quest) end
+    if box.skip == "quest" and box.quest then
+        local done = E.NotDoing(box.quest)
+        -- the other quests in this box go with it; one Undo brings them all back (the first one's snapshot)
+        for _, q in ipairs(box.also or {}) do
+            local last = E.undo[#E.undo]
+            E.NotDoing(q)
+            if done and E.undo[#E.undo] ~= last then table.remove(E.undo) end
+        end
+        return done
+    end
     if box.skip == "firstaid" then
         ns.Settings.Set("firstAidSteps", false)
         if ns.FirstAid and ns.FirstAid.Update then ns.FirstAid.Update() end

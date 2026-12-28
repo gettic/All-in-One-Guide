@@ -224,6 +224,7 @@ ns.Locale.Add("enUS", {
     OPTBOX_DROP = "{mobs} drop {items}",          -- "scavengers drop paws" (the why line; plural words)
     OPTBOX_FROM = "{items}: dropped by {mobs}.",
     OPTBOX_AND = "and",
+    OPTBOX_IT = "it",                             -- "Accept it from Calvin Montague" (the name is on the line above)
     OPTBOX_KILL = "Kill them as you meet them.",
     OPTBOX_PICK = "Pick them up as you pass.",
     UNDER_XP = "at {have}/{need} XP",             -- right side of a step waiting for the next level
@@ -375,11 +376,9 @@ ns.Locale.Add("enUS", {
     -- (2026-12-12 live spot plan; the user: "Plan <=8, show quest count") under the arrow on a spawn spot hunt: the
     -- quest's own counter, never a spot number. {what} = the game's objective text ("Scavenger Paw"), {have} / {need}
     -- its count; SPOT_COUNT_PLAIN when the game gives no text; SPOT_NEXT when no counter is known yet
-    SPOT_COUNT = "{what}: {have} of {need}",
+    SPOT_COUNT = "{what} {have}/{need}",
     SPOT_COUNT_PLAIN = "{have} of {need} done",
     SPOT_NEXT = "To the next spawn spot",
-    -- (2026-12-13, the user: "On the arrow line") the hunt leads to a camp outside the step's circle
-    SPOT_OUTSIDE = "To the next camp, outside the circle",
     -- (B13, 2026-12-14, the user: "Shore, up to 40 yd") the camp is in the water: the arrow leads to the shore next to it
     SPOT_SHORE = "Pull from the shore",
     VIA_KIND_STAIRS = "Take the stairs",
