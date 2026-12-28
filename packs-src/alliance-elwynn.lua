@@ -188,7 +188,7 @@ return {
                 { id = "ew-obj-62", type = "objective", quest = 62, map = 1429, x = 40.8, y = 79.6, r = 30,
                   text = "Go deep into the Fargodeep Mine until you have scouted it", src = "att", seen = "2026-12", confirmed = false },
                 { id = "ew-obj-87", type = "objective", quest = 87, npc = 327, map = 1429, x = 41.7, y = 78, r = 15,
-                  text = "Kill Goldtooth in the lower part of the mine and take Bernice's Necklace", src = "att", seen = "2026-12", confirmed = false },
+                  text = "Kill Goldtooth in the lower part of the mine and take Bernice's Necklace. He is level 8, so fight him alone and with full health", src = "att", seen = "2026-12", confirmed = false },
                 { id = "ew-obj-60", type = "objective", quest = 60, map = 1429, x = 40.8, y = 79.6, r = 60,
                   text = "Collect Large Candles from the kobolds", src = "att", seen = "2026-12", confirmed = false },
                 { id = "ew-obj-47", type = "objective", quest = 47, map = 1429, x = 40.8, y = 79.6, r = 60,
