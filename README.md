@@ -2,11 +2,11 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.33.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.34.
 
 ## What you get now
 
-**A starting route for almost every race, each for every class.** "Undead 1-20: Tirisfal, Silverpine and the Barrens", "Orc and Troll 1-17: Durotar and the Barrens", "Human 1-11: Elwynn Forest", "Dwarf and Gnome 1-11: Dun Morogh" and "Night Elf 1-11: Teldrassil and Darnassus" all go from the first second in the game. The other races come next. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
+**A starting route for every race except the Skyborne, each for every class.** "Undead 1-20: Tirisfal, Silverpine and the Barrens", "Orc and Troll 1-17: Durotar and the Barrens", "Tauren 1-18: Mulgore and the Barrens", "Human 1-11: Elwynn Forest" (then "Alliance 11-20: Westfall, Redridge and Duskwood"), "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan" and "Night Elf 1-19: Teldrassil and Darkshore" all go from the first second in the game. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
 - **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
 - **Doors, stairs and caves:** the arrow leads through the door and up or down the stairs. Where the way in isn't known well enough, it leads near it and says "Look for the way in" or "Look for the stairs".

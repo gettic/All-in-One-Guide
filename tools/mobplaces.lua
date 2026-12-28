@@ -16,13 +16,15 @@ local MP = {
         [1411] = { 1, -1717, 1808, -7250, -1962 }, [1412] = { 1, -3835, 267, -3675, 2479 },
         [1426] = { 0, -7160, -3877, -3123, 1802 }, [1429] = { 0, -10254, -7940, -1935, 1535 },
         [1432] = { 0, -6327, -4488, -4752, -1994 }, [1436] = { 0, -11733, -9400, -483, 3017 },
-        [1438] = { 1, 8438, 11831, -1277, 3815 }, [1439] = { 1, 3967, 8333, -3608, 2942 } },
+        [1438] = { 1, 8438, 11831, -1277, 3815 }, [1439] = { 1, 3967, 8333, -3608, 2942 },
+        [1431] = { 0, -11517, -9717, -1867, 833 }, [1433] = { 0, -10023, -8575, -3852, -1681 }, [1440] = { 1, 829, 4673, -4067, 1700 } },
     -- goals under the ground or inside: the arrow keeps to the step's own place there, never from mob to mob through walls
     INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
         [425] = true, [435] = true, [863] = true, [452] = true, [6394] = true, [1516] = true, [794] = true,
         [827] = true, [5726] = true, [21] = true, [47] = true, [60] = true, [62] = true, [76] = true,
         [83] = true, [87] = true, [218] = true, [287] = true, [312] = true, [313] = true, [433] = true, [1599] = true,
-        [483] = true, [916] = true, [917] = true, [932] = true, [2438] = true, [2541] = true, [2561] = true, [4161] = true },
+        [483] = true, [916] = true, [917] = true, [932] = true, [2438] = true, [2541] = true, [2561] = true, [4161] = true,
+        [307] = true, [765] = true, [947] = true, [966] = true, [1008] = true, [1525] = true, [2139] = true },
     RESPAWN = 30,   -- tens of seconds: the facts don't have it
     SAME = 0.2,     -- percent: the same place twice
 }
