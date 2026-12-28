@@ -5,7 +5,7 @@
 -- metatable, so only values the player changed are written to the save.
 --   key, scope ("account" | "char"), kind ("bool" | "number" | "choice"), default, min / max / step / choices,
 --   export (may go into a settings export later; never for personal things)
---   v0.2 M4: page ("general" | "window" | "arrow" | "map" | "steps" | "advanced"; nil = not on a settings page;
+--   v0.2 M4: page ("general" | "window" | "arrow" | "map" | "steps" | "automation" | "advanced"; nil = not on a settings page;
 --   the pages are the main window's Settings group, UI\HubSettings.lua),
 --   label / tip (locale keys; default "SET_<KEY>" / "SETTIP_<KEY>"; the panel adds the default to the tip),
 --   combat (true = only changed out of combat: the change waits for the combat queue),
@@ -15,7 +15,7 @@ local _, ns = ...
 local S = {}
 ns.Settings = S
 
-S.PAGES = { "general", "window", "arrow", "map", "steps", "advanced" }
+S.PAGES = { "general", "window", "arrow", "map", "steps", "automation", "advanced" }
 
 S.schema = {
     { key = "lang", scope = "account", kind = "choice", default = "auto", choices = { "auto", "en", "da" }, export = true,
@@ -58,6 +58,12 @@ S.schema = {
     -- play opens the next one by itself (Engine.Chain, undo-able; LoadAddOn only for an enabled pack, out of combat,
     -- never EnableAddOn without a click) (part B)
     { key = "autoNextGuide", scope = "char", kind = "bool", default = true, export = true, page = "steps" },
+
+    -- 0.3.5 automatic things (Engine\AutoQuest.lua). Always off by default, per character, and never in an export,
+    -- profile or preset: only the player's own tick turns one on
+    { key = "autoAccept", scope = "char", kind = "bool", default = false, export = false, page = "automation" },
+    { key = "autoTurnin", scope = "char", kind = "bool", default = false, export = false, page = "automation" },
+    { key = "autoAllQuests", scope = "char", kind = "bool", default = false, export = false, page = "automation" },
 
     { key = "locked", scope = "char", kind = "bool", default = false, export = true, page = "window" },
     { key = "small", scope = "char", kind = "bool", default = false, export = true, page = "window" },

@@ -13,6 +13,7 @@ return {
     kind = "route",
     faction = "Horde",
     levels = { 1, 20 },
+    joins = { pack = "horde-20-30", step = "h2-acc-5679" },
     conditions = "faction=Horde",
     entry = "race=Scourge",
     formatVersion = 3, minFormat = 1,

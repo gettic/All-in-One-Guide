@@ -13,6 +13,7 @@ return {
     kind = "route",
     faction = "Horde",
     levels = { 1, 17 },
+    joins = { pack = "horde-20-30", step = "h2-g-acc-1959" },
     conditions = "faction=Horde",
     entry = "race=Orc,Troll",
     formatVersion = 3, minFormat = 1,

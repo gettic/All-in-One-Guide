@@ -13,6 +13,7 @@ return {
     kind = "route",
     faction = "Alliance",
     levels = { 1, 19 },
+    joins = { pack = "alliance-duskwood", step = "dw-acc-1070n" },
     conditions = "faction=Alliance",
     entry = "race=NightElf",
     knownNodes = { 26, 27 },

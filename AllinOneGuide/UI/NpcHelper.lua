@@ -10,7 +10,7 @@
 -- misses rows the ScrollBox makes on scroll). Our state sits in weak-key tables, never in Blizzard's frames;
 -- our tag / line are our own frames parented to Blizzard's rows / the accept panel.
 --   ns.NpcHelper.Mode()                  "off" / "mark" / "dim"
---   ns.NpcHelper.Answer(q, kind)         kind "available" / "active" -> { state, n, xp, guide, why } or nil
+--   ns.NpcHelper.Answer(q, kind)         kind "available" / "active" -> { state, n, xp, guide, why, optional } or nil
 --   ns.NpcHelper.Hook()                  at Login: the gossip, greeting and accept-window hooks
 local _, ns = ...
 local Co, K, Th = ns.Compat, ns.UIKit, ns.Theme
@@ -125,7 +125,8 @@ function NT.Answer(q, kind)
     for _, gd in ipairs(chain) do
         local st, v = InGuide(gd, q, kind)
         if st == "route" then
-            a = { state = kind == "active" and "turnin" or "route", n = Number(gd, v), xp = XpOf(gd, q) }
+            a = { state = kind == "active" and "turnin" or "route", n = Number(gd, v), xp = XpOf(gd, q),
+                optional = gd:Step(v).flags.optional == true or nil }
             break
         elseif st == "skipped" and not skipped then
             skipped = { state = "skipped", why = v }

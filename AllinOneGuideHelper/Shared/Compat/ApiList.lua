@@ -122,6 +122,10 @@ ns.ApiList = {
     { id = "Minimap", path = "Minimap", feature = "minimappins", kind = "table", src = "xml Blizzard_Minimap\\Mainline\\Minimap.xml" },
     { id = "MinimapRadius", path = "C_Minimap.GetViewRadius", feature = "minimappins", kind = "function", src = "doc MinimapDocumentation" },
     { id = "CVarBool", path = "C_CVar.GetCVarBool", kind = "function", src = "doc CVarDocumentation" },
+    -- the welcome page's game settings (UI\Welcome.lua): read, and changed only by the player's own tick
+    { id = "GetCVar", path = "C_CVar.GetCVar", kind = "function", src = "doc CVarDocumentation" },
+    { id = "GetCVarDefault", path = "C_CVar.GetCVarDefault", kind = "function", src = "doc CVarDocumentation" },
+    { id = "SetCVar", path = "C_CVar.SetCVar", kind = "function", src = "doc CVarDocumentation" },
     { id = "MapInfo", path = "C_Map.GetMapInfo", kind = "function", src = "doc MapDocumentation" },
     { id = "QuestLink", path = "GetQuestLink", kind = "function", src = "xml Blizzard_ChatFrameBase\\Shared\\ChatFrameUtil.lua (not in the docs)" },
     { id = "ChatInsertLink", path = "ChatFrameUtil.InsertLink", kind = "function", src = "xml Blizzard_ChatFrameBase\\Mainline\\ChatFrameUtilOverrides.lua" },
@@ -268,6 +272,12 @@ ns.ApiList = {
     { id = "QuestID", path = "GetQuestID", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:48 (not in the docs)" },
     { id = "ActiveQuestID", path = "GetActiveQuestID", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:362 (not in the docs)" },
     { id = "AvailQuestInfo", path = "GetAvailableQuestInfo", feature = "npchelper", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua:393 (5th return = questID; not in the docs)" },
+    -- Automatic quests (Engine\AutoQuest.lua; the calls that do something are looked up there, when used)
+    { id = "ActiveTitle", path = "GetActiveTitle", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (2nd = complete; not in the docs)" },
+    { id = "QuestCompletable", path = "IsQuestCompletable", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (not in the docs)" },
+    { id = "QuestMoney", path = "GetQuestMoneyToGet", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (what a hand-in costs; not in the docs)" },
+    { id = "QuestAutoTaken", path = "QuestGetAutoAccept", kind = "function", src = "xml Blizzard_UIPanels_Game\\Mainline\\QuestFrame.lua (the game took it already; not in the docs)" },
+    { id = "DebugStack", path = "debugstack", kind = "function", src = "global (which addon folder a quest call came from)" },
     { id = "ScrollInitCb", path = "ScrollUtil.AddInitializedFrameCallback", kind = "function", src = "xml Blizzard_SharedXML\\Shared\\Scroll\\ScrollUtil.lua:21 (callbacks run through secureexecuterange)" },
     { id = "GossipAvail", path = "C_GossipInfo.GetAvailableQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:33 (self-check only)" },
     { id = "GossipActive", path = "C_GossipInfo.GetActiveQuests", kind = "function", src = "doc GossipInfoDocumentation.lua:24 (self-check, quest giver check)" },

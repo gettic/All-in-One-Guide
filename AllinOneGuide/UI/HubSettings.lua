@@ -80,18 +80,32 @@ end
 HS.HELP_GAP = 4
 HS.Row = Row   -- (basics batch: the settings search page shows the real controls)
 
-local function ResetRow(parent, y, label, fn)
+local function ResetRow(parent, y, label, fn, button)
     local t = K.Text(parent, "step", "text")
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(y + 6))
     t:SetText(label)
-    local b = K.Button(parent, L().SET_RESET_BUTTON, fn, { feature = "hub" })
+    local b = K.Button(parent, button or L().SET_RESET_BUTTON, fn, { feature = "hub" })
     b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -y)
     t:SetPoint("RIGHT", b, "LEFT", -8, 0)
     return b, (b:GetHeight() or 24) + 8
 end
 
+-- The Automation page's first lines: the rules for everything on it, and another addon that does the same.
+local function AutoTop(parent, width)
+    local rules = HelpLine(parent, width, L().AUTO_RULES)
+    rules:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    local y = math.max(Th.LineHeight("goal"), rules:GetStringHeight() or 0) + 10
+    local text = ns.AutoQuest and ns.AutoQuest.OtherText()
+    if not text then return y end
+    local other = HelpLine(parent, width, text)
+    K.Color(other, "accentText")
+    other:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
+    return y + math.max(Th.LineHeight("goal"), other:GetStringHeight() or 0) + 10
+end
+
 function HS.Build(page, parent, width)
     local y = 0
+    if page == "automation" then y = AutoTop(parent, width) end
     for _, d in ipairs(ns.Settings.Page(page)) do y = y + Row(parent, width, y, d) end
     -- a hair line, then the reset row(s)
     local line = K.Fill(parent, "ARTWORK", "divider")
@@ -100,10 +114,12 @@ function HS.Build(page, parent, width)
     line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -y)
     y = y + 8
     local resets = {}
-    local b, h = ResetRow(parent, y, L().SET_RESET_PAGE, function()
+    -- (every automatic thing is off by default, so that page's reset is its one "all off" switch)
+    local auto = page == "automation"
+    local b, h = ResetRow(parent, y, auto and L().AUTO_ALL_OFF or L().SET_RESET_PAGE, function()
         ns.Settings.ResetPage(page)
         HS.Refresh(page)
-    end)
+    end, auto and L().AUTO_ALL_OFF_BUTTON or nil)
     resets[1] = b
     y = y + h
     if page == "advanced" then
@@ -113,8 +129,26 @@ function HS.Build(page, parent, width)
         resets[2] = b
         y = y + h
     end
+    if page == "general" and ns.Welcome then
+        b, h = ResetRow(parent, y, L().WELCOME_ROW, function()
+            ns.Hub.Close()
+            ns.Welcome.Open()
+        end, L().WELCOME_OPEN)
+        resets[2] = b
+        y = y + h
+    end
     HS.resets[page] = resets
     return y + 4
+end
+
+-- A page whose lines changed (not only its values) is made again.
+function HS.Remake(page)
+    local Hub = ns.Hub
+    local p = Hub.pages["set." .. page]
+    if not (p and p.child) then return end
+    p.child:Hide()
+    p.child, p.height = nil, nil
+    if Hub.frame:IsShown() and Hub.current == "set." .. page then Hub.Show(Hub.current, true) end
 end
 
 -- Every control on a page shows its saved value again.

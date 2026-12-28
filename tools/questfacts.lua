@@ -29,6 +29,7 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
         "eastern kingdoms/blackrock mountain.lua", "kalimdor/azshara.lua", "kalimdor/felwood.lua",
         "kalimdor/un'goro crater.lua", "kalimdor/silithus.lua", "kalimdor/winterspring.lua",
         "kalimdor/mount hyjal.lua", "kalimdor/timbermaw hold.lua",
+        "../dungeons & raids/zul'farrak.lua",
         "zephras isle.lua" },
     MAPS = { TIRISFAL_GLADES = 1420, SILVERPINE_FOREST = 1421, UNDERCITY = 1458, EASTERN_KINGDOMS = 1415,
         THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411, MULGORE = 1412,
@@ -40,20 +41,22 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
         STONETALON_MOUNTAINS = 1442, THOUSAND_NEEDLES = 1441, DESOLACE = 1443, DUSTWALLOW_MARSH = 1445, FERALAS = 1444,
         TANARIS = 1446, RIVERGLADES = 2548, SHENDRALAS = 2652, BURNING_STEPPES = 1428,
         WESTERN_PLAGUELANDS = 1422, EASTERN_PLAGUELANDS = 1423, DEADWIND_PASS = 1430, AZSHARA = 1447, FELWOOD = 1448,
-        UNGORO_CRATER = 1449, SILITHUS = 1451, WINTERSPRING = 1452 },
+        MOUNT_HYJAL = 2482, UNGORO_CRATER = 1449, SILITHUS = 1451, WINTERSPRING = 1452 },
     -- bits as Engine\QuestGiver.lua reads them
     RACES = { HUMAN = 1, ORC = 2, DWARF = 4, NIGHTELF = 8, UNDEAD = 16, TAUREN = 32, GNOME = 64, TROLL = 128 },
     CLASSES = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
         DRUID = 1024 },
     -- "comes first" entries that can't be right:
     -- Rediscovering the Light is a level 2 quest after a level 8 one
-    NO_PRE = { [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
+    NO_PRE = { [1093] = true, [455] = true, [305] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
         [729] = true, [982] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough
-    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true, [413] = true, [1678] = true,
+    ANY = { [6761] = true, [3444] = true, [3761] = true, [4496] = true, [8421] = true, [8412] = true, [5096] = true, [1123] = true, [1124] = true, [6383] = true, [1530] = true, [1508] = true, [2460] = true, [95288] = true, [1799] = true, [322] = true, [1649] = true, [5092] = true, [5149] = true, [8280] = true, [5244] = true, [4490] = true,
+        [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true, [413] = true, [1678] = true,
         [1683] = true, [5921] = true, [5929] = true, [1641] = true, [2281] = true, [1645] = true, [6061] = true, [5922] = true,
-        [5930] = true },
+        [5930] = true, [92515] = true, [92516] = true, [92517] = true, [92553] = true, [93318] = true, [93319] = true,
+        [93951] = true },
 }
 
 local function Named(k) return "=" .. k end

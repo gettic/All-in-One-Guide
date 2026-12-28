@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
-## Version: 0.3.1-beta.36
+## Version: 0.3.1-beta.37
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -72,6 +72,7 @@ Engine\Trainers.lua
 Engine\Training.lua
 Engine\BagQuests.lua
 Engine\QuestGiver.lua
+Engine\AutoQuest.lua
 Engine\LostQuest.lua
 Engine\StartAt.lua
 Engine\FirstAid.lua
@@ -120,6 +121,7 @@ UI\HubSettings.lua
 UI\HubSearch.lua
 UI\HubReport.lua
 UI\HubAbout.lua
+UI\Welcome.lua
 UI\HubData.lua
 UI\HubBag.lua
 UI\NpcHelper.lua
@@ -130,9 +132,19 @@ Dev\RouteRec.lua
 Routes\HordeUndead.lua
 Routes\HordeDurotar.lua
 Routes\HordeMulgore.lua
+Routes\HordeZephras.lua
+Routes\Horde2030.lua
+Routes\Horde3040.lua
+Routes\Horde4050.lua
+Routes\Horde5060.lua
 Routes\AllianceElwynn.lua
 Routes\AllianceWestfall.lua
+Routes\AllianceZephras.lua
 Routes\AllianceDunMorogh.lua
 Routes\AllianceTeldrassil.lua
+Routes\AllianceDuskwood.lua
+Routes\AllianceStranglethorn.lua
+Routes\AllianceTanaris.lua
+Routes\Alliance5060.lua
 SelfTest\SelfTest.lua
 Core\Boot.lua
