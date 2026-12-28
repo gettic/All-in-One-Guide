@@ -25,6 +25,7 @@ local R = {
     STUCK = 2, STUCK_YARDS = 3,   -- seconds of running on the same few yards: against a wall
     SHUT = 40,      -- seconds a way is not tried again after that
     SLIDE = 4,      -- yards the arrow's aim moves along the way for each yard you walk
+    HERE = 1.5,     -- yards from a corner: you are there
     CLOSE = 5,      -- yards the aim is away from you at least
     UNKNOWN = 1.2,  -- a yard where nothing is known counts as so many
     HURRY = 1.1,    -- how much the search prefers squares nearer to the place
@@ -336,6 +337,11 @@ local function Sight(g, list, l, a, b, wx, wy, moved, fresh)
         seen = l.seen
     else
         l.lost = 0
+    end
+    -- (you are at it, and the next one isn't in sight: on to that one all the same, never to the spot where you stand)
+    if seen < #way and Dist(wx, wy, way[seen][1], way[seen][2]) < R.HERE then
+        seen = seen + 1
+        l.to = nil
     end
     l.at, l.seen = best, seen
     -- the place pointed at slides along the way, a few yards for each yard you walk, and never jumps to a new corner
