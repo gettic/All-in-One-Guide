@@ -225,8 +225,6 @@ G[182] = { 786, 786 }
 M[182] = { 706 }
 G[183] = { 714, 714 }
 M[183] = { 708 }
-G[199] = { -257, 1093 }
-R[199] = { lv = 16, pre = { 250 } }
 G[217] = { 1092, 1092 }
 R[217] = { lv = 10, pre = { 263, 267 } }
 M[217] = { 1205, 1206, 1207 }
@@ -263,12 +261,6 @@ G[246] = { 1070, 1070 }
 R[246] = { lv = 11, pre = { 244 } }
 M[246] = { 423, 424 }
 O[246] = { n = 2, [423] = 1, [424] = 2 }
-G[250] = { 1093, 0 }
-R[250] = { lv = 16 }
-G[255] = { 1139, 1139 }
-R[255] = { lv = 15 }
-M[255] = { 1178, 1180, 1179 }
-O[255] = { n = 3, [1178] = 1, [1180] = 2, [1179] = 3 }
 G[257] = { 1187, 1187 }
 R[257] = { lv = 11 }
 M[257] = { 1194 }
@@ -1101,6 +1093,8 @@ R[1688] = { lv = 10, r = 65, c = 256, any = { 1685, 1715 } }
 M[1688] = { 881 }
 G[1689] = { 6122, 6122 }
 R[1689] = { lv = 10, r = 65, c = 256, pre = { 1688 } }
+G[1715] = { 6120, 6122 }
+R[1715] = { lv = 10, r = 65, c = 256 }
 G[1778] = { 6175, 6179 }
 R[1778] = { lv = 12, r = 4, c = 2, pre = { 1648 } }
 G[1779] = { 6179, 6178 }
@@ -1434,6 +1428,8 @@ G[5627] = { 11401, 11401 }
 R[5627] = { lv = 10, r = 8, c = 16, any = { 5628, 5629, 5630, 5631, 5632, 5633 } }
 G[5629] = { 3600, 11401 }
 R[5629] = { lv = 10, r = 8, c = 16 }
+G[5639] = { 11406, 376 }
+R[5639] = { lv = 10, r = 4, c = 16 }
 G[5648] = { 3706, 3706 }
 R[5648] = { lv = 5, r = 128, c = 16, pre = { 5649 } }
 G[5649] = { 3707, 3706 }
@@ -1799,7 +1795,6 @@ N[1089] = "Mountaineer Cobbleflint"
 N[1090] = "Mountaineer Wallbang"
 N[1091] = "Mountaineer Gravelgaw"
 N[1092] = "Captain Rugelfuss"
-N[1093] = "Chief Engineer Hinderweir VII"
 N[1105] = "Jern Hornhelm"
 N[1115] = "Rockjaw Skullthumper"
 N[1117] = "Rockjaw Bonesnapper"
@@ -1811,7 +1806,6 @@ N[1128] = "Young Black Bear"
 N[1134] = "Young Wendigo"
 N[1135] = "Wendigo"
 N[1137] = "Edan the Howler"
-N[1139] = "Magistrate Bluntnose"
 N[1154] = "Marek Ironheart"
 N[1161] = "Stonesplinter Trogg"
 N[1162] = "Stonesplinter Scout"
@@ -1826,9 +1820,6 @@ N[1174] = "Tunnel Rat Geomancer"
 N[1175] = "Tunnel Rat Digger"
 N[1176] = "Tunnel Rat Forager"
 N[1177] = "Tunnel Rat Surveyor"
-N[1178] = "Mo'grosh Ogre"
-N[1179] = "Mo'grosh Enforcer"
-N[1180] = "Mo'grosh Brute"
 N[1187] = "Daryl the Youngling"
 N[1192] = "Elder Mountain Boar"
 N[1194] = "Mountain Buzzard"
@@ -2403,6 +2394,7 @@ N[6090] = "Bartleby"
 N[6093] = "Dead-Tooth Jack"
 N[6113] = "Vejrek"
 N[6114] = "Muren Stormpike"
+N[6120] = "Lago Blackwrench"
 N[6121] = "Remen Marcot"
 N[6122] = "Gakin the Darkbinder"
 N[6123] = "Dark Iron Spy"
@@ -2474,6 +2466,7 @@ N[11049] = "Rhiannon Davis"
 N[11218] = "Kerlonian Evershade"
 N[11378] = "Foreman Thazz'ril"
 N[11401] = "Priestess Alathea"
+N[11406] = "High Priest Rohan"
 N[11711] = "Sentinel Aynasha"
 N[11800] = "Silva Fil'naveth"
 N[11802] = "Dendrite Starblaze"

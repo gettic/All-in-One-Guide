@@ -87,7 +87,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ew-ti-84|turnin|84|247|1429|43.1|85.7||Hand in {quest} to Billy Maclure||||cmg|confirmed=0;seen=2026-12",
         "ew-acc-87|accept|87|247|1429|43.1|85.7||Accept {quest} from Billy Maclure||||att|confirmed=0;minLevel=5;seen=2026-12",
         "ew-obj-62|objective|62||1429|40.8|79.6|30|Go deep into the Fargodeep Mine until you have scouted it||||att|confirmed=0;seen=2026-12",
-        "ew-obj-87|objective|87|327|1429|41.7|78|15|Kill Goldtooth in the lower part of the mine and take Bernice's Necklace||||att|confirmed=0;seen=2026-12",
+        "ew-obj-87|objective|87|327|1429|41.7|78|15|Kill Goldtooth in the lower part of the mine and take Bernice's Necklace. He is level 8, so fight him alone and with full health||||att|confirmed=0;seen=2026-12",
         "ew-obj-60|objective|60||1429|40.8|79.6|60|Collect Large Candles from the kobolds||||att|confirmed=0;seen=2026-12",
         "ew-obj-47|objective|47||1429|40.8|79.6|60|Collect Gold Dust from the kobolds||||att|confirmed=0;seen=2026-12",
         "ew-lvl6|grind|||1429|40.8|79.6|60|Kill kobolds in the mine until you are level 6||||own|level=6;why=Only if you are not level 6 yet: the next quests need it",
