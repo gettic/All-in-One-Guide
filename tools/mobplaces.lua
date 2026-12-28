@@ -118,7 +118,19 @@ function MP.Places(e, maps)
     return out
 end
 
+-- text without the places in left ("x,y;..."): those under a roof, where the arrow would point at a wall
+function MP.Outside(text, left)
+    if not left then return text end
+    local out, skip = {}, {}
+    for p in left:gmatch("[^;]+") do skip[p] = true end
+    for p in text:gmatch("[^;]+") do
+        if not skip[p:match("^%d+,%d+")] then out[#out + 1] = p end
+    end
+    return table.concat(out, ";")
+end
+
 function MP.Main(args)
+    local roofed = dofile("tools/data/roofed.lua")
     local out, files = "AllinOneGuide/Data/MobPlaces.lua", {}
     local i = 1
     while args[i] do
@@ -156,8 +168,11 @@ function MP.Main(args)
         local kind, id = who:match("^(%a):(%d+)$")
         id = tonumber(id) * (kind == "o" and -1 or 1)
         for map, text in pairs(MP.Places(facts.places[who] or {}, maps)) do
-            rows[#rows + 1] = { id, map, text }
-            n = n + select(2, text:gsub(";", "")) + 1
+            text = MP.Outside(text, roofed[("%d@%d"):format(id, map)])
+            if text ~= "" then
+                rows[#rows + 1] = { id, map, text }
+                n = n + select(2, text:gsub(";", "")) + 1
+            end
         end
     end
     table.sort(rows, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
