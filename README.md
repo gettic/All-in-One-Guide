@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.25.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.26.
 
 ## What you get now
 
@@ -234,7 +234,7 @@ The skill caps and costs are not yet checked on WoW Forever. The guide never cra
 
 ## Install
 
-Put the `AllinOneGuide` folder in your AddOns folder, or use the Addon Manager. The old route addons (`AllinOneGuide_Alliance` and `AllinOneGuide_Horde`) are no longer used and can be deleted.
+Put the `AllinOneGuide` folder in your AddOns folder, or use the Addon Manager. Our own routes are inside it. The old route addons (`AllinOneGuide_Alliance` and `AllinOneGuide_Horde`) are not updated anymore: if you have them, their routes keep working, and you can delete them if you don't use them.
 
 The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
@@ -397,7 +397,7 @@ Reports you press **Send** on are different: they become public issues (see [Rep
 | `art-src\` | Scripts that draw the addon's own art (`MANIFEST.md` lists it) |
 | `.github\ISSUE_TEMPLATE\` | The bug report and mistake report forms |
 
-- **Build a pack:** edit a file in `packs-src\`, then run `powershell -NoProfile -File tools\build.ps1`. It needs LuaJIT (`luajit` on the PATH, or `-LuaJit <path>`). The checker runs first, then the compiled files are written to the `Routes\` folder of the route addon that lists the pack. That list is `tools\data\pack-folders.lua`; a pack not listed there doesn't ship. The build also writes the route addons' `.toc` files and `AllinOneGuide\Data\KnownPacks.lua`. `-Check` writes nothing and fails if a generated file is out of date.
+- **Build a pack:** edit a file in `packs-src\`, then run `powershell -NoProfile -File tools\build.ps1`. It needs LuaJIT (`luajit` on the PATH, or `-LuaJit <path>`). The checker runs first, then the compiled files are written to the guide's own `Routes\` folder, or to a route addon of its own. That list is `tools\data\pack-folders.lua`; a pack not listed there doesn't ship. The build also writes the `.toc` files of such route addons and `AllinOneGuide\Data\KnownPacks.lua`. `-Check` writes nothing and fails if a generated file is out of date.
 - **Checks:** the Lua is checked with luacheck, and the addon is run against a fake game world in offline test scenarios. Both are kept by the maintainer and are not in this repo.
 - **Pack format:** guide pack format 2 is in `packs-src\FORMAT.md`. Conditions can test bag items (`item=<id>`, only on optional steps) and First Aid skill (`skill=firstaid>=50`). `tools\packcheck.lua` also warns about route mistakes (turn-in before accept, full log, hearth before setting it, the same dungeon too often). `tools\textlint.lua` checks our own texts (length, banned words, signs of copied text); a pack can set `strict = true` to make its findings errors.
 - **Trial build:** `tools\build.lua --out <folder>` builds to another folder and puts every folder under it and skips packs not listed in `pack-folders.lua`. `--all` builds them too.

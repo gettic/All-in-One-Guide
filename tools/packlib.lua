@@ -494,7 +494,7 @@ function Lib.PackToc(f, interface, files, packIds)
 end
 
 -- AllinOneGuide\Data\KnownPacks.lua: what the guide knows about the shipped packs without loading their folders
--- (which folder, title, faction, levels, entry, joins). entries = { { id, folder, header } } in build order.
+-- (which folder - none = the guide's own -, title, faction, levels, entry, joins). entries = { { id, folder, header } } in build order.
 local KNOWN_KEYS = { "title", "da", "faction", "levels", "entry", "conditions", "joins", "kind" }
 function Lib.KnownPacks(folders, entries)
     local L = {
@@ -506,9 +506,9 @@ function Lib.KnownPacks(folders, entries)
         "ns.KnownPacks = {",
         "    folders = {",
     }
-    for _, f in ipairs(folders) do
+    for _, f in ipairs(folders) do if not f.main then
         L[#L + 1] = ("        { folder = %q, faction = %q, title = %q },"):format(f.folder, f.faction or "Neutral", f.title)
-    end
+    end end
     L[#L + 1] = "    },"
     L[#L + 1] = "    packs = {"
     local sorted = {}

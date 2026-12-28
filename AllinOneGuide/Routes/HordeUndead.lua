@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", formatVersion = 3, id = "horde-undead", kind = "route", levels = { 1, 11 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-undead.lua at the matching GitHub tag", title = "Undead 1-11: Deathknell and Tirisfal", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Deathknell|", "62|The road to Brill|", "69|Brill, first round|", "110|North of Brill|", "124|The bulwark road and the south|", "138|Undercity, first visit|", "143|The mills and the coast|", "173|East of Brill|", "194|The lich's helper|", "204|Level 10|", "250|On to Silverpine Forest|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Deathknell|", "63|The road to Brill|", "70|Brill, first round|", "111|North of Brill|", "125|The bulwark road and the south|", "139|Undercity, first visit|", "144|The mills and the coast|", "174|East of Brill|", "195|The lich's helper|", "205|Level 10|", "251|On to Silverpine Forest|" }, rows = {
         "ud-acc-363|accept|363|1568|1420|30.2|71.6||Accept {quest} from Undertaker Mordo, outside the crypt you wake up in||||att|confirmed=0;seen=2026-12",
         "ud-ti-363|turnin|363|1569|1420|30.8|66.2||Hand in {quest} to Shadow Priest Sarvis in the chapel||||att|confirmed=0;seen=2026-12",
         "ud-acc-364|accept|364|1569|1420|30.8|66.2||Accept {quest} from Shadow Priest Sarvis||||att|confirmed=0;seen=2026-12",
@@ -41,7 +41,8 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ud-acc-380|accept|380|1570|1420|32.2|66||Accept {quest} from Executor Arren||||att|confirmed=0;minLevel=2;seen=2026-12",
         "ud-obj-3902|objective|3902||1420|32.3|62.6|70|Collect 6 Scavenged Goods from the equipment boxes by the old houses||||att|confirmed=0;seen=2026-12",
         "ud-obj-98389|objective|98389||1420|26.2|60.3|40|Free 6 Webbed Forsaken in the spider cave||||att|confirmed=0;seen=2026-12",
-        "ud-obj-380|objective|380||1420|27.6|59.2|40|Kill 10 Young Night Web Spiders and 8 Night Web Spiders in the cave||||att|confirmed=0;seen=2026-12",
+        "ud-obj-380a|objective|380||1420|27.8|59.2|30|Kill 10 Young Night Web Spiders in front of the spider cave||||att|confirmed=0;obj=1;seen=2026-12",
+        "ud-obj-380|objective|380||1420|25.1|59.3|30|Kill 8 Night Web Spiders inside the cave||||att|confirmed=0;obj=2;seen=2026-12",
         "ud-ti-98389|turnin|98389|244808|1420|31|66.2||Hand in {quest} to Aramis Hammerhand||||fdb|confirmed=0;seen=2026-12",
         "ud-ti-3902|turnin|3902|1740|1420|31.6|65.6||Hand in {quest} to Deathguard Saltain||||fdb|confirmed=0;seen=2026-12",
         "ud-ti-380|turnin|380|1570|1420|32.2|66||Hand in {quest} to Executor Arren||||att|confirmed=0;seen=2026-12",
@@ -192,7 +193,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ud-ti-369|turnin|369|1518|1420|59.5|52.4||Hand in {quest} to Apothecary Johaan||||att|confirmed=0;seen=2026-12",
         "ud-acc-492|accept|492|1518|1420|59.5|52.4||Accept {quest} from Apothecary Johaan||||att|confirmed=0;minLevel=6;seen=2026-12",
         "ud-ti-492|turnin|492|2211|1420|61.9|51.4||Hand in {quest} to the captured Mountaineer in the cellar of the tavern in Brill||||fdb|confirmed=0;seen=2026-12",
-        "ud-obj-357|objective|357||1420|68|42.1|20|Take The Lich's Spellbook on the island in the lake||||att|confirmed=0;seen=2026-12",
+        "ud-obj-357|objective|357||1420|68|42.1|20|Swim to the island in the lake and take The Lich's Spellbook||||att|confirmed=0;seen=2026-12",
         "ud-obj-99156|objective|99156|276020|1420|83.9|44|30|Kill Riptear and take Riptear's Heart||||att|confirmed=0;seen=2026-12",
         "ud-obj-372|objective|372||1420|79.6|26.8|40|Kill Captain Melrache and 2 Scarlet Bodyguards||||att|confirmed=0;seen=2026-12",
         "ud-obj-374|objective|374||1420|79.6|26.8|80|Collect 10 Scarlet Insignia Rings from the Scarlet Crusade||||att|confirmed=0;seen=2026-12",

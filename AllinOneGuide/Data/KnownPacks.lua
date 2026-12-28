@@ -5,9 +5,8 @@
 local _, ns = ...
 ns.KnownPacks = {
     folders = {
-        { folder = "AllinOneGuide_Horde", faction = "Horde", title = "All-in-One Guide: Horde routes" },
     },
     packs = {
-        ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", folder = "AllinOneGuide_Horde", kind = "route", levels = { 1, 11 }, title = "Undead 1-11: Deathknell and Tirisfal" },
+        ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", kind = "route", levels = { 1, 11 }, title = "Undead 1-11: Deathknell and Tirisfal" },
     },
 }

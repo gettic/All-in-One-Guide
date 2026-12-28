@@ -9,7 +9,7 @@
 -- indoors"; nothing moves for you.
 --   ns.WayIn.Add(map, "places", "ways")   places = "@x,y @x,y", or "id@x,y" for one step only (x, y in 1/10000 of the map)
 --       ways = "x,y,h x,y,h ... H|...": the door first, h = yards above (+) or below (-) the ground outside, H = the
---       same for the step's place, "|" between ways through other doors
+--       same for the step's place, "|" between ways through other doors. "x,y,hL" = a lift takes you to this point
 --   ns.WayIn.Aim(t, map, x, y, source) -> point, info | nil   (nil = no way known, or all of it passed)
 --   ns.WayIn.Ahead(t) -> the points still ahead, without the goal | nil      .RouteKey(t) -> key, index | nil
 --   ns.WayIn.Direct(t) -> true from the door on: the arrow then keeps to these points, not to ways walked before
@@ -28,6 +28,7 @@ local W = {
     SWITCH = 8,     -- yards another door must be nearer
     HOUSE = 25,     -- yards between two goals that may be in one room
     SAME = 0.0004,  -- of the map: the same place
+    CITY = 40,      -- yards from the door, already inside a place with a lift: led on from there
     OWN_EVERY = 3,  -- seconds between two looks for a way you walked yourself
     ids = {}, places = {}, state = nil, last = nil,
 }
@@ -87,9 +88,10 @@ local function Ways(t)
     local list = {}
     for text in entry.text:gmatch("[^|]+") do
         local way = { len = 0 }
-        for x, y, h in text:gmatch("(%d+),(%d+),(%-?%d+)") do
+        for x, y, h, lift in text:gmatch("(%d+),(%d+),(%-?%d+)(L?)") do
             local p = Point(entry.map, x / 10000, y / 10000, tonumber(h))
             if not p then return nil end
+            if lift == "L" then p.lift, way.lift = true, true end
             way[#way + 1] = p
         end
         local last = Point(t.map, t.x, t.y, tonumber(text:match("(%-?%d+)$")))
@@ -119,16 +121,33 @@ local function Pick(st, wx, wy)
     if best ~= st.way then st.way, st.i, st.near = best, 1, nil end
 end
 
--- The nearest piece of the way to here: yards, the point it leads to. ground = only pieces on the floor of the door.
-local function Nearest(way, wx, wy, ground)
+-- The nearest piece of the way to here: yards, the point it leads to. ground = only pieces on the floor of the door,
+-- i = only pieces on the same side of the lift as this one: the city lies right under the ruins.
+local function Nearest(way, wx, wy, ground, i)
     local best, at
-    for k = 2, #way do
+    local first, last = 2, #way
+    if i and way.lift then
+        for k = 2, #way do
+            if way[k].lift and k < i then first = k + 1 elseif way[k].lift and k > i then last = min(last, k - 1) end
+        end
+    end
+    for k = first, last do
         if not ground or SameFloor(way[k - 1], way[1]) and SameFloor(way[k], way[1]) then
             local d = Beside(wx, wy, way[k - 1], way[k])
             if not best or d < best then best, at = d, k end
         end
     end
     return best, at
+end
+
+-- In a city under the ground (a way with a lift) without having come down its way: you flew in, or logged in there. Then
+-- it goes on from the nearest piece of the way below, never back up to the door.
+local function InCity(st, map, wx, wy, indoors)
+    local way = st.way
+    if not (way and way.lift and not way.back and st.i == 1 and indoors == true and map == st.map) then return end
+    if Dist(wx, wy, way[1].wx, way[1].wy) <= W.CITY then return end
+    local _, at = Nearest(way, wx, wy, nil, #way)
+    st.i, st.near = at or 1, nil
 end
 
 -- ------------------------------------------------------------------ out of the last goal's house
@@ -142,8 +161,10 @@ local function Back(st, t, indoors)
     if Nearest(way, st.wx, st.wy) > W.LOST then return nil end
     local here, goal = way[#way], Point(t.map, t.x, t.y, 0)
     if not goal or goal.wc ~= here.wc then return nil end
+    -- (no way is known to a goal in the same city: straight there, not up and out of the city)
+    if not st.ways and way.lift and t.map == way[1].map then return nil end
     if not st.ways and Dist(goal.wx, goal.wy, here.wx, here.wy) < W.HOUSE then return nil end
-    local back = { back = true, len = 0, old = way, from = i }
+    local back = { back = true, len = 0, old = way, from = i, lift = way.lift }
     for k = i, 1, -1 do
         local p = way[k]
         for _, new in ipairs(st.ways or {}) do
@@ -158,12 +179,12 @@ local function Back(st, t, indoors)
             end
         end
         back[#back + 1] = { map = p.map, x = p.x, y = p.y, h = p.h, wc = p.wc, wx = p.wx, wy = p.wy, floor = p.floor,
-            out = p.door }
+            out = p.door, lift = k < i and way[k + 1].lift or nil }
     end
     return back
 end
 
-local function State(t, wx, wy, indoors)
+local function State(t, map, wx, wy, indoors)
     local st = W.state
     if st and st.id == t.id and st.x == t.x and st.y == t.y and st.map == t.map then return st end
     st = { id = t.id, map = t.map, x = t.x, y = t.y, ways = Ways(t), i = 1, wx = wx, wy = wy }
@@ -173,6 +194,7 @@ local function State(t, wx, wy, indoors)
         st.way = back
     elseif st.ways then
         Pick(st, wx, wy)
+        InCity(st, map, wx, wy, indoors)
     end
     return st
 end
@@ -196,6 +218,13 @@ local function Passed(st, wx, wy, indoors)
     local from = way[i - 1]
     local stair = from ~= nil and not SameFloor(p, from)
     local walked, leg = st.walked or 0, from and Dist(p.wx, p.wy, from.wx, from.wy) or 0
+    if stair and p.lift then
+        -- a lift: its other landing lies behind the shaft, so being there (or past it) means you rode it
+        if d <= W.REACH then return i + 1 end
+        st.near = min(st.near or d, d)
+        if st.near <= W.PAST and d > st.near + 1 and Dist(wx, wy, from.wx, from.wy) > leg + 1 then return i + 1 end
+        return nil
+    end
     if stair then
         -- (the point before counted as passed a little early: what was left to walk from there)
         st.leg = st.leg or d
@@ -216,7 +245,7 @@ local function Passed(st, wx, wy, indoors)
     return nil
 end
 
-local function Walk(st, wx, wy, indoors)
+local function Walk(st, map, wx, wy, indoors)
     if not st.way then return end
     if not st.way.back and st.i == 1 then Pick(st, wx, wy) end
     st.walked = (st.walked or 0) + min(Dist(wx, wy, st.wx, st.wy), 10)
@@ -240,17 +269,22 @@ local function Walk(st, wx, wy, indoors)
             W.last, st.way, st.i, st.near = nil, nil, 1, nil
             if st.ways then
                 Pick(st, wx, wy)
-                return Walk(st, wx, wy, indoors)
+                return Walk(st, map, wx, wy, indoors)
             end
             return
         end
     end
     if st.i > 1 then
         -- far off the way: from the nearest piece on when inside, from the door on when outside
-        local best, at = Nearest(way, wx, wy)
+        local best, at = Nearest(way, wx, wy, nil, st.i)
         if best and best > W.LOST then
+            local above = false
+            for k = st.i, #way do above = above or way[k].lift and not way.back end
             st.way, st.i, st.near = nil, 1, nil
-            if st.ways then Pick(st, wx, wy) end
+            if st.ways then
+                Pick(st, wx, wy)
+                if not above then InCity(st, map, wx, wy, indoors) end
+            end
             W.last = nil
             return
         elseif best and way[st.i] and indoors == true then
@@ -264,12 +298,13 @@ end
 local function Hint(way, i)
     local L, p, from = ns.L, way[i], way[i - 1]
     local up = from and p.h - from.h or 0
+    if from and p.lift then return up > 0 and L.VIA_LIFT_UP_HERE or L.VIA_LIFT_DOWN_HERE end
     if up >= W.FLOOR then return L.VIA_WALK_UPSTAIRS elseif up <= -W.FLOOR then return L.VIA_WALK_DOWNSTAIRS end
     if p.door then return L.VIA_KIND_DOOR elseif p.out then return L.VIA_OUT_DOOR end
     -- the next stairs on this floor, when they are near
     for k = i + 1, #way do
         local rise = way[k].h - way[k - 1].h
-        if abs(rise) >= W.FLOOR then return L.VIA_KIND_STAIRS end
+        if abs(rise) >= W.FLOOR then return way[k].lift and L.VIA_KIND_LIFT or L.VIA_KIND_STAIRS end
     end
     return nil
 end
@@ -296,10 +331,10 @@ function W.Aim(t, map, x, y, source)
         return nil
     end
     local indoors = ns.Compat.Indoors and ns.Compat.Indoors()
-    local st = State(t, wx, wy, indoors)
+    local st = State(t, map, wx, wy, indoors)
     if not st.way or st.way[1].wc ~= c then return nil end
     if Own(st, t) then return nil end
-    Walk(st, wx, wy, indoors)
+    Walk(st, map, wx, wy, indoors)
     local way = st.way
     local p = way and way[st.i]
     if not p then return nil end

@@ -11,7 +11,8 @@ local here = (arg and arg[0] or "tools/questfacts.lua"):gsub("\\", "/"):match("^
 local Lib = assert(loadfile(here .. "/packlib.lua"))()
 local QF = { ZONES = ".contrib/.db/forever/zones/",
     FILES = { "eastern kingdoms/tirisfal glades.lua", "eastern kingdoms/1 - undercity.lua",
-        "eastern kingdoms/silverpine forest.lua" },
+        "eastern kingdoms/silverpine forest.lua", "kalimdor/the barrens.lua", "kalimdor/1 - orgrimmar.lua",
+        "kalimdor/durotar.lua" },
     MAPS = { TIRISFAL_GLADES = 1420, SILVERPINE_FOREST = 1421, UNDERCITY = 1458, EASTERN_KINGDOMS = 1415,
         THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411 },
     -- bits as Engine\QuestGiver.lua reads them

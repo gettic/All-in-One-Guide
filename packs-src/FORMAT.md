@@ -197,9 +197,9 @@ names an item that has no field, or calls it something else than its real name.
 
 ## 3. Compiled file (`<pack folder>\Routes\<file>.lua`)
 
-From v0.2.5 the packs ship in their own LoadOnDemand addons next to the guide: `AllinOneGuide_Alliance\` and
-`AllinOneGuide_Horde\`, listed in `tools\data\pack-folders.lua` (a pack not listed there doesn't ship). The build writes
-each folder's `.toc` (`<folder>_Forever.toc`: LoadOnDemand, `Dependencies: AllinOneGuide`, `X-AOG-Packs: <ids>`),
+`tools\data\pack-folders.lua` says where a pack ships: in the guide's own `AllinOneGuide\Routes\` (`main = true`, the
+file is then listed in the guide's `.toc` by hand), or in a LoadOnDemand addon of its own next to the guide. A pack not
+listed there doesn't ship. For an addon of its own the build writes the `.toc` (`<folder>_Forever.toc`: LoadOnDemand, `Dependencies: AllinOneGuide`, `X-AOG-Packs: <ids>`),
 LICENSE and Licenses\CREDITS.txt, and the index `AllinOneGuide\Data\KnownPacks.lua` (which pack is in which folder). The guide
 loads only the folder a character needs. A compiled pack file is plain data and nothing else (tos T29): the build's
 scan fails on any other code, `\ddd` escapes or long encoded-looking runs. Must-do quests (`tools\data\must-do.lua`):

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Compiles the readable pack sources (packs-src\*.lua) into readable rows in the guide pack addons (v0.2.5):
--- <folder>\Routes\*.lua next to AllinOneGuide\, one folder per entry of tools\data\pack-folders.lua, each with a
+-- Compiles the readable pack sources (packs-src\*.lua) into readable rows: in the guide's own Routes\ folder, or in
+-- a pack addon next to it, as tools\data\pack-folders.lua says. A pack addon gets a
 -- generated .toc (LoadOnDemand, depends on AllinOneGuide), LICENSE and Licenses\CREDITS.txt; plus the index
 -- AllinOneGuide\Data\KnownPacks.lua. The pack checker runs first; any error stops the build. Every compiled pack
 -- file must pass the T29 scan (plain data only, packlib ScanOutput). Same source, same bytes (LF line ends).
@@ -59,7 +59,7 @@ local folders = assert(L.LoadData(toolsDir .. "/data/pack-folders.lua"))
 local folderOf, folderByFaction = {}, {}
 -- Addon Manager v0.24.0 rules: folder AllinOneGuide_<Word>, .toc <folder>_Forever.toc (written below), tag
 -- <word>-v<version> with a version that starts with a digit; the zip is <folder>-v<version>.zip (check-zip.ps1)
-for _, fd in ipairs(folders) do
+for _, fd in ipairs(folders) do if not fd.main then
     local word = type(fd.folder) == "string" and fd.folder:match("^AllinOneGuide_(%a+)$")
     if not word then print("ERROR pack-folders: bad folder name " .. tostring(fd.folder)) failed = failed + 1 end
     if not (type(fd.version) == "string" and fd.version:match("^%d+%.%d+%.%d+[%w%.%-]*$")) then
@@ -68,10 +68,10 @@ for _, fd in ipairs(folders) do
     if word and fd.tag ~= word:lower() .. "-v" then
         print("ERROR pack-folders: " .. fd.folder .. ": tag must be '" .. word:lower() .. "-v'") failed = failed + 1
     end
-end
+end end
 for _, fd in ipairs(folders) do
     fd.files, fd.ids = {}, {}
-    folderByFaction[fd.faction] = folderByFaction[fd.faction] or fd
+    if not fd.main then folderByFaction[fd.faction] = folderByFaction[fd.faction] or fd end
     for _, id in ipairs(fd.packs or {}) do folderOf[id] = fd end
 end
 -- where a folder's files go: next to the main addon (repository root), or under --out
@@ -130,7 +130,7 @@ for _, f in ipairs(opts.files) do
         -- checked (and reported), but it doesn't fail the build and isn't written; --all builds the unshipped packs
         -- too, into their faction's folder (and then their problems fail it).
         local fd = folderOf[pack.id] or (opts.all and folderByFaction[pack.faction]) or nil
-        if fd and fd.faction ~= pack.faction then
+        if fd and not fd.main and fd.faction ~= pack.faction then
             errs[#errs + 1] = f .. ": header: faction " .. tostring(pack.faction) .. " in the " .. fd.folder .. " folder"
         end
         if not fd then
@@ -140,7 +140,7 @@ for _, f in ipairs(opts.files) do
         end
         if pack then
             local text = L.Compile(ns, pack, routes, src)
-            for _, e in ipairs(L.ScanOutput(text, fd.folder .. "/Routes/" .. outName)) do errs[#errs + 1] = "T29 " .. e end
+            for _, e in ipairs(L.ScanOutput(text, (fd.folder or "AllinOneGuide") .. "/Routes/" .. outName)) do errs[#errs + 1] = "T29 " .. e end
             pack.compiled = text
         end
         for _, e in ipairs(errs) do print("ERROR " .. e) end
@@ -149,11 +149,15 @@ for _, f in ipairs(opts.files) do
         elseif #errs > 0 then
             failed = failed + 1
         else
-            Out(Root(fd.folder) .. "/Routes/" .. outName, pack.compiled)
+            Out((fd.main and mainOut or Root(fd.folder)) .. "/Routes/" .. outName, pack.compiled)
             fd.files[#fd.files + 1] = "Routes\\" .. outName
             fd.ids[#fd.ids + 1] = pack.id
             shippedHeaders[#shippedHeaders + 1] = { id = pack.id, folder = fd.folder, header = pack, routes = routes }
-            if toc:find("Routes\\" .. outName, 1, true) then
+            local listed = toc:find("Routes\\" .. outName, 1, true) ~= nil
+            if fd.main and not listed then
+                print("ERROR the main .toc doesn't list Routes\\" .. outName)
+                failed = failed + 1
+            elseif listed and not fd.main then
                 print("ERROR the main .toc still lists Routes\\" .. outName .. ": it ships in " .. fd.folder .. " now")
                 failed = failed + 1
             end
@@ -163,7 +167,7 @@ end
 -- the pack folders: .toc (generated), LICENSE and Licenses\CREDITS.txt (copies: each zip carries its licence and credits)
 local license = L.ReadFile("LICENSE")
 for _, fd in ipairs(folders) do
-    if #fd.files > 0 then
+    if #fd.files > 0 and not fd.main then
         local root = Root(fd.folder)
         Out(root .. "/" .. fd.folder .. "_Forever.toc", L.PackToc(fd, interface, fd.files, fd.ids))
         if license then Out(root .. "/LICENSE", license) end
