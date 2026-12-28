@@ -576,9 +576,72 @@ function Guide:Done(step)
     return d == true
 end
 
+-- The furthest step the guide has shown (0: not known yet).
+function Guide:Far()
+    local id = self.save.far
+    return type(id) == "string" and self:IndexOf(self:Resolve(id)) or 0
+end
+
+-- The next stop after i that is still to do, up to the furthest step (that one when there is none).
+function Guide:NextOpen(i, far)
+    local a, c = self:Scan(), self.farSeen   -- (farSeen: only while Advance walks on, the next stop found)
+    if c and c.from and i >= c.from and i < c.to then return c.to end
+    local stop = far
+    for j = i + 1, far - 1 do
+        if a.has[j] and not a.bg[j] and not ST.Get(a.type[j]).travel then
+            local s = self:Step(j)
+            if self:Applicable(s) and not self:Skipped(s) and not self:Done(s) then stop = j break end
+        end
+    end
+    if c then c.from, c.to = i, stop end
+    return stop
+end
+
+-- A ship already taken, but the guide went back over the sea since: the next stop lies on the other side again.
+function Guide:RideAgain(step, i)
+    if step.type ~= "ride" or not self.reached[step.id] or not ns.Ride then return false end
+    local far = self:Far()
+    if i >= far then return false end
+    local a, stop = self:Scan(), self:NextOpen(i, far)
+    local dock, to, Geo = ns.Ride.Dock(step), ns.Ride.To(step), ns.Geo
+    if not (dock and to and a.map[stop] and a.x[stop]) then return false end
+    if Geo.PlayerDistance(a.map[stop], a.x[stop], a.y[stop]) or not Geo.PlayerDistance(dock.map, dock.x, dock.y)
+        or not Geo.Distance(to.map, to.x, to.y, a.map[stop], a.x[stop], a.y[stop]) then return false end
+    self.reached[step.id] = nil
+    return true
+end
+
+-- Travel from before, after the guide went back for one quest: up to the furthest step it had reached, a walk or
+-- flight only shows when something is still to do after it before that step. And a flight or hearthstone further on
+-- that takes the player there from where they are now makes the ones before it needless.
+local LONG = { fly = true, hearth = true, ride = true }
+function Guide:OldTravel(i)
+    local far = self:Far()
+    if i >= far then return false end
+    local a, stop = self:Scan(), self:NextOpen(i, far)
+    if stop == far then
+        -- nothing left before it: only a player on another continent still needs the way there
+        if not (a.map[far] and a.x[far]) or ns.Geo.PlayerDistance(a.map[far], a.x[far], a.y[far]) ~= nil then return true end
+    end
+    local between = false
+    for j = i + 1, stop - 1 do
+        if a.has[j] and not a.bg[j] then
+            if not ST.Get(a.type[j]).travel then
+                between = true
+            elseif between and LONG[a.type[j]] then
+                local s = self:Step(j)
+                if self:Applicable(s) and not self:Skipped(s) and (a.type[j] == "hearth"
+                    or (a.map[j] and ns.Geo.PlayerDistance(a.map[j], a.x[j], a.y[j]) ~= nil)) then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- A travel step whose target (leadsTo, or the next non-travel step) is already done.
 function Guide:TravelDone(step, i)
     if not ST.Get(step.type).travel then return false end
+    if self:OldTravel(i) then return true end
     local target
     if step.leadsTo then
         local j = self:IndexOf(step.leadsTo)
@@ -600,7 +663,9 @@ function Guide:TravelDone(step, i)
 end
 
 function Guide:IsStop(step, i)
-    return self:Applicable(step) and not self:Skipped(step) and not self:Done(step) and not self:TravelDone(step, i)
+    if not self:Applicable(step) or self:Skipped(step) then return false end
+    if self:Done(step) and not self:RideAgain(step, i) then return false end
+    return not self:TravelDone(step, i)
 end
 
 -- Travel side goals (hand-over): a background goal whose target is an objective step of the same quest isn't
@@ -662,10 +727,10 @@ local function QuestStep(s)
     return s.quest ~= nil and (t == "accept" or t == "turnin" or t == "objective" or t == "useitem")
 end
 
--- An innkeeper or trainer you're standing close to, not done yet: a quest taken or handed in first at
+-- An innkeeper, trainer or flight master you're standing close to, not done yet: a quest taken or handed in first at
 -- the same place doesn't move the guide past it (it never came back, and every later hearthstone step was wrong).
 Guide.HERE_NEAR = 150
-local HERE = { sethearth = true, learn = true, train = true }
+local HERE = { sethearth = true, learn = true, train = true, getfp = true }
 function Guide:HereFirst(s)
     if not (HERE[s.type] and s.map and s.x and s.y) or s.flags.optional or self:Done(s) then return false end
     local d = ns.Geo.PlayerDistance(s.map, s.x, s.y)
@@ -698,6 +763,9 @@ function Guide:DoneAhead()
     -- arrived at this step's own place: a later flight or hearthstone to the same place is done by it too,
     -- but the stops in between (a trainer, a shop) are still to do. The guide goes on to the next one as always.
     local landed = not QuestStep(s) and self:Done(s)
+    -- a trainer, innkeeper or flight master still to do: walking over a later "go to" spot on the way there
+    -- (the same street) doesn't move the guide past it, only a quest, a flight or a hearthstone does
+    local stop = HERE[s.type] and not s.flags.optional and not self:Done(s)
     local hit, looked = nil, 0
     for j = i + 1, math.min(self:Count(), i + Guide.AHEAD_RAW) do
         local t = self:Step(j)
@@ -711,8 +779,10 @@ function Guide:DoneAhead()
             -- (a set-hearth step ahead is never asked: "the bind changed while it showed" starts when it shows)
             if t.type ~= "sethearth" then
                 local d = self:Done(t)
-                if a.seen[j] == false and d and (quest or not landed) then hit = j end
+                if a.seen[j] == false and d and (quest or not landed)
+                    and not (stop and (t.type == "goto" or t.type == "ride")) then hit = j end
                 a.seen[j] = d
+                stop = stop or (HERE[t.type] and not d)
                 if quest and not d then break end   -- (a quest step done already is passed by Advance anyway)
             end
         end
@@ -826,6 +896,12 @@ function Guide:PickInGroup(i)
 end
 
 function Guide:Advance()
+    self.farSeen = {}
+    self:WalkOn()
+    self.farSeen = nil
+end
+
+function Guide:WalkOn()
     local n = self:Count()
     local i = self:GroupStart(self.pos)
     while i <= n do
@@ -934,12 +1010,12 @@ function Guide:ScanBehind(i)
     end
 end
 
--- Level fix: the `level>=N` steps from index a to b the player is still short for wait for their level, as if the
+-- Level fix: the `level>=N` steps and the quests from index a to b the player is still short for wait for their level, as if the
 -- walk had passed them (an Undo forward, a jump ahead by picking a step: the same as after a /reload).
 function Guide:ScanLevel(a, b)
     for j = math.max(a, 1), math.min(b, self:Count()) do
         local s = self:Step(j)
-        if s and s.condAst and self:CondLevelNeed(s) and not self:Skipped(s) then self:LevelWait(j, s) end
+        if s and (LowForAccept(self, s) or s.condAst and self:CondLevelNeed(s) and not self:Skipped(s)) then self:LevelWait(j, s) end
     end
 end
 
@@ -1000,6 +1076,7 @@ function Guide:Store()
     local id = self:CurrentId()
     self.save.current = id
     self.save.pin = self.pinned and id or nil
+    if id and self.pos > self:Far() then self.save.far = id end
     -- (the last step of the route as it is now: a later version can be longer)
     local last = self:Finished() and self:Step(self:Count())
     self.save.finished = last and last.id or nil

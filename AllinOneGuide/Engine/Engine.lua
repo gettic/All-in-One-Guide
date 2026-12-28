@@ -1164,7 +1164,7 @@ function E.Restart()
     local save = g.save
     save.restartBackup = BackupOf(save)
     save.skips, save.done, save.notDoing, save.startAt = {}, nil, nil, nil
-    save.current, save.pin, save.finished = nil, nil, nil
+    save.current, save.pin, save.finished, save.far = nil, nil, nil, nil
     g.pos, g.pinned, g.pinDone, g.passed, g.bg = 1, false, false, nil, {}
     g:Advance()
     g:Store()

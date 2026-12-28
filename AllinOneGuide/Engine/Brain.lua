@@ -71,7 +71,10 @@ function Brain.Decide(g)
     local why
     local pos = g.pos
     local ahead = g:DoneAhead()
-    if ahead then g.pos, g.pinned = ahead, false end
+    if ahead then
+        g.pos, g.pinned = ahead, false
+        g:ScanLevel(pos, ahead - 1)   -- a quest in between the player is too low for waits, with its goals and hand-in
+    end
     if g.pos ~= pos then why = "ahead" end
     pos = g.pos
     local passed = g:PassedIt()
@@ -88,6 +91,7 @@ function Brain.Decide(g)
     end
     local again = g:DoneAhead()
     if again then
+        g:ScanLevel(g.pos, again - 1)
         g.pos, g.pinned = again, false
         g:Advance()
         why = why or "ahead2"
