@@ -42,11 +42,10 @@ end
 
 -- v0.3 spawn spots: "auto" (the step's loop where it has one, the nearest spawn spot elsewhere), "spots" or "loops".
 function H.Mode()
-    local S = ns.Settings
-    local m = S and S.Get and S.Get("huntMode") or "auto"
     if not ns.Spots or not ns.Feature.IsOn("spots") then return "loops" end
-    return m
+    return H.mode
 end
+H.mode = "auto"   -- (no setting any more; tests may ask for "spots" or "loops")
 
 -- Which way this step hunts: "spots", "loop" or nil. "auto" (Mixed, the default) keeps the step's loop, made by hand
 -- or generated, and uses spawn spots only where the step has no loop (beta.7 bug: generated loops gave way to spots,
