@@ -41,6 +41,7 @@ end
 function HD.Delete()
     local p = HD.page
     if ns.Gather.Clear() then
+        ns.DataGuide.Clear()
         ns.Print(L().DATA_DELETED)
         if p then p.delete:SetLabel(L().DATA_DELETE) end
     elseif p then

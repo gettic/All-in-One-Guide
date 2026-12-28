@@ -114,6 +114,8 @@ Data\Gather.lua
 Data\GatherMore.lua
 Data\GatherWorld.lua
 Data\GatherFacts.lua
+Data\Gaps.lua
+Engine\DataGuide.lua
 UI\Hub.lua
 UI\HubGuides.lua
 UI\HubSkipped.lua
@@ -123,6 +125,7 @@ UI\HubReport.lua
 UI\HubAbout.lua
 UI\Welcome.lua
 UI\HubData.lua
+UI\HubHelp.lua
 UI\HubBag.lua
 UI\NpcHelper.lua
 UI\TooltipStep.lua
