@@ -767,7 +767,7 @@ end
 
 -- ------------------------------------------------------------------ the player's actions (focused guide)
 -- Undo (v0.2): the last 10 of the player's skip / next / not doing / set current actions, this session.
--- An "Undo" button shows on the notice line for 10 s after a skip or "not doing"; /aog undo works later too.
+-- An "Undo" button shows on the notice line for 30 s after a skip or "not doing"; /aog undo works later too.
 E.undo = {}
 -- (basics batch Q2: the undo line stays 30 s; every entry may carry a `label`, "Skipped: Kill Hogger")
 E.UNDO_MAX, E.UNDO_SECONDS = 10, 30
@@ -799,7 +799,7 @@ local function StepLabel(top, step)
 end
 E.StepLabel = StepLabel
 
--- v0.3: the one undo line (10 s, Undo button; /aog undo works later too). entry = a new undo stack entry (nil:
+-- v0.3: the one undo line (30 s, Undo button; /aog undo works later too). entry = a new undo stack entry (nil:
 -- the caller pushed it); opts { source, menu = { { text, fn } }, why (hover line), quiet }. Used by Skip / Not
 -- doing and by what the guide decides by itself (quest giver check, lost quests).
 function E.UndoLine(text, entry, opts)

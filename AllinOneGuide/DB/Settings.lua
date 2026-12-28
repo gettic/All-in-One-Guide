@@ -125,20 +125,28 @@ S.schema = {
     { key = "nowScale", scope = "char", kind = "number", default = 1, min = 0.6, max = 1.6, step = 0.05, export = false },
 
     { key = "arrow", scope = "char", kind = "bool", default = true, export = true, page = "arrow" },
+    -- the arrow's own look: kept by the arrow itself (GGA/Core.lua, `look` = its name there), so /gga size, fade and
+    -- lock change the same values
+    { key = "arrowSize", scope = "char", kind = "number", default = 1, min = 0.5, max = 2, step = 0.05, export = false,
+        page = "arrow", look = "scale" },
+    { key = "arrowOpacity", scope = "char", kind = "number", default = 1, min = 0.2, max = 1, step = 0.1, export = false,
+        page = "arrow", look = "alpha" },
+    { key = "arrowLock", scope = "char", kind = "bool", default = false, export = false, page = "arrow", look = "locked" },
     -- basics batch P9: keep the arrow when the player hides the guide window (UI.ArrowAllowed, parts A + C)
     { key = "keepArrow", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
     -- v0.2.9: every shown distance in meters or yards; maths stays in yards. Basics batch Q11 ("Yards for everyone"):
     -- the default is yards for every client language (a saved value stays; old saves on the meters default held
     -- nothing, so they read yards now: meters for who picks it again)
     { key = "distUnit", scope = "account", kind = "choice", default = "yards", choices = { "meters", "yards" }, export = true,
-        page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
+        page = "general", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
     { key = "questArrow", scope = "char", kind = "bool", default = true, export = true, page = "arrow" },
     { key = "huntPath", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     -- v0.3 spawn spots (Engine\Spots.lua): "auto" = the step's loop where it has one, the nearest spawn spot elsewhere;
-    -- "spots" / "loops" = only that kind. huntPath off still turns both off (a saved off stays off).
+    -- "spots" / "loops" = only that kind. No setting for players any more (2026-12-28): always "auto", the key stays so
+    -- old saves keep their value. huntPath off still turns both off (a saved off stays off).
     { key = "huntMode", scope = "account", kind = "choice", default = "auto", choices = { "auto", "spots", "loops" },
-        export = true, page = "arrow", choiceLabels = { auto = "HUNT_MODE_AUTO", spots = "HUNT_MODE_SPOTS", loops = "HUNT_MODE_LOOPS" } },
+        export = false },
 
     { key = "mapPins", scope = "account", kind = "bool", default = true, export = true, page = "map" },
     { key = "minimapPins", scope = "account", kind = "bool", default = true, export = true, page = "map" },
@@ -206,7 +214,8 @@ end
 function S.Get(key)
     local d = byKey[key]
     if not d then error("unknown setting " .. tostring(key), 2) end
-    local v = Store(d.scope)[key]
+    local v
+    if d.look then v = GGA and GGA:GetLook(d.look) else v = Store(d.scope)[key] end
     if not Valid(d, v) then return d.default end
     if d.whole then return math.floor(v + 0.5) end   -- an edited save's 12.5 lines = 13 (the save is kept as is)
     return v
@@ -225,8 +234,12 @@ function S.Set(key, value)
         return true
     end
     S.pending[key] = nil
-    local t = Store(d.scope)
-    if value == d.default then rawset(t, key, nil) else rawset(t, key, value) end
+    if d.look then
+        if not (GGA and GGA:SetLook(d.look, value)) then return false end
+    else
+        local t = Store(d.scope)
+        if value == d.default then rawset(t, key, nil) else rawset(t, key, value) end
+    end
     ns.Bus.Fire("SettingsChanged", key, value)
     return true
 end
@@ -298,7 +311,7 @@ end
 -- A number setting's value as shown next to its slider.
 function S.NumberText(d, v)
     if d.key == "opacity" or d.key == "scale"
-        or d.key == "modelScale" then
+        or d.key == "modelScale" or d.key == "arrowSize" or d.key == "arrowOpacity" then
         return ("%d%%"):format(math.floor(v * 100 + 0.5))
     end
     if d.key == "fontSize" and v > 0 then return "+" .. v end

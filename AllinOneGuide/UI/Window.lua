@@ -987,8 +987,9 @@ function UI.Model()
     m.section = secTitle or m.title
     -- numbers count only the steps for this character (rows for other classes / races don't count)
     m.pos = cur.index or top.pos
-    local numbers, count = UI.Numbers(top)
-    m.index, m.count = numbers[m.pos] or 1, count
+    -- (a training trip has a small route of its own: the guide's own step and count stay on screen meanwhile)
+    local numbers, count = UI.Numbers(g)
+    m.index, m.count = numbers[top == g and m.pos or g.pos or 1] or 1, count
     -- the distance shows once: on the coordinate line (the arrow keeps it fresh); only a step
     -- without a coordinate line could carry it on the right, and that one has no spot anyway
     local coord = Coord(cur)
@@ -1893,6 +1894,8 @@ function UI.ChipTexts(m)
     if type(short) == "string" then
         short = short:gsub("^" .. (L().FACTION_ALLIANCE or "Alliance") .. " ", ""):gsub("^" .. (L().FACTION_HORDE or "Horde") .. " ", "")
     end
+    -- ("Undead 1-20: Tirisfal, ..." is "Undead 1-20" here)
+    if type(short) == "string" then short = short:match("^(.-%d+%-%d+):") or short end
     out.range = { text = short, tip = m.title, lines = { L().TIP_RANGE } }
     local lv = ns.Engine.ctx and ns.Engine.ctx.level
     local GS = ns.GameState
@@ -1914,7 +1917,7 @@ function UI.ChipTexts(m)
         end
         out.level = { text = t, tip = t, short = ns.U.Fill(L().CHIP_LEVEL, { level = lv }), lines = lines }
     end
-    local ok, time = ns.Errors.Call("pace", function() return ns.Pace and ns.Pace.Text(m.top) end)
+    local ok, time = ns.Errors.Call("pace", function() return ns.Pace and ns.Pace.Text(m.guide or m.top) end)
     if ok and time then
         local r, n = ns.Pace.Ratio()
         -- Q12: the tooltip names the guide's end level when its title has one ("1-10")
@@ -2541,7 +2544,6 @@ function UI.MenuItems()
     local S = ns.Settings
     if ns.Hub and ns.Hub.Available() then
         local items = {
-            { text = L().MENU_MAIN, fn = function() ns.Hub.Open() end },
             { text = L().MENU_GUIDES, fn = function() ns.Errors.Call("hub", UI.OpenGuides) end },
             { text = L().MENU_SETTINGS_MAIN, fn = function() ns.SettingsUI.Open() end },
             { text = L().MENU_REPORT, fn = function() ns.HubReport.Open() end },
@@ -2549,7 +2551,7 @@ function UI.MenuItems()
             { text = L().MENU_LOCK, checked = S.Get("locked"), fn = function() S.Set("locked", not S.Get("locked")) end },
             { text = L().MENU_MODEL, checked = S.Get("modelViewer"),
                 fn = function() S.Set("modelViewer", not S.Get("modelViewer")) end },
-            { text = L().MENU_QUIET, checked = S.Get("quiet"), fn = function() S.Set("quiet", not S.Get("quiet")) end },
+            -- (quiet mode: on the General page and the minimap button's menu)
             -- Q4 (basics batch): the arrow on / off here too
             { text = L().MENU_ARROW_ON, checked = S.Get("arrow"), fn = function() S.Set("arrow", not S.Get("arrow")) end },
         }

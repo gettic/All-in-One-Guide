@@ -35,6 +35,32 @@ local function PlainLine(s)
     return s ~= "" and ns.U.Utf8Cut(s, A.TITLE_MAX) or nil
 end
 
+-- Who (or what) an accept / turn-in step leads to, from its route text: "Accept {quest} from Shadow Priest Sarvis in the
+-- chapel" -> "Shadow Priest Sarvis". The window already has the whole sentence. nil = another wording.
+A.PLACE_WORDS = { ",", " in ", " at ", " on ", " by " }
+function A.Who(t)
+    if t.type ~= "accept" and t.type ~= "turnin" or type(t.text) ~= "string" then return nil end
+    local who = t.text:match("{quest} from (.+)$") or t.text:match("{quest} to (.+)$") or t.text:match("{quest} at (.+)$")
+    if not who then return nil end
+    for _, w in ipairs(A.PLACE_WORDS) do
+        local at = who:find(w, 1, true)
+        if at then who = who:sub(1, at - 1) end
+    end
+    who = PlainLine(who)
+    return who and (who:gsub("^%l", string.upper))
+end
+
+-- What a kill or collect step still needs: its first open goal with its count ("Scavenger Paw 3/6").
+local function Needs(t, row)
+    if t.type ~= "objective" then return nil end
+    for _, g in ipairs(row.goals or {}) do
+        if not g.done and not g.more and g.have and g.need then
+            local what = PlainLine(g.text)
+            return what and ns.U.Fill(ns.L.SPOT_COUNT, { what = what, have = g.have, need = g.need })
+        end
+    end
+end
+
 local function Title(hunt)
     local L, t = ns.L, A.target
     if A.source == "corpse" then return L.ARROW_NEXT_CORPSE end
@@ -45,7 +71,7 @@ local function Title(hunt)
     -- near a place that is only where to look: say so instead of "You're here"
     if not hunt and A.yards and A.yards <= A.FLOOR_NEAR and ns.QuestPlace.Guess(t) then return L.ARROW_LOOK_AROUND end
     local row = ns.UI.model and ns.UI.model.rows and ns.UI.model.rows[1]
-    return hunt and PlainLine(hunt.hint) or row and PlainLine(row.text) or L.ARROW_NEXT_STEP
+    return hunt and PlainLine(hunt.hint) or A.Who(t) or row and (Needs(t, row) or PlainLine(row.text)) or L.ARROW_NEXT_STEP
 end
 
 -- Yards from the target that count as there.

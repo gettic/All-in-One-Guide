@@ -169,6 +169,37 @@ function GGA:SetUnits(units)
     return true
 end
 
+-- The arrow's look: "scale" (0.5 to 2), "alpha" (0.2 to 1) or "locked" (true / false). nil while the settings are not
+-- loaded yet.
+function GGA:GetLook(key)
+    if ns.db and (key == "scale" or key == "alpha" or key == "locked") then return ns.db[key] end
+end
+
+local function limits(key) return key == "scale" and 0.5 or 0.2, key == "scale" and 2 or 1 end
+
+-- Changes it. Returns true, or nil and a reason.
+function GGA:SetLook(key, value)
+    if not ns.db then return nil, "the settings are not loaded yet" end
+    if key == "locked" then
+        ns.db.locked = value == true
+    elseif key == "scale" or key == "alpha" then
+        local low, high = limits(key)
+        if type(value) ~= "number" or not (value >= low and value <= high) then
+            return nil, string.format("%s must be from %s to %s", key, low, high)
+        end
+        if key == "scale" then
+            -- the place is saved in the arrow's own size: keep the arrow where it is
+            local keep = ns.db.scale / value
+            ns.db.x, ns.db.y = ns.db.x * keep, ns.db.y * keep
+        end
+        ns.db[key] = value
+    else
+        return nil, 'the look is "scale", "alpha" or "locked"'
+    end
+    ns.ApplySettings()
+    return true
+end
+
 -- The points of the known way from the player to a place, for drawing it on a map. It is
 -- the way the arrow follows, and also works while the arrow is hidden.
 -- target = { map, x, y (0 to 100), open, direct }
@@ -314,8 +345,7 @@ function commands.status()
 end
 
 function commands.lock()
-    ns.db.locked = not ns.db.locked
-    ns.ApplySettings()
+    GGA:SetLook("locked", not ns.db.locked)
     say(ns.db.locked and "Locked." or "Unlocked. Drag the arrow to move it.")
 end
 
@@ -325,8 +355,7 @@ function commands.size(rest)
         say("Use a size from 50 to 200, like /gga size 120")
         return
     end
-    ns.db.scale = value / 100
-    ns.ApplySettings()
+    GGA:SetLook("scale", value / 100)
 end
 
 function commands.fade(rest)
@@ -335,8 +364,7 @@ function commands.fade(rest)
         say("Use a visibility from 20 to 100, like /gga fade 80")
         return
     end
-    ns.db.alpha = value / 100
-    ns.ApplySettings()
+    GGA:SetLook("alpha", value / 100)
 end
 
 local clearAsked

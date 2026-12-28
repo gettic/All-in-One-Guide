@@ -242,7 +242,7 @@ ns.Theme.Register("Dark", {
     ["size.buttonMin"] = 90,      -- K.Button: width = max(this, text + 24)
     ["size.navBar"] = 2,          -- the open Hub page's bar
     ["size.sectionGap"] = 4,      -- space between the NOW box and the NEXT header
-    ["size.card"] = 66,           -- main window: a guide card's height
+    ["size.card"] = 78,           -- main window: a guide card's height
     ["size.cardEmblem"] = 44,     -- ... its shield
     ["size.navIndent"] = 14,      -- main window: a sub-page's nav row indent
     ["size.slider"] = 140,        -- our own slider's width
