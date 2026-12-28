@@ -1277,9 +1277,9 @@ return {
                   text = "Go up the slope here to the harpies", src = "own" },
                 { id = "h2-obj-98069", type = "objective", quest = 98069, map = 1441, x = 26.4, y = 52.2, r = 150,
                   text = "Take the Stolen Freewind Supplies from the harpy camps on the hill", src = "att", seen = "2026-12", confirmed = false },
-                { id = "h2-obj-98070", type = "objective", quest = 98070, map = 1441, x = 26.4, y = 54.3, r = 170,
+                { id = "h2-obj-98070", type = "objective", quest = 98070, map = 1441, x = 26.4, y = 52.2, r = 170,
                   text = "Kill Screeching Harpies, Roguefeathers and Windcallers", src = "att", seen = "2026-12", confirmed = false },
-                { id = "h2-lvl30", type = "grind", map = 1441, x = 26.4, y = 54.3, r = 60, level = 30, why = "Only if you are not level 30 yet: the next quests need it",
+                { id = "h2-lvl30", type = "grind", map = 1441, x = 26.4, y = 52.2, r = 60, level = 30, why = "Only if you are not level 30 yet: the next quests need it",
                   text = "Kill the harpies here until you are level 30", src = "own" },
             } },
             { title = "Level 30", steps = {
