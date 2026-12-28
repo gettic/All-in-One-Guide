@@ -11,5 +11,5 @@
 -- The routes of before beta 24 (AllinOneGuide_Alliance / _Horde) don't ship anymore; who still has them can go on using
 -- them (AllinOneGuide\Data\OldPacks.lua).
 return {
-    { main = true, packs = { "horde-undead", "horde-durotar" } },
+    { main = true, packs = { "horde-undead", "horde-durotar", "alliance-elwynn" } },
 }

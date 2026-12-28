@@ -29,7 +29,7 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
     NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough
-    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true },
+    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true },
 }
 
 local function Named(k) return "=" .. k end

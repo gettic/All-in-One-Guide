@@ -6,7 +6,7 @@ Made for WoW Forever (interface 16001). Version: 0.3.1-beta.32.
 
 ## What you get now
 
-**Two routes, both for the Horde, for every class.** "Undead 1-20: Tirisfal, Silverpine and the Barrens" and "Orc and Troll 1-17: Durotar and the Barrens" both go from the first second in the game. The other races come next. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
+**Three routes, each for every class of its race.** "Undead 1-20: Tirisfal, Silverpine and the Barrens", "Orc and Troll 1-17: Durotar and the Barrens" and "Human 1-11: Elwynn Forest" all go from the first second in the game. The other races come next. A character without a route is told so, and the arrow then leads to the quests in the quest log. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
 - **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
 - **Doors and stairs:** in Deathknell and Brill the arrow leads through the door and up or down the stairs.
