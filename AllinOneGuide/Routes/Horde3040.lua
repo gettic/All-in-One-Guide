@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", faction = "Horde", formatVersion = 3, id = "horde-30-40", kind = "route", knownNodes = { 11, 13, 22, 23, 25, 77, 80, 29, 61, 30 }, levels = { 30, 40 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-30-40.lua at the matching GitHub tag", startInn = "Tarren Mill", title = "Horde 30-40: Desolace, Arathi, Stranglethorn and the Riverglades", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|News for Orgrimmar|", "16|The Shimmering Flats|", "56|Desolace|", "102|Hillsbrad and Alterac|", "139|Arathi Highlands|", "173|Stranglethorn|", "255|New spells and spices|", "273|Back to the Shimmering Flats|", "292|Dustwallow Marsh|", "343|Desolace again|", "408|Arathi Highlands again|", "433|The Badlands|", "484|Alterac again|", "516|The west of Arathi|", "540|Letters for the jungle|", "548|The Swamp of Sorrows|", "570|Over the sea to the Riverglades|", "597|Riverglades: Powderfuse Port|", "623|Riverglades: around Rog'mar|", "644|Riverglades: Sunnyglade and the south|", "684|Riverglades: the boars, the gnolls and the pirates|", "728|Level 40|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|News for Orgrimmar|", "16|The Shimmering Flats|", "56|Desolace|", "102|Hillsbrad and Alterac|", "138|Arathi Highlands|", "172|Stranglethorn|", "253|New spells and spices|", "271|Back to the Shimmering Flats|", "290|Dustwallow Marsh|", "340|Desolace again|", "405|Arathi Highlands again|", "430|The Badlands|", "481|Alterac again|", "513|The west of Arathi|", "537|Letters for the jungle|", "545|The Swamp of Sorrows|", "566|Over the sea to the Riverglades|", "593|Riverglades: Powderfuse Port|", "619|Riverglades: around Rog'mar|", "640|Riverglades: Sunnyglade and the south|", "679|Riverglades: the boars, the gnolls and the pirates|", "723|Level 40|" }, rows = {
         "h3-start|goto|||1458|64.8|49.6|30|Go to Genavie Callow in the Undercity, near the bank||||own|",
         "h3-acc-1164|accept|1164|4486|1458|64.8|49.6||Accept {quest} from Genavie Callow||||att|confirmed=0;minLevel=27;seen=2026-12",
         "h3-acc-3001|accept|3001|5675|1458|85|25.6||Accept {quest} from Carendin Halgar|||class=WARLOCK and race=Orc,Scourge|att|confirmed=0;minLevel=30;seen=2026-12",
@@ -144,7 +144,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h3-ti-541|turnin|541|2215|1424|62.32|20.33||Hand in {quest} to High Executor Darthalia||optional||cmg|confirmed=0;seen=2026-12",
         "h3-ti-547|turnin|547|2419|1424|62.74|20.21||Hand in {quest} to Deathguard Humbert||optional||cmg|confirmed=0;seen=2026-12",
         "h3-acc-550|accept|550|2215|1424|62.32|20.33||Accept {quest} from High Executor Darthalia||optional||att|confirmed=0;minLevel=32;seen=2026-12",
-        "h3-lvl32|grind|||1424|43.9|28.1|60|Kill yetis in the cave until you are level 32||||own|level=32;why=Only if you are not level 32 yet: the next quests need it",
         "h3-ara1|goto|||1424|64.3|41.7|50|Go south to the road and follow it east to the Arathi Highlands||||own|why=The Highlands have the next quests",
         "h3-ara2|goto|||1424|83.6|58.9|50|Go south to the road and follow it east to the Arathi Highlands||||own|",
         "h3-obj-676.1|objective|676||1417|35.7|45.3|130|Kill Boulderfist Ogres on the hill west of the road||||att|confirmed=0;obj=1;seen=2026-12",
@@ -229,7 +228,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h3-obj-187|objective|187||1434|34|19.4|130|Kill Elder Stranglethorn Tigers south of the camp||||att|confirmed=0;seen=2026-12",
         "h3-obj-195|objective|195||1434|38.6|19.8|150|Kill Lashtail Raptors||||att|confirmed=0;seen=2026-12",
         "h3-obj-568|objective|568||1434|38.6|19.8|170|Kill more Lashtail Raptors for Grom'gol||||att|confirmed=0;seen=2026-12",
-        "h3-lvl33|grind|||1434|38.6|19.8|60|Kill raptors and tigers here until you are level 33||||own|level=33;why=Only if you are not level 33 yet: the next quests need it",
         "h3-ti-187|turnin|187|717|1434|35.6|10.6||Hand in {quest} to Ajeck Rouack||||cmg|confirmed=0;seen=2026-12",
         "h3-acc-188|accept|188|717|1434|35.6|10.6||Accept {quest} from Ajeck Rouack||||att|confirmed=0;minLevel=28;seen=2026-12",
         "h3-ti-195|turnin|195|715|1434|35.7|10.8||Hand in {quest} to Hemet Nesingwary||||cmg|confirmed=0;seen=2026-12",
@@ -331,7 +329,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h3-acc-1239|accept|1239||1445|55.4|26||Go back to the loose dirt beside the hut of Swamp Eye Jarl and accept {quest}||||att|confirmed=0;minLevel=30;seen=2026-12;why=The loose dirt has a second quest after the first",
         "h3-ti-1206|turnin|1206|4792|1445|55.4|26.2||Hand in {quest} to \"Swamp Eye\" Jarl||||cmg|confirmed=0;seen=2026-12",
         "h3-obj-1177|objective|1177||1445|57.4|15.2|150|Kill Mirefin murlocs at the coast and take Mirefin Heads||||att|confirmed=0;seen=2026-12",
-        "h3-lvl35|grind|||1445|57.4|15.2|60|Kill murlocs at the coast until you are level 35||||own|level=35;why=Only if you are not level 35 yet: the next quests need it",
         "h3-ti-1177|turnin|1177|4503|1445|35.2|38.3||Hand in {quest} to Mudcrush Durtfeet||||cmg|confirmed=0;seen=2026-12",
         "h3-ti-1239|turnin|1239|4791|1445|35.2|30.6||Hand in {quest} to Nazeer Bloodpike||||cmg|confirmed=0;seen=2026-12",
         "h3-acc-1240|accept|1240|4791|1445|35.2|30.6||Accept {quest} from Nazeer Bloodpike||||att|confirmed=0;minLevel=30;seen=2026-12",
@@ -567,7 +564,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h3-dw33|goto|||1430|60.6|41.4|40|Follow the road through Deadwind Pass||||own|",
         "h3-dw34|goto|||1430|65.2|31.9|40|Follow the road through Deadwind Pass||||own|",
         "h3-obj-1116|objective|1116||1435|14.5|63|130|Kill Dreaming Whelps and Adolescent Whelps and take Specks of Dream Dust||||att|confirmed=0;seen=2026-12",
-        "h3-lvl38|grind|||1435|14.5|63|60|Kill whelps here until you are level 38||||own|level=38;why=Only if you are not level 38 yet: the next quests need it",
         "h3-acc-1389|accept|1389|1776|1435|26|31.4||Accept {quest} from Magtoor||||att|confirmed=0;minLevel=30;seen=2026-12",
         "h3-obj-1389|objective|1389||1435|62.3|23.5|130|Pick up Draenethyst Crystals around the camps in the north||||att|confirmed=0;seen=2026-12",
         "h3-acc-1393|accept|1393|5391|1435|65.4|18.1||Accept {quest} from Galen Goodward in his cage. Enemies attack on the way, so be rested first||||att|confirmed=0;minLevel=30;seen=2026-12;waitMin=8;waits=escort",
@@ -670,7 +666,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h3-ti-94680|turnin|94680|256710|2548|59.4|44||Hand in {quest} to Tran'gul||||fdb|confirmed=0;seen=2026-12",
         "h3-acc-94727|accept|94727|256710|2548|59.4|44||Accept {quest} from Tran'gul||||att|confirmed=0;minLevel=36;seen=2026-12",
         "h3-ti-94672|turnin|94672|256710|2548|59.4|44||Hand in {quest} to Tran'gul||||fdb|confirmed=0;seen=2026-12",
-        "h3-lvl39|grind|||2548|47.5|46.5|60|Kill cultists in Sunnyglade until you are level 39||||own|level=39;why=Only if you are not level 39 yet: the next quests need it",
         "h3-obj-94727|objective|94727|260931|2548|49.8|47|10|Talk to the ogre Clubtoe in Sunnyglade and win him over||||att|confirmed=0;seen=2026-12",
         "h3-ti-94727|turnin|94727|260931|2548|49.8|47||Hand in {quest} to Clubtoe||||fdb|confirmed=0;seen=2026-12",
         "h3-acc-95602|accept|95602|260931|2548|49.8|47||Accept {quest} from Clubtoe||||att|confirmed=0;minLevel=36;seen=2026-12",
