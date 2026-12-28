@@ -443,7 +443,11 @@ function E.Chain(g, auto)
         and next(save.done or {}) == nil
     -- written first: a reload from here on repeats the same thing
     if save.chainedFrom == nil then save.chainedFrom = g.key end
-    if fresh and not E.guides[key] and P.IndexOf(route, nx.step) then save.current = nx.step end
+    if fresh and not E.guides[key] and P.IndexOf(route, nx.step) then
+        save.current = nx.step
+        -- a join in the middle of a route: the quests before it are passed over, as with "Start at my level"
+        if P.IndexOf(route, nx.step) > 1 then save.startAt = { step = nx.step, level = ctx.level } end
+    end
     local oldKey = g.key
     E.Close(oldKey)
     local ng = E.Open(nx.pack, route.id)

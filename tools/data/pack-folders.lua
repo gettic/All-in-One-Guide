@@ -12,5 +12,6 @@
 -- them (AllinOneGuide\Data\OldPacks.lua).
 return {
     { main = true, packs = { "horde-undead", "horde-durotar", "horde-mulgore", "alliance-elwynn", "alliance-westfall",
-         "alliance-dunmorogh", "alliance-teldrassil" } },
+         "alliance-dunmorogh", "alliance-teldrassil", "horde-20-30", "horde-30-40", "horde-40-50", "horde-50-60", "alliance-duskwood",
+         "alliance-stranglethorn", "alliance-tanaris", "alliance-50-60", "horde-zephras", "alliance-zephras" } },
 }

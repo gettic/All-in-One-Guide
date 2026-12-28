@@ -993,6 +993,30 @@ function Co.CVarBool(name)
     return ok and v == true
 end
 
+-- A game setting's value as text; nil when this game doesn't have the setting.
+function Co.CVar(name)
+    local f = F.GetCVar
+    if not f then return nil end
+    local ok, v = pcall(f, name)
+    if not ok or v == nil or Secret(v) then return nil end
+    return tostring(v)
+end
+
+function Co.CVarDefault(name)
+    local f = F.GetCVarDefault
+    if not f then return nil end
+    local ok, v = pcall(f, name)
+    if not ok or v == nil or Secret(v) then return nil end
+    return tostring(v)
+end
+
+-- Changes a game setting; false when the game refuses it. Never in combat (some are locked there).
+function Co.SetCVar(name, value)
+    local f = F.SetCVar
+    if not f or Co.InCombat() then return false end
+    return (pcall(f, name, tostring(value)))
+end
+
 -- The minimap's view radius in yards (nil when unknown).
 function Co.MinimapRadius()
     local f = F.MinimapRadius

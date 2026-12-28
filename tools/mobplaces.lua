@@ -11,7 +11,9 @@ local here = (arg and arg[0] or "tools/mobplaces.lua"):gsub("\\", "/"):match("^(
 local Lib = assert(loadfile(here .. "/packlib.lua"))()
 local MP = {
     -- zone map = { continent, minX, maxX, minY, maxY } in world yards (x north, y west)
-    MAPS = { [1420] = { 0, 825, 3837, -1485, 3033 }, [1421] = { 0, -1133, 1667, -750, 3450 },
+    MAPS = { [2482] = { 1, 3990, 6304, -4396, -923 }, [2521] = { 2991, 1248, 4956, -1331, 4231 },
+        [2652] = { 1, -3267, -1900, -25, 2025 },
+        [1420] = { 0, 825, 3837, -1485, 3033 }, [1421] = { 0, -1133, 1667, -750, 3450 },
         [1413] = { 1, -5144, 1612, -7510, 2623 },
         [1411] = { 1, -1717, 1808, -7250, -1962 }, [1412] = { 1, -3835, 267, -3675, 2479 },
         [1426] = { 0, -7160, -3877, -3123, 1802 }, [1429] = { 0, -10254, -7940, -1935, 1535 },
@@ -33,7 +35,8 @@ local MP = {
         [1449] = { 1, -8433, -5967, -3167, 533 }, [1451] = { 1, -8281, -5958, -946, 2538 },
         [1452] = { 1, 3800, 8533, -7417, -317 } },
     -- goals under the ground or inside: the arrow keeps to the step's own place there, never from mob to mob through walls
-    INSIDE = { [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
+    INSIDE = { [1206] = true, [541] = true, [547] = true, [1136] = true, [1012] = true, [676] = true, [553] = true, [552] = true, [642] = true, [5741] = true, [5381] = true, [1182] = true, [95934] = true, [3883] = true, [4289] = true, [4301] = true, [5165] = true, [5202] = true, [5203] = true, [5204] = true, [5242] = true, [977] = true, [6021] = true, [6164] = true, [5149] = true, [82] = true, [7727] = true, [7722] = true, [2995] = true, [10] = true,
+        [380] = true, [408] = true, [98389] = true, [1821] = true, [516] = true, [1960] = true,
         [425] = true, [435] = true, [863] = true, [452] = true, [6394] = true, [1516] = true, [794] = true,
         [827] = true, [5726] = true, [21] = true, [47] = true, [60] = true, [62] = true, [76] = true,
         [83] = true, [87] = true, [218] = true, [287] = true, [312] = true, [313] = true, [433] = true, [1599] = true,

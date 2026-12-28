@@ -65,6 +65,8 @@ ns.Travel = {
         [13] = { 2389, 1424, 60.15, 18.63 },   -- Tarren Mill
         [14] = { 2432, 1424, 49.35, 52.28 },   -- Southshore
         [16] = { 2835, 1417, 45.72, 46.11 },   -- Refuge Pointe
+        [559] = { 41861, 2482, 68.62, 44.19 },   -- Summit of Eternity
+        [3242] = { 260626, 2482, 55, 82.8 },   -- Tainted Foothills
         [17] = { 2851, 1417, 73.01, 32.72 },   -- Hammerfall
         [18] = { 2858, 1434, 26.87, 77.09 },   -- Booty Bay
         [19] = { 2859, 1434, 27.53, 77.78 },   -- Booty Bay
@@ -116,10 +118,25 @@ ns.Travel = {
     -- ["from>to"] = where it leaves and lands (map, x, y, yards that count as there), minutes between two and on board
     Leg = {
         ["undercity>orgrimmar"] = { kind = "zeppelin", dock = { 1420, 61.23, 58.81, 20 }, to = { 1411, 51.03, 13.92, 60 } },
+        ["undercity>gromgol"] = { kind = "zeppelin", dock = { 1420, 61.86, 59.05, 20 }, to = { 1434, 31.5, 29.6, 60 } },
+        ["gromgol>undercity"] = { kind = "zeppelin", dock = { 1434, 31.5, 29.4, 20 }, to = { 1420, 61.86, 59.05, 60 } },
+        ["orgrimmar>gromgol"] = { kind = "zeppelin", dock = { 1411, 50.6, 12.7, 20 }, to = { 1434, 31.5, 29.6, 60 } },
+        ["gromgol>orgrimmar"] = { kind = "zeppelin", dock = { 1434, 31.3, 29.9, 20 }, to = { 1411, 50.6, 12.7, 60 } },
+        ["bootybay>ratchet"] = { kind = "boat", dock = { 1434, 25.9, 73.1, 20 }, to = { 1413, 63.7, 38.6, 60 } },
+        ["ratchet>bootybay"] = { kind = "boat", dock = { 1413, 63.7, 38.6, 20 }, to = { 1434, 25.9, 73.1, 60 } },
+        ["steamwheedle>powderfuse"] = { kind = "boat", dock = { 1446, 67.5, 23, 20 }, to = { 2548, 79.4, 52.6, 60 } },
+        ["powderfuse>steamwheedle"] = { kind = "boat", dock = { 2548, 79.4, 52.6, 20 }, to = { 1446, 67.5, 23, 60 } },
         ["auberdine>menethil"] = { kind = "boat", dock = { 1439, 32.4, 43.7, 20 }, to = { 1437, 4.6, 57.2, 60 } },
         ["menethil>auberdine"] = { kind = "boat", dock = { 1437, 4.6, 57.1, 20 }, to = { 1439, 32.4, 43.8, 60 } },
+        ["menethil>theramore"] = { kind = "boat", dock = { 1437, 4.98, 63.1, 15 }, to = { 1445, 71.41, 56.3, 60 } },
+        ["theramore>menethil"] = { kind = "boat", dock = { 1445, 71.41, 56.3, 15 }, to = { 1437, 4.98, 63.1, 60 } },
+        ["feralas>feathermoon"] = { kind = "boat", dock = { 1444, 43.3, 42.8, 20 }, to = { 1444, 31, 39.8, 60 } },
+        ["feathermoon>feralas"] = { kind = "boat", dock = { 1444, 31, 39.8, 20 }, to = { 1444, 43.3, 42.8, 60 } },
+        ["auberdine>ruttheran"] = { kind = "boat", dock = { 1439, 33.2, 40.1, 20 }, to = { 1438, 54.9, 96.8, 60 } },
         ["orgrimmar>undercity"] = { kind = "zeppelin", dock = { 1411, 51.03, 13.92, 20 }, to = { 1420, 61.23, 58.81, 60 } },
         -- the tram's gates in Tinker Town and the Dwarven District (inside, the game gives no position)
+        ["zephras>mulgore"] = { kind = "boat", dock = { 2521, 59.6, 81.2, 40 }, to = { 1412, 34.3, 25.6, 60 } },
+        ["zephras>dalaran"] = { kind = "boat", dock = { 2521, 66, 83, 30 }, to = { 1416, 12.5, 51.8, 60 } },
         ["ironforge>stormwind"] = { kind = "tram", dock = { 1455, 76.5, 51.1, 20 }, to = { 1453, 69, 30.9, 60 } },
         ["stormwind>ironforge"] = { kind = "tram", dock = { 1453, 69, 30.9, 20 }, to = { 1455, 76.5, 51.1, 60 } },
     },
