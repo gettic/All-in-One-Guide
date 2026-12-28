@@ -1886,17 +1886,19 @@ local function DrawNotice(forceOne)
     return lines
 end
 
+-- "Undead 1-20" from a guide's whole title: no faction word, nothing after the levels.
+function UI.ShortTitle(title)
+    if type(title) ~= "string" then return title end
+    local s = title:gsub("^" .. (L().FACTION_ALLIANCE or "Alliance") .. " ", "")
+        :gsub("^" .. (L().FACTION_HORDE or "Horde") .. " ", "")
+    return s:match("^(.-%d+%-%d+):") or s
+end
+
 -- The info chips (route, level / XP, time left) from the model; a chip that doesn't fit the row hides.
 function UI.ChipTexts(m)
     local out = {}
-    -- (the chip drops the faction word: the full title stays in the tooltip)
-    local short = m.title
-    if type(short) == "string" then
-        short = short:gsub("^" .. (L().FACTION_ALLIANCE or "Alliance") .. " ", ""):gsub("^" .. (L().FACTION_HORDE or "Horde") .. " ", "")
-    end
-    -- ("Undead 1-20: Tirisfal, ..." is "Undead 1-20" here)
-    if type(short) == "string" then short = short:match("^(.-%d+%-%d+):") or short end
-    out.range = { text = short, tip = m.title, lines = { L().TIP_RANGE } }
+    -- (the chip has the short title: the full one stays in the tooltip)
+    out.range = { text = UI.ShortTitle(m.title), tip = m.title, lines = { L().TIP_RANGE } }
     local lv = ns.Engine.ctx and ns.Engine.ctx.level
     local GS = ns.GameState
     if type(lv) == "number" then

@@ -137,6 +137,12 @@ How it behaves:
 - Setting: Settings > Steps > "Mark route quests at NPCs": Off, Mark, or Mark and dim (default).
 - Addons that replace or reskin the quest and gossip windows may hide the tags or the line. Nothing breaks.
 
+### Welcome page
+
+- Opens by itself once, beside the guide window, the first time you log in with the guide. It closes with Start, the X or Esc. In a fight it waits until the fight is over.
+- It has the switches "Accept quests" and "Hand in quests" (see [Automatic quests](#automatic-quests)) and four of the game's own settings: auto loot, enemy health bars, target of target and the far camera. Nothing changes until you tick it. A tick that is already there means the game has it on.
+- Open it again with Settings > General > "Welcome page", or `/aog welcome`.
+
 ### Automatic quests
 
 - Settings > Automation has three switches, all off until you tick them, for each character: "Accept quests", "Hand in quests" and "Quests outside your guide too". One button there turns all of it off.

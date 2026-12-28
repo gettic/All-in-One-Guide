@@ -45,6 +45,29 @@ ns.Locale.Add("enUS", {
     LANG_SAME = "that language is already in use.",
     LANG_USAGE = "type /aog lang en, /aog lang da or /aog lang auto.",
 
+    -- the welcome page (UI\Welcome.lua); {guide} = the short title, "Undead 1-20"
+    WELCOME_HEAD = "Welcome",
+    WELCOME_READY = "{guide} is ready. Follow the arrow. Steps tick off by themselves.",
+    WELCOME_NONE = "There's no route for this character yet. The arrow leads to the quests in your quest log.",
+    WELCOME_AUTO = "Let the guide do this for you",
+    WELCOME_ACCEPT_TIP = "Only the quests in your guide",
+    WELCOME_TURNIN_TIP = "You always pick the reward yourself",
+    WELCOME_GAME = "Good game settings",
+    WELCOME_LOOT = "Auto loot",
+    WELCOME_LOOT_TIP = "Take everything with one click",
+    WELCOME_BARS = "Enemy health bars",
+    WELCOME_BARS_TIP = "See the enemies around you",
+    WELCOME_TOT = "Target of target",
+    WELCOME_TOT_TIP = "See who your enemy is attacking",
+    WELCOME_CAMERA = "Far camera",
+    WELCOME_CAMERA_TIP = "Zoom out as far as the game allows",
+    WELCOME_LATER = "Change it later in Settings",
+    WELCOME_START = "Start",
+    WELCOME_DONE = "Done",
+    WELCOME_ROW = "Welcome page",
+    WELCOME_OPEN = "Open",
+    HELP_WELCOME = "open the welcome page again",
+
     -- picking a guide; {guide} = the guide's title
     GUIDE_OPENED = "{guide} is open. Type /aog guide to pick another one.",
     -- {list} = the installed guides' short names, e.g. "elwynn, durotar"

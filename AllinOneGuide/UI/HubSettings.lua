@@ -129,6 +129,14 @@ function HS.Build(page, parent, width)
         resets[2] = b
         y = y + h
     end
+    if page == "general" and ns.Welcome then
+        b, h = ResetRow(parent, y, L().WELCOME_ROW, function()
+            ns.Hub.Close()
+            ns.Welcome.Open()
+        end, L().WELCOME_OPEN)
+        resets[2] = b
+        y = y + h
+    end
     HS.resets[page] = resets
     return y + 4
 end

@@ -121,6 +121,7 @@ UI\HubSettings.lua
 UI\HubSearch.lua
 UI\HubReport.lua
 UI\HubAbout.lua
+UI\Welcome.lua
 UI\HubData.lua
 UI\HubBag.lua
 UI\NpcHelper.lua

@@ -122,6 +122,10 @@ ns.ApiList = {
     { id = "Minimap", path = "Minimap", feature = "minimappins", kind = "table", src = "xml Blizzard_Minimap\\Mainline\\Minimap.xml" },
     { id = "MinimapRadius", path = "C_Minimap.GetViewRadius", feature = "minimappins", kind = "function", src = "doc MinimapDocumentation" },
     { id = "CVarBool", path = "C_CVar.GetCVarBool", kind = "function", src = "doc CVarDocumentation" },
+    -- the welcome page's game settings (UI\Welcome.lua): read, and changed only by the player's own tick
+    { id = "GetCVar", path = "C_CVar.GetCVar", kind = "function", src = "doc CVarDocumentation" },
+    { id = "GetCVarDefault", path = "C_CVar.GetCVarDefault", kind = "function", src = "doc CVarDocumentation" },
+    { id = "SetCVar", path = "C_CVar.SetCVar", kind = "function", src = "doc CVarDocumentation" },
     { id = "MapInfo", path = "C_Map.GetMapInfo", kind = "function", src = "doc MapDocumentation" },
     { id = "QuestLink", path = "GetQuestLink", kind = "function", src = "xml Blizzard_ChatFrameBase\\Shared\\ChatFrameUtil.lua (not in the docs)" },
     { id = "ChatInsertLink", path = "ChatFrameUtil.InsertLink", kind = "function", src = "xml Blizzard_ChatFrameBase\\Mainline\\ChatFrameUtilOverrides.lua" },
