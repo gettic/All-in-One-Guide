@@ -17,7 +17,13 @@ local P, E = ns.Packs, ns.Engine
 
 -- How far this character got in a guide: step number, step count (nil, count when never opened).
 -- routeId = nil: the pack's first route (the one OpenGuide opens).
+-- The open guide counts like its window: only the steps for this character.
 function HG.Progress(id, routeId)
+    local g = not routeId and E.Focused()
+    if g and g.key:match("^([^/]+)") == id and ns.UI and ns.UI.Numbers then
+        local numbers, n = ns.UI.Numbers(g)
+        return numbers[g.pos or 1] or 1, n, true
+    end
     local route = P.Open(id, routeId)
     if not route then return nil, 0 end
     local count = P.Count(route)
@@ -36,10 +42,10 @@ end
 -- One installed route pack's card data (2026-12-06 "can't see any guides": each card is read on its own, so one
 -- pack that can't be read leaves a plain card instead of an empty page).
 local function InstalledCard(id, h, focus)
-    local i, count = HG.Progress(id)
+    local i, count, mine = HG.Progress(id)
     local lv = type(h.levels) == "table" and h.levels or {}
     return { id = id, title = E.GuideTitle(id), faction = h.faction, a = lv[1], b = lv[2],
-        steps = count, at = i, fits = E.Fits(id, false), active = id == focus,
+        steps = count, at = i, mine = mine, fits = E.Fits(id, false), active = id == focus,
         blurb = type(h.blurb) == "string" and h.blurb or nil }
 end
 
@@ -218,7 +224,7 @@ local function MakeCard(parent)
     c.emblem = K.Glyph(c, "emblem.neutral", es)
     c.emblem:SetPoint("LEFT", c, "LEFT", 8, 0)
     c.title = K.Text(c, "step", "text")
-    c.title:SetPoint("TOPLEFT", c.emblem, "TOPRIGHT", 10, 0)
+    c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 8 + es + 10, -9)
     c.tag = K.Text(c, "small", "tagBoth")
     c.tag:SetPoint("LEFT", c.title, "RIGHT", 8, 0)
     c.line = K.Text(c, "goal", "text.dim")
@@ -235,13 +241,13 @@ local function MakeCard(parent)
     c.button:SetPoint("RIGHT", c, "RIGHT", -10, 0)
     -- basics batch P11 / P12 / Q1: the active card's "..." menu (skipped steps, start over, old progress, show)
     c.more = K.Button(c, "...", function(self) HG.CardMenu(self) end, { feature = "hub" })
-    c.more:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+    c.more:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -8, 6)
     c.more:Hide()
     c.state = K.Text(c, "goal", "accent", "RIGHT")
     c.state:SetPoint("RIGHT", c, "RIGHT", -12, 0)
     c.title:SetPoint("RIGHT", c, "RIGHT", -110, 0)
-    c.line:SetPoint("RIGHT", c, "RIGHT", -110, 0)
-    c.blurb:SetPoint("RIGHT", c, "RIGHT", -110, 0)
+    c.line:SetPoint("RIGHT", c, "RIGHT", -12, 0)
+    c.blurb:SetPoint("RIGHT", c, "RIGHT", -200, 0)
     return c
 end
 
@@ -273,7 +279,7 @@ function HG.CardMenu(btn)
     if ns.Menu.IsOpen() then ns.Menu.Close() else ns.Menu.Open(btn, HG.CardItems(), { right = true }) end
 end
 
--- Where the button and the state text sit: left of the "..." button when it shows, else at the card's right.
+-- Where the button and the state text sit, under the title's row (the whole name fits): left of the "..." button when it shows, else at the card's right.
 local function PlaceRight(card)
     local more = card.more:IsShown()
     card.button:ClearAllPoints()
@@ -282,8 +288,8 @@ local function PlaceRight(card)
         card.button:SetPoint("RIGHT", card.more, "LEFT", -6, 0)
         card.state:SetPoint("RIGHT", card.more, "LEFT", -8, 0)
     else
-        card.button:SetPoint("RIGHT", card, "RIGHT", -10, 0)
-        card.state:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+        card.button:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -8, 6)
+        card.state:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 10)
     end
 end
 HG.PlaceRight = PlaceRight
@@ -297,7 +303,7 @@ local function Fill(card, c)
     card.title:SetText(c.title or c.id)
     card.tag:SetText(L()["FACTION_" .. side:upper()] or "")
     K.Color(card.tag, side == "alliance" and "tagAlliance" or side == "horde" and "tagHorde" or "tagBoth")
-    card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.tag:GetStringWidth() or 0)), 0)
+    card.title:SetPoint("RIGHT", card, "RIGHT", -(18 + (card.tag:GetStringWidth() or 0)), 0)
     local lv = c.a and c.b
     if c.planned then
         card.line:SetText(lv and ns.U.Fill(L().GUIDES_LEVELS_SOON, { a = c.a, b = c.b }) or L().GUIDES_NOT_WRITTEN)
@@ -328,8 +334,9 @@ local function Fill(card, c)
     else
         local done = (c.at and c.steps > 0) and math.floor((c.at - 1) * 100 / c.steps + 0.5) or nil
         local where = done and ns.U.Fill(L().GUIDES_DONE, { n = done }) or L().GUIDES_NOT_STARTED
-        local levels = c.steps and ns.U.Fill(L().GUIDES_LEVELS, { a = c.a or "?", b = c.b or "?", n = c.steps })
-            or ns.U.Fill(L().GUIDES_LEVELS_SOON, { a = c.a or "?", b = c.b or "?" })   -- (not loaded yet: no count)
+        -- (another guide's row count has the steps of every class in it, so only the open guide shows a count)
+        local levels = c.mine and ns.U.Fill(L().GUIDES_LEVELS, { a = c.a or "?", b = c.b or "?", n = c.steps })
+            or ns.U.Fill(L().GUIDES_LEVELS_SOON, { a = c.a or "?", b = c.b or "?" })
         card.line:SetText(levels .. " - " .. where)
         card:SetAlpha(1)
         if c.active then
@@ -371,7 +378,7 @@ local function Fill(card, c)
         card.line:SetText(c.line or "")
         card.state:Hide()
         card.tag:SetText(c.guide or "")
-        card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.tag:GetStringWidth() or 0)), 0)
+        card.title:SetPoint("RIGHT", card, "RIGHT", -(18 + (card.tag:GetStringWidth() or 0)), 0)
         card.button.id, card.button.folder, card.button.chain, card.button.startAt = nil, nil, nil, true
         card.button.show = nil
         card.more:Hide()
@@ -381,10 +388,6 @@ local function Fill(card, c)
         card:SetAlpha(1)
     end
     PlaceRight(card)
-    if card.more:IsShown() then
-        -- (the title keeps clear of the "..." button too)
-        card.title:SetPoint("RIGHT", card, "RIGHT", -(130 + (card.more:GetWidth() or 24) + 6 + (card.tag:GetStringWidth() or 0)), 0)
-    end
     card.blurb:SetText(c.playNext and L().PLAY_NEXT_BLURB or c.blurb or "")
     for _, t in ipairs(card.edges) do
         t:SetColorTexture(Th.Color(c.active and "cardEdge" or "cardBorder"))
@@ -501,7 +504,8 @@ function HG.Layout()
     if n == 0 then y = y + math.max(Th.LineHeight("step"), HG.none:GetStringHeight() or 0) + 6 end
     HG.count:ClearAllPoints()
     HG.count:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -(y + 4))
-    HG.count:SetText(ns.U.Fill(planned > 0 and L().GUIDES_COUNT or L().GUIDES_COUNT_ALL, { n = installed, m = planned }))
+    HG.count:SetText(ns.Locale.Plural(installed, "GUIDES_COUNT")
+        .. (planned > 0 and ns.U.Fill(L().GUIDES_COUNT_COMING, { m = planned }) or "") .. L().GUIDES_COUNT_NEW)
     HG.shown = n
     local h = y + 4 + math.max(Th.LineHeight("goal"), HG.count:GetStringHeight() or 0) + 6
     if ns.Hub.current == "guides" then ns.Hub.SetHeight("guides", h) end
