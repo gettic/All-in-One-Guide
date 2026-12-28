@@ -3,7 +3,7 @@
 -- Walking NPCs (B20, the user on beta.10: "on step 36, the player is never told that the quest giver can walk
 -- around. It just leads to one point and he's not there. No info that he's on a track"). A step whose NPC (the quest
 -- giver of an accept, the one you hand in to, the step's npc / target) walks a track that passes the step's spot
--- (Data\Walkers.lua, QuestieDB walk paths) gets:
+-- (Data\Own.lua) gets:
 --   * a line under the step: "The quest giver walks a track: the arrow follows it" (UI\Window.lua SubLines);
 --   * the track as the step's hunt path (Engine\HuntPath.lua): once you are at the step's spot or on the track, the
 --     arrow leads along it (an open path that turns round at its ends), never to one fixed point only.

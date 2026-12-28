@@ -21,8 +21,8 @@ Fm.TYPES = { accept = true, turnin = true, objective = true, ["goto"] = true, le
 Fm.FLAGS = { elite = true, group = true, deadly = true, ahStep = true, tradeStep = true, extra = true, future = true,
     noAutoAccept = true, walk = true, leaveArea = true, grind = true,
     optional = true }   -- format 2
-Fm.SOURCES = { own = true, rec = true, lookup = true, wiki = true, client = true, questie = true, forevdb = true,
-    codex = true, cmangos = true, lpdb = true, att = true, legacy = true }
+-- our own notes, a recorded run, a look in the game, or the game itself; never another project's data
+Fm.SOURCES = { own = true, rec = true, lookup = true, client = true }
 -- extra keys and their kinds: "number", "string", "list" (numbers, comma-separated), "bool"
 Fm.EXTRA = { obj = "list", any = "number", override = "string", whileUntil = "string", leadsTo = "string",
     why = "string", level = "number", item = "number", count = "number", useItem = "number", targetNpc = "number",

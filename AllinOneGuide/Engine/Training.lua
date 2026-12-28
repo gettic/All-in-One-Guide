@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 gettic
 -- Live training (the live brain, slice 2, 2026-12-12; the live brain plan's S2, the user's answers Q1-Q5, Q7, Q11:
 -- "Yes, all suggestions"). Worked out from the player's real state, never from the route's fixed stops:
---   * what is waiting: every class spell of Data\ClassSpells.lua up to your level that your spell book doesn't know,
+--   * what is waiting: every class spell of Data\Own.lua up to your level that your spell book doesn't know,
 --     a later rank only once the rank before it is known or waits too (a talent's ranks never: its first rank comes
 --     from the talent); checked against your class trainer's own window (Q7): a spell it doesn't teach drops out, a
 --     level it moved is followed (saved per character)

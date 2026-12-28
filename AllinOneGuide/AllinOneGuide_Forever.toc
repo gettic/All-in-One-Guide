@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
-## Version: 0.3.1-beta.23
+## Version: 0.3.1-beta.24
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -34,25 +34,9 @@ DB\Serializer.lua
 Data\GameState.lua
 Data\Geo.lua
 Data\QuestData.lua
-Data\QuestItems.lua
 Data\Planned.lua
 Data\KnownPacks.lua
-Data\FirstAid.lua
-Data\ModelIds.lua
-Data\ModelFit.lua
-Data\QuestGivers.lua
-Data\Walkers.lua
-Data\ObjectModels.lua
-Data\ServiceNpcs.lua
-Data\ClassTrainers.lua
-Data\ClassSpells.lua
-Data\MobNames.lua
-Data\QuestMobs.lua
-Data\MobsBrought.lua
-Data\ItemNames.lua
-Data\QuestLevels.lua
-Data\MobLevels.lua
-Data\QuestReq.lua
+Data\Own.lua
 Data\Taxi.lua
 Data\Names.lua
 Data\Pace.lua
@@ -68,6 +52,7 @@ Engine\Waits.lua
 Engine\Ride.lua
 Engine\Reminders.lua
 Engine\Waypoint.lua
+Engine\QuestLead.lua
 Engine\Arrival.lua
 Engine\WayIn.lua
 Engine\Walkers.lua
@@ -81,8 +66,6 @@ Engine\LostQuest.lua
 Engine\StartAt.lua
 Engine\FirstAid.lua
 Link\GearSet.lua
-Routes\Spots.lua
-Routes\Travel.lua
 Theme\Theme.lua
 Theme\Dark.lua
 Theme\Media.lua

@@ -11,8 +11,8 @@
 --   * items a step only mentions by name count too (any item the route names: II.Index, built once per route);
 --   * the current step only, with its goals riding along; next-step
 --     lines and tooltips never get one;
---   * ids from the step's `item` / `useItem` / cond item=, `{item:<id>}` tokens, and Data\QuestItems.lua for goals;
---     names from the game, else Data\ItemNames.lua (CMaNGOS, GPL);
+--   * ids from the step's `item` / `useItem` / cond item=, `{item:<id>}` tokens, and Data\Own.lua for goals;
+--     names from the game, else Data\Own.lua;
 --   * an icon the game hasn't loaded: the theme's file.itemUnknown, and GET_ITEM_INFO_RECEIVED is registered only
 --     while one waits (one window refresh per frame at most);
 --   * nothing at login: everything is built on the first draw of a step and cached per step.
@@ -29,7 +29,7 @@ ns.ItemIcons = II
 function II.On() return ns.Settings.Get("itemIcons") ~= false end
 
 -- ------------------------------------------------------------------ data
--- The quests' items from Data\QuestItems.lua, by quest (built on first use, never at login).
+-- The quests' items from Data\Own.lua, by quest (built on first use, never at login).
 local function ByQuest()
     if II.byQuest and II.byQuestSrc == ns.QuestItems then return II.byQuest end
     local t = {}
@@ -109,7 +109,7 @@ function II.Icon(id)
     return Th.File("itemUnknown")
 end
 
--- The item's name for display: the game's, else Data\ItemNames.lua; nil when neither knows it (then it waits).
+-- The item's name for display: the game's, else Data\Own.lua; nil when neither knows it (then it waits).
 function II.Name(id)
     local n = Co.ItemName(id) or (ns.ItemNames and ns.ItemNames[id])
     if not n then II.Wait(id) end
@@ -147,7 +147,7 @@ local function Find(text, name)
     end
 end
 
--- The names an item is known by (Data\ItemNames.lua, the game's); none known yet = wait for the game.
+-- The names an item is known by (Data\Own.lua, the game's); none known yet = wait for the game.
 -- beta.11 fix: this was ipairs({ ItemNames[id], game name }),
 -- which stops at the first nil, so a Forever-only item (no ItemNames entry, e.g. the Nibbled-On Book) never got
 -- its game name looked at: no picture on its steps. Both are read on their own now.

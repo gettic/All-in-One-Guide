@@ -180,7 +180,7 @@ function Guide:BeforeStart(q, depth)
     for _, p in ipairs(self:PreMap()[q] or {}) do
         if self:BeforeStart(p, depth + 1) then return true end
     end
-    -- the game's own pre-quests (Data\QuestReq.lua): one of `pre` passed over, or every one of `any`. A pre-quest
+    -- the game's own pre-quests (Data\Own.lua): one of `pre` passed over, or every one of `any`. A pre-quest
     -- this route never takes counts as passed over when the game says it isn't done (Co.CanQuestFlagged).
     local r = type(ns.QuestReq) == "table" and ns.QuestReq[q]
     if type(r) == "table" then

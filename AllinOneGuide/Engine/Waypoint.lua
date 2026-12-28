@@ -1,18 +1,19 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The waypoint arbiter (v0.2 M3): one target for the arrow, from four sources, highest first:
+-- The waypoint arbiter (v0.2 M3): one target for the arrow, from five sources, highest first:
 --   corpse   (dead and released: C_DeathInfo.GetCorpseMapPosition on the player's map, else its parents
 --             up to the continent)
 --   external (another addon through AllinOneGuide.API.PointTo, e.g. Gear Set)
 --   show     (the player: "point here" on a step, /way, /aog way)
 --   step     (the current step's spot)
+--   quest    (no guide open: a quest you have, Engine\QuestLead.lua)
 -- (2026-12-11) a "show" set as a ghost beats the corpse until cleared / alive (asGhost).
 -- "Clear" drops external and show. Targets are copies: { map, x, y (0-1), r, title, source }.
 --   ns.Waypoint.Set(source, target) / Clear(source) / Current() / ClearManual()
 --   ns.Waypoint.ParseWay(text) -> map, x, y, title | nil, why       bus: WaypointChanged(source)
 local _, ns = ...
 local Co = ns.Compat
-local WP = { PRIO = { "corpse", "external", "show", "step" }, targets = {}, current = nil, source = nil,
+local WP = { PRIO = { "corpse", "external", "show", "step", "quest" }, targets = {}, current = nil, source = nil,
     wayOwned = false }
 ns.Waypoint = WP
 

@@ -8,7 +8,7 @@
 -- Reads only the public lists (Co.NpcQuestLists) and the NPC-id field of the "npc" unit's GUID; never picks,
 -- accepts, declines or closes anything, never opens a gossip option. Any secret / odd value = unknown.
 -- v0.3 C3: an NPC that opens one quest straight away (QUEST_DETAIL / QUEST_PROGRESS with no list before it) is
--- judged too (kill switch QG.DIRECT); each mark gets a cause guess from Data\QuestReq.lua (level / pre / who /
+-- judged too (kill switch QG.DIRECT); each mark gets a cause guess from Data\Own.lua (level / pre / who /
 -- closed / data) that decides how it comes back; quests our data says aren't for this race / class, or that a
 -- done quest closed for good, never show (QG.NotForYou, used by Guide:Applicable); a mark shows the 10 s undo
 -- line (Engine.UndoLine, undo kind "qg") and goes to the game data recorder (Gather point "notoffered").
@@ -143,7 +143,7 @@ local function Trim(m)
     for k = 1, n - QG.CAP do m[list[k].q] = nil end
 end
 
--- ------------------------------------------------------------------ the cause guess (Data\QuestReq.lua)
+-- ------------------------------------------------------------------ the cause guess (Data\Own.lua)
 function QG.Req(q)
     local t = ns.QuestReq
     local e = type(t) == "table" and t[q]
@@ -345,7 +345,7 @@ function QG.Candidates(top, npc)
     return out
 end
 
--- The quest's level: the step's own `level=`, else the quest data (Data\QuestLevels.lua, cmangos QuestLevel);
+-- The quest's level: the step's own `level=`, else the quest data (Data\Own.lua);
 -- nil = unknown (then no grey guard).
 function QG.QuestLevel(s)
     if type(s.level) == "number" then return s.level end

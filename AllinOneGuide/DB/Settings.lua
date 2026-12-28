@@ -133,6 +133,7 @@ S.schema = {
     { key = "distUnit", scope = "account", kind = "choice", default = "yards", choices = { "meters", "yards" }, export = true,
         page = "arrow", choiceLabels = { meters = "CHOICE_METERS", yards = "CHOICE_YARDS" } },
     { key = "arrivalSound", scope = "account", kind = "bool", default = false, export = true, page = "arrow" },
+    { key = "questArrow", scope = "char", kind = "bool", default = true, export = true, page = "arrow" },
     { key = "huntPath", scope = "account", kind = "bool", default = true, export = true, page = "arrow" },
     -- v0.3 spawn spots (Engine\Spots.lua): "auto" = the step's loop where it has one, the nearest spawn spot elsewhere;
     -- "spots" / "loops" = only that kind. huntPath off still turns both off (a saved off stays off).

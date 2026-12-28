@@ -75,7 +75,7 @@ function MV.TargetFor(step)
     -- then the game's own art (quest marker, item icon, taxi texture), our glyph only last.
     local kind = MV.KindOf(step)
     local q = PosInt(step.quest)
-    -- accept / turn-in: the quest's starter / ender (Data\QuestGivers.lua; beta.2)
+    -- accept / turn-in: the quest's starter / ender (Data\Own.lua; beta.2)
     local g = q and ns.QuestGivers and ns.QuestGivers[q]
     local who = g and ((step.type == "accept" and g[1]) or (step.type == "turnin" and g[2])) or nil
     if who and who > 0 then
@@ -108,7 +108,7 @@ function MV.TargetFor(step)
     -- an item: its own 3D model (SetItem) when the client has one, else its game icon
     if item then return { item = item, itemModel = true, key = "i" .. item, source = "step", kind = kind } end
     -- v0.2.8: an objective step that
-    -- names no mob shows the quest's own mobs (Data\QuestMobs.lua: the kill targets, then who drops its items),
+    -- names no mob shows the quest's own mobs (Data\Own.lua: the kill targets, then who drops its items),
     -- taking turns every MOB_TURN s when there are several (MV.mobI)
     local mobs = MV.MobsFor(step)
     if mobs then
@@ -129,11 +129,9 @@ function MV.TargetFor(step)
         if chain[1] then return { murloc = true, chain = chain, i = 1, kind = kind, key = "w", source = "step" } end
     end
     if kind == "goto" then return { picture = true, kind = kind, key = "k" .. kind, source = "step" } end
-    -- fly: the faction's flight mount, else the game's taxi texture
+    -- fly: the game's taxi texture
     if step.type == "fly" then
-        local m = MV.MountFor(step)
-        return { npc = m, display = ns.ModelIds and ns.ModelIds[m], key = "m" .. m, source = "mount", mount = true,
-            kind = kind, texture = MV.TAXI_TEXTURE }
+        return { picture = true, kind = kind, key = "k" .. kind, source = "step", texture = MV.TAXI_TEXTURE }
     end
     -- accept / turn-in with nothing known: the game's quest marker
     if step.type == "accept" or step.type == "turnin" then
@@ -145,32 +143,17 @@ function MV.TargetFor(step)
         item = (step.type == "hearth" or step.type == "sethearth") and MV.HEARTHSTONE or nil }
 end
 
--- A game object's model target (Data\ObjectModels.lua: entry -> model file id), or nil when we have no file.
+-- A game object's model target (Data\Own.lua: entry -> model file id), or nil when we have no file.
 function MV.ObjectTarget(entry, kind, source)
     local file = entry and ns.ObjectModels and PosInt(ns.ObjectModels[entry])
     if not file then return nil end
     return { object = entry, file = file, key = "o" .. entry, source = source, fallback = kind }
 end
 
--- Flight mounts (cmangos creature_template): gryphon (Alliance, Eastern Kingdoms),
--- hippogryph (Alliance, Kalimdor), wind rider (Horde), bat (Horde: Tirisfal / Silverpine / Undercity). By the step's
--- map and your faction: an estimate (the client's taxi node data isn't in cmangos).
-MV.MOUNTS = { gryphon = 541, hippogryph = 3837, windrider = 2224, bat = 3574 }
-MV.KALIMDOR = {}
-for _, m in ipairs({ 1411, 1412, 1413, 1414, 1438, 1439, 1440, 1441, 1442, 1443, 1444, 1445, 1446, 1447, 1448, 1449,
-    1450, 1451, 1452, 1454, 1456, 1457 }) do MV.KALIMDOR[m] = true end
-MV.BAT_MAPS = { [1420] = true, [1421] = true, [1458] = true }
 -- the game's own taxi texture (named in Blizzard_UIPanels_Game\Shared\TaxiFrame.lua, Forever) and the hearthstone
 MV.TAXI_TEXTURE = "Interface\\TaxiFrame\\UI-Taxi-Icon-Green"
 MV.HEARTHSTONE = 6948
-function MV.MountFor(step, faction)
-    faction = faction or (Co.Player and Co.Player().faction)
-    local m = type(step) == "table" and step.map
-    if faction == "Horde" then return (m and MV.BAT_MAPS[m]) and MV.MOUNTS.bat or MV.MOUNTS.windrider end
-    return (m and MV.KALIMDOR[m]) and MV.MOUNTS.hippogryph or MV.MOUNTS.gryphon
-end
-
--- The nearest service NPC for a get-flight-path / set-hearth / train step without one (Data\ServiceNpcs.lua): a
+-- The nearest service NPC for a get-flight-path / set-hearth / train step without one (Data\Own.lua): a
 -- creature id, per class for train steps (class = a class file name, default yours), or nil.
 function MV.ServiceNpc(step, class)
     -- (2026-12-06) a train step for your own class: the trainer picked live (Engine\Trainers.lua), the same one the
@@ -822,7 +805,7 @@ end
 -- One fixed frame for every model (2026-11-28): the client's camera
 -- fit (RefreshCamera) frames a model by its height, which suits a standing humanoid in the 3:4 portrait; a long,
 -- low beast or a huge giant would then run out at the sides. So the camera starts further back for those, by the
--- creature's type (Data\ModelFit.lua from cmangos CreatureType): cam = the SetCamDistanceScale factor at zoom 0
+-- creature's type (Data\Own.lua): cam = the SetCamDistanceScale factor at zoom 0
 -- (x MV.CamScale while zooming), drop = how far the feet sit lower (share of the view's height, fades out as you
 -- zoom in like the murloc's). Never a frame resize. Estimates (no game here): each is one number to tweak.
 -- v0.2.10: every start is closer; a model
@@ -836,7 +819,7 @@ MV.FIT = {
 -- The fit kind for a target: "w" / "b" / "tall" / "murloc" (pictures, cards and display-only models: "tall").
 function MV.FitKind(t)
     if t and t.murloc then return "murloc" end
-    -- a game object: "w" when its box is wider than tall (Data\ObjectModels.lua ObjectFit)
+    -- a game object: "w" when its box is wider than tall (Data\Own.lua ObjectFit)
     if t and t.object and not t.picture then return (ns.ObjectFit and ns.ObjectFit[t.object] == "w") and "w" or "tall" end
     local id = t and not t.picture and not t.unit and t.npc
     local k = id and ns.ModelFit and ns.ModelFit[id]
@@ -941,7 +924,7 @@ local function Try(stage)
         if e.display then m:SetDisplayInfo(e.display) else m:SetCreature(e.creature) end
     elseif stage == "unit" or stage == "item" or stage == "object" then
         -- 3D models plan: your character (CharacterModelBase SetUnit), an item's model (SetItem), a game object's
-        -- model file (Model SetModel(fileID); ids from Data\ObjectModels.lua): a client without the call steps down
+        -- model file (Model SetModel(fileID); ids from Data\Own.lua): a client without the call steps down
         local call = stage == "unit" and "SetUnit" or stage == "item" and "SetItem" or "SetModel"
         if not m[call] then
             local nxt = MV.StepDown(stage)

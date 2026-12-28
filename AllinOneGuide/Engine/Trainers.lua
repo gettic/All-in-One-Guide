@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- The class trainer of a train step, worked out live (2026-12-06, the user: "Yes, the nearest trainer for your class"):
--- a train step that names no trainer gets the one for your class and faction (Data\ClassTrainers.lua, every class
+-- a train step that names no trainer gets the one for your class and faction (Data\Own.lua, every class
 -- trainer incl. Forever's own), in this order:
 --   1. one on the map you are on (a city or zone with your trainer: the nearest there)
---   2. the step's own city: Data\ServiceNpcs.lua's trainer for your class (nearest to where the step happens), else
+--   2. the step's own city: Data\Own.lua's trainer for your class (nearest to where the step happens), else
 --      the nearest on the step's own map
 --   3. a druid who knows Teleport: Moonglade: the Moonglade trainer (one cast away)
 --   4. the nearest on your continent (world yards)

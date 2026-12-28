@@ -104,8 +104,8 @@ local function ProbeGuide(key, route)
     return p
 end
 
--- The quest's level: the step's `level=`, else Data\QuestLevels.lua; a quest with neither (Forever-only quests)
--- gets its minimum level (Data\QuestReq.lua) + REQ_GAP, the usual gap in the data (median 4-5 levels).
+-- The quest's level: the step's `level=`, else Data\Own.lua; a quest with neither (Forever-only quests)
+-- gets its minimum level (Data\Own.lua) + REQ_GAP, the usual gap in the data (median 4-5 levels).
 SA.REQ_GAP = 4
 local function QuestLevel(s)
     local QG = ns.QuestGiver
@@ -267,13 +267,8 @@ end
 -- quests far below the level (Classic: 80 / 60 / 40 / 20 % at 6-9 below, then 10 %). The spot is the first accept
 -- after that hand-in the character can take at full XP. 2026-11-30: closer to the route sweep's modelled player than
 -- the quest-level cut, which put spots 3-6 levels off where routes do quests above or below the player.
--- XP to the next level (Classic 1.12 table, warcraft.wiki.gg Experience_to_level; Forever may differ a little).
-SA.XP = { 400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
-    8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300, 23200,
-    25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400,
-    50800, 54500, 58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700,
-    95800, 101000, 106300, 111800, 117500, 123200, 129100, 135100, 141200, 147500,
-    153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800 }
+-- XP to the next level, by level. Empty until we have recorded it; the quest-level cut is used then.
+SA.XP = {}
 SA.KILL = 1.0
 SA.XP_SHARE = 0.75    -- a route needs `xp` on this share of its hand-ins, else the quest-level cut is used
 local GREY_XP = { [6] = 0.8, [7] = 0.6, [8] = 0.4, [9] = 0.2 }
@@ -298,7 +293,7 @@ local function XpShare(g, route)
 end
 
 local function ByXp(chain, level, cut)
-    if chain[1].noStart then return nil, "none" end
+    if chain[1].noStart or not SA.XP[level] then return nil, "none" end
     local lv, xp, reached = 1, 0, false
     for k, link in ipairs(chain) do
         local route, g, from = OpenLink(link)
