@@ -12,7 +12,7 @@
 --     right-click it" + where to hand it in and whether it's worth it); after login / level-up one line
 --     when an item's advice changed. The Hub page "Quest items" lists them all.
 --   * data: our pack rows (accept / turnin steps: place, level, minLevel, xp, which route) and
---     ns.QuestItems (Data\QuestItems.lua, made by the data agent; read if present):
+--     ns.QuestItems (Data\Own.lua, made by the data agent; read if present):
 --       [itemID] = { q = quest id or a list, again = true|false (can be got again) }  (the full rows are a local audit file)
 --     (`quest` / `repeatable` are read too). No entry = "unknown, keep it" unless the quest is done.
 --   ns.BagQuests.Advise(entry) -> advice, .List() (sorted advice), .Text(advice), .Scan(bags), .StartScan()
@@ -181,7 +181,7 @@ end
 -- ------------------------------------------------------------------ advice
 -- entry = { item, quest, active, questItem, starter }. Returns { kind, item, quest, reason (locale key),
 -- level, place, xp, route, starter }.
--- (B19) another quest of the item (Data\QuestItems.lua lists it) that fits you and isn't done, or nil: such an item is
+-- (B19) another quest of the item (Data\Own.lua lists it) that fits you and isn't done, or nil: such an item is
 -- never "Safe to delete" because one of its quests is done (also when the bag says it starts the done one)
 function BQ.OpenOther(itemID, q)
     local d = BQ.Data(itemID)

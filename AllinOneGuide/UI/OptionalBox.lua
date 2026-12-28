@@ -62,7 +62,7 @@ local function ItemName(text)
     return t
 end
 
--- The creature names a quest's mobs have (cmangos / QuestieDB numbers we already ship: Data\QuestMobs.lua).
+-- The creature names a quest's mobs have (Data\Own.lua).
 local function MobNames(q)
     local list, info, out = q and ns.QuestMobs and ns.QuestMobs[q], ns.QuestMobInfo, {}
     for _, id in ipairs(list or {}) do

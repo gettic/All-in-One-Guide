@@ -2,7 +2,8 @@
 -- Copyright (C) 2026 gettic
 -- Sends the guide's current spot to GGA (Gettic's Guide Arrow, the GGA folder), which draws the arrow. Engine\Waypoint.lua
 -- picks the target (corpse, another addon, a spot you picked, the step). On kill and collect steps
--- Engine\HuntPath.lua picks the mob spot to go to. GGA leads along ways you walked before, or points
+-- Engine\HuntPath.lua picks the mob spot to go to; into and out of buildings Engine\WayIn.lua picks the door, the
+-- stairs and the bends. GGA leads along ways you walked before, or points
 -- straight at the spot.
 -- Every POLL seconds, while there is a target, this file checks whether the arrow may show and where it should
 -- point. GGA is only called when the spot or its text changes. The guide uses GGA's public commands only (the global
@@ -11,7 +12,7 @@
 --   .frame is an empty frame that is shown while the arrow points (Data\GatherMore.lua follows it).
 local _, ns = ...
 local Co = ns.Compat
-local A = { POLL = 0.25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, TITLE_MAX = 60 }
+local A = { POLL = 0.25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, FLOOR_NEAR = 40, TITLE_MAX = 60 }
 ns.Arrow = A
 
 -- Why the arrow is hidden although there may be a target, or nil.
@@ -38,6 +39,11 @@ local function Title(hunt)
     local L, t = ns.L, A.target
     if A.source == "corpse" then return L.ARROW_NEXT_CORPSE end
     if A.source ~= "step" then return PlainLine(t.title) or L.ARROW_NEXT_WAYPOINT end
+    -- near a goal on another floor: the game tells no height, so say it instead of "You're here"
+    local floor = not hunt and A.yards and A.yards <= A.FLOOR_NEAR and ns.WayIn.TextFloor(t)
+    if floor then return floor > 0 and L.ARROW_GOAL_UPSTAIRS or L.ARROW_GOAL_DOWNSTAIRS end
+    -- near a place that is only where to look: say so instead of "You're here"
+    if not hunt and A.yards and A.yards <= A.FLOOR_NEAR and ns.QuestPlace.Guess(t) then return L.ARROW_LOOK_AROUND end
     local row = ns.UI.model and ns.UI.model.rows and ns.UI.model.rows[1]
     return hunt and PlainLine(hunt.hint) or row and PlainLine(row.text) or L.ARROW_NEXT_STEP
 end
@@ -63,13 +69,17 @@ end
 
 local function Send(aim, hunt)
     local title = Title(hunt)
+    local direct = A.source == "step" and ns.WayIn.Direct(A.target)
     local s = A.sent
-    if s and s.target == A.target and s.map == aim.map and s.x == aim.x and s.y == aim.y and s.title == title then return true end
+    if s and s.target == A.target and s.map == aim.map and s.x == aim.x and s.y == aim.y and s.title == title
+        and s.direct == direct and s.over == (hunt ~= nil) then return true end
+    local wayIn = hunt and hunt.wayIn
     local ok, why = GGA:SetTarget(A.OWNER, {
         map = aim.map, x = aim.x * 100, y = aim.y * 100, title = title,
-        arrive = hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
+        arrive = (wayIn or not hunt and A.source == "step" and (ns.WayIn.TextFloor(A.target) or ns.QuestPlace.Guess(A.target))) and A.WAY_ARRIVE or hunt and A.HUNT_ARRIVE or ArriveYards(A.target),
         keep = true,
-        open = hunt ~= nil,
+        open = hunt ~= nil and not wayIn,
+        direct = direct,
         -- a round of mob spots plays no sound at each spot
         onArrive = not hunt and PlayArrived or nil,
     })
@@ -77,13 +87,21 @@ local function Send(aim, hunt)
         ns.Errors.Debug("arrow: %s", tostring(why))
         return false
     end
-    A.sent = { target = A.target, map = aim.map, x = aim.x, y = aim.y, title = title }
+    A.sent = { target = A.target, map = aim.map, x = aim.x, y = aim.y, title = title, direct = direct,
+        over = hunt ~= nil }
     return true
 end
 
 local function StopTicker()
     if A.ticker then A.ticker:Cancel() end
     A.ticker = nil
+end
+
+-- Where to go for target t from here: a door, stairs, a mob spot, or nil for the target itself.
+function A.Find(t, map, x, y, source)
+    local point, info = ns.WayIn.Aim(t, map, x, y, source)
+    if point then return point, info end
+    return ns.Hunt.Aim(t, map, x, y, source)
 end
 
 function A.Update()
@@ -106,7 +124,7 @@ function A.Update()
     end
 
     local aim, hunt = t, nil
-    local ok, point, info = ns.Errors.Call("huntpath", ns.Hunt.Aim, t, map, x, y, A.source)
+    local ok, point, info = ns.Errors.Call("huntpath", A.Find, t, map, x, y, A.source)
     if ok and point and info then aim, hunt = point, info end
     A.via = hunt
     A.bearing, A.yards = ns.Geo.Bearing(map, x, y, aim.map, aim.x, aim.y)

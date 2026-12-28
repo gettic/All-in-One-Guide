@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The ride step (B2): a boat, zeppelin or tram leg from the travel table (Routes\Travel.lua, ns.Travel.Leg).
+-- The ride step (B2): a boat, zeppelin or tram leg from the travel table (Data\Own.lua, ns.Travel.Leg).
 -- Works out the phase of the current ride step after each engine round, display only (tos condition 1: never
 -- moves, interacts, targets or clicks anything; the guess only changes the window line and the arrow):
 --   far   - not at the dock yet: the arrow leads to the dock (the step's own map / x / y)

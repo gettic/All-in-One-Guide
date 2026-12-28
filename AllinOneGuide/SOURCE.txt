@@ -2,32 +2,18 @@ All-in-One Guide - where the source is
 ======================================
 
 This addon is free software under the GNU General Public License, version 3
-or (at your option) any later version. See LICENSE and CREDITS.txt.
+or (at your option) any later version. See LICENSE.
 
-Everything in this folder is readable Lua and is the source itself. The guide
-routes (in the guide pack addons AllinOneGuide_Alliance\Routes\ and
-AllinOneGuide_Horde\Routes\), Routes\Connectors.lua, Routes\Spots.lua and
-Data\KnownPacks.lua are built from readable pack sources by a script; those
-sources, the pack format description and the build tools are in the GitHub
-repository, at the tag that matches this addon's version (## Version in the
-.toc file):
+Everything in this folder is readable Lua and is the source itself.
+Data\KnownPacks.lua (which guide routes exist) is written by a script. The pack format, the build tools and the drawing scripts are in the
+GitHub repository, at the tag that matches this addon's version (## Version in
+the .toc file):
 
   https://github.com/gettic/All-in-One-Guide
 
-  packs-src\          the readable guide pack sources
-  packs-src\FORMAT.md the pack format
-  tools\              the pack checker and the build script (the pack addons,
-                      Routes\*.lua, Data\KnownPacks.lua)
-  tools\data\         which pack goes in which pack addon, timed quests,
-                      must-do quests
-  tools\import\       the offline data importer and its licence / provenance
-                      filter (for packs made from other projects' GPL data)
+  packs-src\FORMAT.md the pack format, for the guide routes to come
+  tools\              the pack checker, the build script and the script that
+                      makes a route from a recorded run
   art-src\            the scripts that draw the pictures in media\
 
-To rebuild the routes (needs LuaJIT, https://luajit.org), from the
-repository folder:
-  luajit tools/build.lua
-or on Windows:
-  powershell -NoProfile -File tools\build.ps1
-To check that the built files match their sources: add --check (or -Check).
 To rebuild the pictures (needs Python 3): python -B art-src\build_<name>.py

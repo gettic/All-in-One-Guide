@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.2" }
+GGA = { version = "0.5.3" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -64,11 +64,13 @@ function ns.Routes()
 end
 
 -- Points the arrow at one place outdoors.
--- target = { map, x, y (0 to 100), title, arrive (yards), onArrive, keep, open }
+-- target = { map, x, y (0 to 100), title, arrive (yards), onArrive, keep, open, direct }
 -- The target goes away on arrival. With keep = true it remains, showing "You're here",
 -- until the owner sets another or clears it. onArrive runs once either way.
 -- open = true is for a place on open ground, such as a mob spot: outdoors the arrow then
 -- follows ways walked before only when they are not much longer than the straight line.
+-- direct = true never follows ways walked before, such as inside a house whose doors and
+-- stairs the owner knows.
 -- Returns true, or nil and a reason.
 function GGA:SetTarget(owner, target)
     if not isOwner(owner) then
@@ -100,6 +102,7 @@ function GGA:SetTarget(owner, target)
         onArrive = target.onArrive,
         keep = target.keep and true or false,
         open = target.open and true or false,
+        direct = target.direct and true or false,
         -- The world position is worked out when the arrow first needs it, because the
         -- game may not have it ready right after login.
         map = target.map,
@@ -161,6 +164,19 @@ function GGA:SetUnits(units)
     ns.wantMeters = units == "meters" -- used when the settings are not loaded yet
     if ns.db then ns.db.meters = ns.wantMeters end
     return true
+end
+
+-- The points of the known way from the player to a place, for drawing it on a map. It is
+-- the way the arrow follows, and also works while the arrow is hidden.
+-- target = { map, x, y (0 to 100), open, direct }
+-- Returns a list of { continent, north, west } without the player and the place, and a key
+-- that changes with the way. Returns nil when the arrow points straight.
+function GGA:WayTo(target)
+    if type(target) ~= "table" or not isNumber(target.map) or not isNumber(target.x) or not isNumber(target.y) then
+        return
+    end
+    return ns.WayPoints(target.map, target.x / 100, target.y / 100, target.open and true or false,
+        target.direct and true or false)
 end
 
 -- Removes this owner's target or route. Another owner's shows again if there is one.
@@ -225,7 +241,7 @@ end
 
 local function spot(map, x, y)
     if not map then return "unknown" end
-    return string.format("map %d, %.1f, %.1f", map, x * 100, y * 100)
+    return string.format("map %d, %.2f, %.2f", map, x * 100, y * 100)
 end
 
 -- What the arrow works with, in one line, for a report when it points wrong.

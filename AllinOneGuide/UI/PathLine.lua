@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Path line (2026-11-25): the arrow's way as a dotted trail on the world map and the
--- minimap: player -> the goal, straight (while Engine\HuntPath.lua leads round a step's loop, the loop from its
--- current point round to it again). Display only: no mouse on any dot, nothing clicks or moves for you.
+-- minimap: the same way the arrow leads. Player -> along ways walked before (GGA) -> through the door and
+-- over the stairs (Engine\WayIn.lua) -> the goal; straight where no way is known. While Engine\HuntPath.lua leads round a
+-- step's loop, the loop from its current point round to it again. Display only: no mouse on any dot, nothing clicks or moves for you.
 -- World map: our own data provider (AddDataProvider only, like UI\Pins.lua) with one holder frame on the canvas
 -- and pooled dot textures, counter-scaled so dots and gaps keep their screen size at any map zoom. Minimap: one
 -- holder frame on the Minimap (the Minimap itself is never moved, re-parented or rescaled), dots placed by yards
@@ -48,28 +49,63 @@ PL.Target = Target
 
 -- The points after the player: the round of mob spots still ahead, or the goal alone.
 local ahead = {}
+-- The points of the way walked before to a place, and its key; nil = straight there.
+local place = {}
+local function Known(t, p, open)
+    if not (p.map and p.x and p.y) or not GGA.WayTo then return nil end
+    place.map, place.x, place.y, place.open = p.map, p.x * 100, p.y * 100, open
+    place.direct = ns.WayIn ~= nil and ns.WayIn.Direct(t)
+    return GGA:WayTo(place)
+end
 local function Ahead(t)
     for k = #ahead, 1, -1 do ahead[k] = nil end
     ahead.roundFrom = nil
     -- hunt path (v0.3): while the arrow leads round a step's loop, the trail is that loop from the current point;
     -- spawn spots (v0.3.1 fix): the way to the current spot, then the rest of the round (roundFrom = that spot)
-    local loop = ns.Hunt and ns.Hunt.Ahead(t)
+    local wayIn = ns.WayIn and ns.WayIn.Ahead(t)
+    local loop = not wayIn and ns.Hunt and ns.Hunt.Ahead(t)
+    local first = wayIn and wayIn[1] or loop and loop[1] or t
+    local way = first and Known(t, first, loop ~= nil and loop ~= false)
+    for _, p in ipairs(way or {}) do ahead[#ahead + 1] = { wc = p[1], wx = p[2], wy = p[3] } end
+    ahead.go = #ahead + 1   -- the legs up to the next spot: the way you walk now
     if loop then
-        for k = 1, #loop do ahead[k] = loop[k] end
-        ahead.roundFrom = loop.roundFrom
+        for k = 1, #loop do ahead[#ahead + 1] = loop[k] end
+        ahead.roundFrom = loop.roundFrom and loop.roundFrom + ahead.go - 1
         return ahead
     end
-    ahead[1] = t
+    for _, p in ipairs(wayIn or {}) do ahead[#ahead + 1] = p end
+    ahead[#ahead + 1] = t
+    ahead.go = #ahead
     return ahead
 end
 
 -- What the trail is made of, as one key: a change re-lays the dots; the same key only moves them.
 local NONE = {}   -- the key for "no target" (one fixed table: a new {} each time looked like a change every frame)
-local function RouteKey(t)
+local function BaseKey(t)
     if t == nil then return NONE, 0 end
-    local H = ns.Hunt
+    local W, H = ns.WayIn, ns.Hunt
+    local way, i = nil, nil
+    if W then way, i = W.RouteKey(t) end
+    if way then return way, i end
     if H and H.Active(t) then return H.RouteKey() end   -- a loop or (v0.3) the spawn spot list
     return t, 0
+end
+-- With the way walked before in it: its key and how many of its points are left.
+local keyA, keyB, keyC, keyD, serial = nil, nil, nil, nil, 0
+local function RouteKey(t)
+    local a, b = BaseKey(t)
+    local c, d = nil, 0
+    if t then
+        local wayIn = ns.WayIn and ns.WayIn.Ahead(t)
+        local loop = not wayIn and ns.Hunt and ns.Hunt.Ahead(t)
+        local first = wayIn and wayIn[1] or loop and loop[1] or t
+        local points, way = Known(t, first, loop ~= nil and loop ~= false)
+        if points then c, d = way, #points end
+    end
+    if a ~= keyA or b ~= keyB or c ~= keyC or d ~= keyD then
+        keyA, keyB, keyC, keyD, serial = a, b, c, d, serial + 1
+    end
+    return a, serial
 end
 
 -- UI\Arrow.lua reads the round of mob spots while the arrow shows; while it doesn't (world map open, arrow off) this
@@ -78,7 +114,7 @@ local function Poll(t, pm, px, py)
     local A = ns.Arrow
     if A.frame:IsShown() or Co.OnTaxi() then return end
     PL.polls = PL.polls + 1
-    ns.Errors.Call("huntpath", ns.Hunt.Aim, t, pm, px, py, A.source)
+    ns.Errors.Call("huntpath", A.Find, t, pm, px, py, A.source)
 end
 
 -- Player + the points ahead (map points), or nil when there is no trail to show.
@@ -87,13 +123,14 @@ function PL.Points()
     if not t then return nil end
     local pm, px, py = ns.Geo.Player()
     if not pm then return nil end
-    local out = { { map = pm, x = px, y = py } }
+    local out = { { map = pm, x = px, y = py } }   -- (point k + 1 = point k ahead)
     for _, p in ipairs(Ahead(t)) do out[#out + 1] = p end
     return out
 end
 
 -- World position of a point (exact per-map rectangle from UI\Pins.lua; nil when unknown).
-local function WorldOf(map, x, y)
+local function WorldOf(map, x, y, p)
+    if p and p.wc then return p.wc, p.wx, p.wy end
     local P = ns.Pins
     if not (P and P.WorldOf) then return nil end
     return P.WorldOf(map, x, y)
@@ -180,7 +217,7 @@ end
 
 local function LegColor(k, corpse)
     if corpse then return "pathCorpse" end
-    return k == 1 and "pathNow" or "pathLater"
+    return k <= (ahead.go or 1) and "pathNow" or "pathLater"
 end
 
 -- ------------------------------------------------------------------ world map
@@ -234,7 +271,7 @@ function PL.DrawWorld(map)
     -- canvas units of every point on this map (nil = another continent / unknown)
     local cx, cy = {}, {}
     for k, p in ipairs(pts) do
-        local c, wx, wy = WorldOf(p.map, p.x, p.y)
+        local c, wx, wy = WorldOf(p.map, p.x, p.y, p)
         if c then
             local mx, my = ToMap(r, c, wx, wy)
             if mx then cx[k], cy[k] = mx * w, my * h end
@@ -404,7 +441,7 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     -- pixel offsets (right, up) from the minimap's centre; the player is 0, 0
     local xs, ys = { 0 }, { 0 }
     for k, p in ipairs(pts) do
-        local c, wx, wy = WorldOf(p.map, p.x, p.y)
+        local c, wx, wy = WorldOf(p.map, p.x, p.y, p)
         if c and c == c0 then
             local east, north = -(wy - oy), wx - ox   -- world y points west
             if rotate then east, north = east * cosf + north * sinf, -east * sinf + north * cosf end
@@ -428,7 +465,7 @@ function PL.PlaceMini(mm, pm, px, py, radius, w, h, facing, rotate)
     -- dots (beta.9 report: "no line for the first go to, and the dots are flickering"). The player's leg as dots
     -- changed its dot count with every step, which moved every loop dot to another slot (colour / sublevel swaps).
     local first = 1
-    local goLegs = round and pts.roundFrom or 1
+    local goLegs = round and pts.roundFrom or pts.go or 1
     if loop and PlaceLines(mm, holder, xs, ys, goLegs, w, h, corpse) then
         first = goLegs + 1
     else
@@ -566,7 +603,7 @@ function PlaceLines(mm, holder, xs, ys, npts, w, h, corpse)
             if L.color[n] ~= color then
                 L.color[n] = color
                 g:SetColorTexture(Th.Color(color))
-                g:SetDrawLayer("OVERLAY", k == 1 and 2 or 1)
+                g:SetDrawLayer("OVERLAY", color == "pathLater" and 1 or 2)
             end
             g:SetThickness(thick)
             g:SetStartPoint("CENTER", mm, pc[1], pc[2])

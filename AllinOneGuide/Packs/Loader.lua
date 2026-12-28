@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
 -- Pack-addon loader (v0.2.5 C3).
--- The routes live in LoadOnDemand guide pack addons (AllinOneGuide_Alliance, AllinOneGuide_Horde). Data\KnownPacks.lua
--- (written by tools\build.lua) says which pack is in which folder, so nothing has to load to know that.
+-- Our own routes are in this addon (Routes\). A route can also live in a LoadOnDemand pack addon: Data\KnownPacks.lua
+-- (written by tools\build.lua) says which pack is in which folder, so nothing has to load to know that. The two old
+-- pack addons join it when they are installed (AddOld below).
 -- Rules: only the folders this character needs load (the ones holding its open guides, else its faction's one for
 -- the first pick), never all; never from an ADDON_LOADED handler (Engine.Restore runs on the bus Ready, and the
 -- other callers are clicks); out of combat (CombatQueue); EnableAddOn only after the player's click. Packs refused
@@ -20,11 +21,29 @@ local Co = ns.Compat
 local PL = { loading = nil, registered = {}, results = {}, queued = {}, loads = 0, needsReload = {}, told = {} }
 ns.PackLoader = PL
 
+-- The old route addons a player still has: their routes join the known ones (Data\OldPacks.lua). A folder that isn't
+-- there, or holds none of the old routes, is left out: nothing old is ever listed as missing.
+local function AddOld()
+    local known, old = ns.KnownPacks, ns.OldPacks
+    if type(known) ~= "table" or type(old) ~= "table" then return end
+    for _, f in ipairs(old.folders) do
+        local list, any = Co.AddOnMeta(f.folder, "X-AOG-Packs"), false
+        if type(list) == "string" then
+            for id in list:gmatch("[^,%s]+") do
+                if old.packs[id] and not known.packs[id] then known.packs[id], any = old.packs[id], true end
+            end
+        end
+        if any then known.folders[#known.folders + 1] = f end
+    end
+end
+
 local function Known()
     local k = ns.KnownPacks
     if type(k) ~= "table" then return { folders = {}, packs = {} } end
     return { folders = type(k.folders) == "table" and k.folders or {}, packs = type(k.packs) == "table" and k.packs or {} }
 end
+
+AddOld()
 
 function PL.Folders() return Known().folders end
 

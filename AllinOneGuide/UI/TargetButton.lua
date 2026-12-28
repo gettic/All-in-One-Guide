@@ -5,8 +5,8 @@
 -- these conditions, all kept here and checked by the self-test:
 --   1. the macro is exactly one line "/targetexact <name>" (no other command, no cycling, one name)
 --   2. the name is cleaned (no ; [ ] or line breaks, at most TB.MAX characters)
---   3. the name comes only from static data for the current step (Data\MobNames.lua by the step's mob id, or
---      Data\QuestMobs.lua by its quest when the step names no mob); never
+--   3. the name comes only from static data for the current step (Data\Own.lua by the step's mob id, or
+--      Data\Own.lua by its quest when the step names no mob); never
 --      from units, nameplates, the combat log or "nearest"
 --   4. only the player's press targets (a SecureActionButtonTemplate, type "macro"); the addon never clicks it
 --   5. macro text, show / hide and position change only out of combat (ns.CombatQueue "targetbutton"); in combat
@@ -23,8 +23,8 @@
 -- only). The pool of TB.CAP buttons (AllinOneGuideTargetButton, ...2 .. ...8, each with its own key binding) is
 -- made at login out of combat; macro text, show / hide and place change only through the combat queue.
 -- Where the names come from (static data only, the first that gives any): targetNpc / npc, buttonNpc (escort
--- NPCs, mixed kill steps; button only, the arrow never uses it), the quest's mobs (Data\QuestMobs.lua), an accept /
--- turn-in step's quest giver (Data\QuestGivers.lua), a flight master / innkeeper (Data\ServiceNpcs.lua), a train
+-- NPCs, mixed kill steps; button only, the arrow never uses it), the quest's mobs (Data\Own.lua), an accept /
+-- turn-in step's quest giver (Data\Own.lua), a flight master / innkeeper (Data\Own.lua), a train
 -- step's class trainer picked for your class, faction and place (Engine\Trainers.lua: target only, it never
 -- talks to them or learns anything).
 -- Moon marker (on by default solo and in groups): an optional fixed second line "/tm [exists,harm,nodead] ~N" (",nogroup" when "mark in groups" is
@@ -105,8 +105,8 @@ function TB.IdsFor(step)
         local k = 1
         while bn[k] ~= nil and k <= TB.CAP do Add(bn[k]) k = k + 1 end
     end
-    -- v0.2.8: an objective step that names no mob gets the quest's own mobs from static data (Data\QuestMobs.lua,
-    -- generated from cmangos / QuestieDB). First the mob of the first kill objective not done yet, else (2026-12-06)
+    -- v0.2.8: an objective step that names no mob gets the quest's own mobs from static data (Data\Own.lua,
+    -- Data\Own.lua). First the mob of the first kill objective not done yet, else (2026-12-06)
     -- the step's mob with a spawn spot nearest the player (static spot data), else the first; then the others,
     -- leaving out the kinds the quest log says are done. One "/targetexact" line per button (condition 1).
     local mobs = ns.ModelView and ns.ModelView.MobsFor and ns.ModelView.MobsFor(step)
@@ -166,7 +166,7 @@ function TB.DoneKinds(quest, mobs)
     return open and done or {}
 end
 
--- The English creature name from Data\QuestMobs.lua's info table, or nil.
+-- The English creature name from Data\Own.lua's info table, or nil.
 function TB.QuestMobName(id)
     local info = ns.QuestMobInfo and ns.QuestMobInfo[id]
     local name = info and info[2]

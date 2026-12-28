@@ -124,6 +124,8 @@ local function Arrived(step, guide, defaultR)
     -- (2026-12-11, arrival plan part 1) stuck next to the goal = arrived: the arrow's current target only (a goto, not
     -- a landing), Engine\Arrival.lua's guards; latched like any arrival
     if not ok and not step.flags.leaveArea and defaultR == nil and ns.Arrival then ok = ns.Arrival.Stuck(step) end
+    -- over or under the place, with the stairs still ahead: not there yet
+    if ok and defaultR == nil and ns.WayIn and ns.WayIn.OtherFloor(step) then ok = false end
     if ok and guide then guide.reached[step.id] = true end
     return ok
 end

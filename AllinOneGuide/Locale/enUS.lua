@@ -137,6 +137,7 @@ ns.Locale.Add("enUS", {
     ARRIVED = "You're there",                   -- under the arrow, inside the step's spot
     -- (step text polish 2: a line break between the sentences, so the small window shows the first one whole)
     STATE_NONE = "No guide is open.\nClick the menu button at the top of this window to pick one.",
+    STATE_NOROUTES = "There are no guide routes yet.\nThe arrow leads to the quests in your quest log.",
     STATE_NONE_BUTTON = "Choose a guide",       -- the empty window's button (opens the Guides page)
     STATE_FINISHED = "Route finished. Well done!",
     STATE_ERROR = "This guide hit a problem. Type /aog error for the details.",
@@ -333,6 +334,7 @@ ns.Locale.Add("enUS", {
     VIA_CLEFT_RAMP = "Ramp down to the Cleft of Shadow",
     VIA_THE_DRAG = "Along the Drag",
     VIA_HOLD_DOOR = "Into Grommash Hold",
+    VIA_OUT_DOOR = "Out through the door",
     VIA_KIND_DOOR = "Through the door",           -- fallbacks by kind when a point has no own text
     VIA_KIND_CAVE = "Through the cave mouth",
     VIA_KIND_RAMP = "Take the ramp",
@@ -356,10 +358,17 @@ ns.Locale.Add("enUS", {
     -- (SPOT_COUNT below), {way} = the smart arrow's hint on the way there
     SPOT_VIA = "{spot}: {way}",
     ARROW_NEXT_STEP = "To this step's place",
+    ARROW_GOAL_UPSTAIRS = "Upstairs from here",
+    ARROW_GOAL_DOWNSTAIRS = "Downstairs, in the cellar",
+    ARROW_LOOK_AROUND = "Look around here, exact spot not known",
+    QUEST_ARROW_DO = "Quest: {quest}",
+    QUEST_ARROW_DONE = "Hand in: {quest}",
+    QUEST_ARROW_NEW = "New quest: {quest}",
+    QUEST_ARROW_QUEST = "a quest",
     ARROW_NEXT_WAYPOINT = "To your waypoint",
     ARROW_NEXT_CORPSE = "To your corpse",
     SPOT_RESPAWN = "All cleared: they respawn here in ~{min} min",
-    -- (2026-12-22) a mob that only comes when others die (Data\MobsBrought.lua): never a waiting
+    -- (2026-12-22) a mob that only comes when others die (Data\Own.lua): never a waiting
     -- time. {who} = "gnolls", {name} = "Nightlash"; the line under it: where it comes, when that is always the same place
     SPOT_BROUGHT = "Kill the {who} until {name} comes",
     SPOT_BROUGHT_AT = "Comes at about {x}, {y}",
@@ -579,6 +588,8 @@ ns.Locale.Add("enUS", {
     SETTIP_DISTUNIT = "Every distance the guide shows, in yards (the game's own unit) or in meters",
     SET_ARRIVALSOUND = "Sound on arrival",
     SETTIP_ARRIVALSOUND = "A short sound when you reach the spot",
+    SET_QUESTARROW = "Lead me to my quests",
+    SETTIP_QUESTARROW = "With no guide open, the arrow leads to the nearest quest place the game shows",
     SET_HUNTPATH = "Lead me round mob areas",
     SETTIP_HUNTPATH = "On kill and collect steps, the arrow leads you spot by spot where they spawn",
     SET_HUNTMODE = "Spawn spot order",
@@ -682,7 +693,6 @@ ns.Locale.Add("enUS", {
     ABOUT_SOURCE = "The source code for this version is the matching tag on GitHub.",
     ABOUT_COPY_SOURCE = "Copy the source link",
     ABOUT_COPY_ISSUES = "Copy the issues link",
-    ABOUT_CREDITS = "Thanks to the Warcraft Wiki contributors (facts used in the routes, CC BY-SA 4.0). The full list is in CREDITS.txt.",
     ABOUT_BLIZZARD = "World of Warcraft is a trademark of Blizzard Entertainment. This addon is made by players, not by Blizzard.",
 
     -- v0.2 M6: /aog where (everyone) and the dev recorder (/aog dev, /aog rec: not in the help)

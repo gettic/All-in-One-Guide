@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- Spawn spot arrow: on a kill / collect step whose mob has spawn spots (Routes\Spots.lua, made by
--- tools\import\spots.lua from CMaNGOS spawn facts), the arrow leads to a small group of camps near you, planned live
+-- Spawn spot arrow: on a kill / collect step whose mob has spawn spots (SP.Later; none ship
+-- until we have our own), the arrow leads to a small group of camps near you, planned live
 -- from where you stand (2026-12-11 rewrite, routing; the user on beta.9: "the arrow is ... stuck on spawn point 1 out
 -- of 71. First of all, that's way too many spawn points. Cut that down. And it still wants me to go inside a wall";
 -- "the arrow keeps me in a little loop on like the first 5"; "it actually wants me to go far back, even though
@@ -74,9 +74,9 @@ local sqrt, floor = math.sqrt, math.floor
 local function Num(v) return type(v) == "number" and v == v end
 
 -- ------------------------------------------------------------------ data
--- (login speed fix 2026-12-05) Routes\Spots.lua hands its data over as one packed text (SP.Later): unpacked into the
+-- (login speed fix 2026-12-05) a spots file hands its data over as one packed text (SP.Later): unpacked into the
 -- same Register / RegisterTours calls on the first spot lookup (For / Stand / Check) or the next Register, not at
--- login. Same calls, same order. Format: tools\import\spots.lua SP.Compile (tab-separated lines P / target / T / W).
+-- login. Same calls, same order. Format: the build's SP.Compile (tab-separated lines P / target / T / W).
 SP.later, SP.unpackBad = {}, 0
 function SP.Unpack(text)
     local packs, tours, bad = {}, {}, 0
@@ -195,7 +195,7 @@ end
 SP.Yards = Yards
 
 -- The step's mobs, in order, no repeats: targetNpc, npc, else (v0.2.10) every mob of its quest from
--- Data\QuestMobs.lua (a kill step that names no mob, like the Tirisfal zombies dk-obj-364), or nil.
+-- Data\Own.lua (a kill step that names no mob, like the Tirisfal zombies dk-obj-364), or nil.
 local function Mobs(t)
     if not t or t.type ~= "objective" then return nil end
     local ids, seen = {}, {}
@@ -206,15 +206,23 @@ local function Mobs(t)
     Add(t.npc)
     if #ids == 0 and Num(t.quest) and type(ns.QuestMobs) == "table" then
         local mobs = ns.QuestMobs[t.quest]
-        if type(mobs) == "table" then for _, id in ipairs(mobs) do Add(id) end end
+        -- a step for one goal of the quest: only the mobs of that goal
+        local goal = t.obj and type(ns.QuestMobGoal) == "table" and ns.QuestMobGoal[t.quest]
+        local function Fits(id)
+            local n = goal and goal[id]
+            if not n or n == 0 then return true end
+            for _, i in ns.Packs.Each(t.obj) do if i == n then return true end end
+            return false
+        end
+        if type(mobs) == "table" then for _, id in ipairs(mobs) do if Fits(id) then Add(id) end end end
         -- (2026-12-21, the computer player: "leaves me standing with 0 found") things to pick up lie at places too:
-        -- game objects, as -entry (their places: Routes\Spots.lua "-<entry>@<map>")
+        -- game objects, as -entry (their places: a spots file "-<entry>@<map>")
         local things = #ids == 0 and type(ns.QuestObjects) == "table" and ns.QuestObjects[t.quest]
         if type(things) == "table" then for _, id in ipairs(things) do if Num(id) then Add(-id) end end end
     end
     return #ids > 0 and ids or nil
 end
--- (2026-12-22, Nightlash) a mob without a spawn of its own (Data\MobsBrought.lua): it comes when
+-- (2026-12-22, Nightlash) a mob without a spawn of its own (Data\Own.lua): it comes when
 -- others die, or by a thing you use, a spell, an event. Brought by kills with those mobs' places on this map known -> its
 -- entry and its id: the round goes over THEIR camps, and to its own place once those are all empty. Whether it is there
 -- can't be read for sure (a nameplate shows only close by, and may be off or kept back), so nothing here says it is.
@@ -523,7 +531,7 @@ function SP.Load()
 end
 
 -- ------------------------------------------------------------------ the plan
--- the kinds whose item counter is full (goals: Data\QuestGivers.lua), while another one is still open; else nil
+-- the kinds whose item counter is full (goals: Data\Own.lua), while another one is still open; else nil
 local function Full(quest, mobs, goals, sign, obj)
     local GS = ns.GameState
     local qs = GS and type(GS.Quest) == "function" and GS.Quest(quest)
@@ -556,7 +564,7 @@ local function DoneMobs(t)
     local mobs = Mobs(t)
     if not mobs or #mobs < 2 then return nil end
     -- (2026-12-21, mul-obj-771: both well stones picked up, and the arrow went on from well to well) things to pick up:
-    -- their places leave the round too once their counter is full (Data\QuestGivers.lua QuestObjectGoal says which one it
+    -- their places leave the round too once their counter is full (Data\Own.lua QuestObjectGoal says which one it
     -- is: the list's own order isn't the quest's), while another is still open
     if mobs[1] < 0 then return Full(t.quest, mobs, ns.QuestObjectGoal, -1) end
     local TB = ns.TargetButton
@@ -988,7 +996,7 @@ SP.Open = Open
 
 -- (2026-12-12, B07: the user on Deathknell step 9, "it would make sense that I went down the road close to the spawn
 -- area") Where a hunt starts in a building (the step before it), the tour data names the camp whose way out goes best
--- by the road (tools\import\spottour.lua ST.Entry: walk length less half its road yards, of the nearest few). Only
+-- by the road (the build's ST.Entry: walk length less half its road yards, of the nearest few). Only
 -- that choice of camp is read: the way there is the live walk from where you stand, never the baked one.
 -- tour.e = "x,y>npc#i>walk|..." (x,y = where the step starts, map %; npc#i = a spot of the camp).
 SP.ENTRY = 60   -- yards: the player this close to an entry's start uses its camp first
@@ -1516,7 +1524,7 @@ end
 
 -- (B13 option A, 2026-12-14: hunt camps in a cave under a hill, under a cliff top - Loch Modan 37.4,89.8, Feralas
 -- 55.0,32.3: the walk went for the hill / cliff top over the mobs) the walk map's pin of the camp point's spawn
--- surface ("s:<mob>@<map>:<x>,<y>", tools\import\walkmap.lua WM.SpotPins: only where it is not the cell's ground
+-- surface ("s:<mob>@<map>:<x>,<y>", the build's WM.SpotPins: only where it is not the cell's ground
 -- layer), or nil (no pin, the map not loaded, or a stand-in point is led to instead)
 local function CampPin(c)
     if not SP.CAMP_PIN or c.stand or not c.spotPin then return nil end

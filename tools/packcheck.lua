@@ -12,7 +12,7 @@
 --   every WARN and each pack's stats line (grind, zone changes, returns, backtracks, travel per map) instead.
 --   NPC check (PC.NpcCheck): talk steps (PC.TALK) more than 50 yd from the NPC's nearest spawn on that map are
 -- errors, more than 15 yd or no spawn data are warnings. Spawns: the local spawn data (local only; rerun
---   tools\import\questie-spawns.lua after the packs change); map sizes: tools\data\mapsizes.lua (estimates).
+--   a local tool); map sizes: tools\data\mapsizes.lua (estimates).
 --   Smart arrow step rules (tools\connectors.lua CC.StepCheck, with packs-src\connectors\): a `via` names real
 --   connectors; a spot inside a connector room needs a room with an exit; a via detour > 1.5 x without why warns.
 --   Hunt path rules (tools\pathcheck.lua): the `path` loops of kill / collect steps (count, range, distances,
@@ -31,24 +31,11 @@ function PC.Lib()
     return Lib
 end
 
--- The smart arrow's connector tool (tools\connectors.lua) and an index of packs-src\connectors\ (nil when the
--- folder is missing or broken: the step rules are then skipped; the connector build reports the problems).
 -- The hunt path checker (tools\pathcheck.lua).
 local PHmod
 function PC.PH()
     if not PHmod then PHmod = assert(loadfile(Here("pathcheck.lua")))("--lib", toolsDir) end
     return PHmod
-end
-
-local CCmod
-function PC.CC()
-    if not CCmod then CCmod = assert(loadfile(Here("connectors.lua")))("--lib", toolsDir) end
-    return CCmod
-end
-function PC.Connectors(dir)
-    local list, errs = PC.CC().LoadAll(dir or "packs-src/connectors")
-    if #list == 0 or #errs > 0 then return nil end
-    return PC.CC().Index(list)
 end
 
 local SOURCE_KEYS = { id = true, type = true, quest = true, npc = true, map = true, x = true, y = true, r = true,
@@ -85,7 +72,7 @@ local function ItemTokenProblem(s)
     return nil
 end
 
--- The 90-character rule counts a token as the item's name (Data\ItemNames.lua when found, else 12 characters).
+-- The 90-character rule counts a token as the item's name (Data\Own.lua when found, else 12 characters).
 local itemNames
 local function TokenText(s)
     if not s:find("{item:", 1, true) then return s end
@@ -730,7 +717,7 @@ end
 -- v0.3.1 P3 (WARN, for the route-writer): legs the route walks where the arrow's travel pick (tools\travellib.lua,
 -- tools\lib\TravelPick.lua) finds a known flight / hearth / boat / class teleport clearly faster, or no
 -- walking way at all. Only the pack's own flight paths count (getfp / fly steps, knownNodes); nil = skipped quietly
--- (no tools\data\zoneregions.lua or no Routes\Travel.lua).
+-- (no tools\data\zoneregions.lua or no Data\Own.lua).
 local TLmod
 function PC.TL()
     if TLmod == nil then
@@ -972,7 +959,7 @@ end
 -- ------------------------------------------------------------------ route lint (v0.2, warnings only)
 local Facts, Maps
 function PC.Facts()
-    if not Facts then Facts = assert(loadfile(Here("data/forever-facts.lua")))() end
+    if not Facts then Facts = (loadfile(Here("data/forever-facts.lua")) or function() return {} end)() end
     return Facts
 end
 function PC.Maps()
@@ -1020,9 +1007,9 @@ local function OnWayLint(r, W)
 end
 
 -- Basics P1 (WARN, for the route-writer): a kill step (objective / grind / kill) whose enemy is elite, rare elite or
--- a boss in Data\MobLevels.lua (tools\mob_levels.lua), or whose quest has a suggested group size there, but whose row
+-- a boss in Data\Own.lua (tools\mob_levels.lua), or whose quest has a suggested group size there, but whose row
 -- has no `elite` / `group` flag. The window works it out anyway; the flag makes the Hardcore filter see it too. The
--- enemies are the window's (UI.StepMobs): the step's npc, its targetNpc, else the quest's Data\QuestMobs.lua list.
+-- enemies are the window's (UI.StepMobs): the step's npc, its targetNpc, else the quest's Data\Own.lua list.
 local MobData
 function PC.MobData(addon)
     if MobData == nil then
@@ -1244,19 +1231,7 @@ function PC.Main(argv)
         for _, f in ipairs(L.ListDir("packs-src", "lua")) do opts.files[#opts.files + 1] = "packs-src/" .. f end
     end
     local total, packs, steps, warns = 0, 0, 0, {}
-    local connectors = PC.Connectors()
     local travelTable = PC.Travel()
-    -- places fill as tools\build.lua does it (for the baked-walk check below)
-    local PL = loadfile(Here("import/places.lua"))
-    PL = PL and PL("--lib", toolsDir)
-    local places = PL and L.LoadData("packs-src/places/places.lua")
-    local trainers, placesLive
-    if places then
-        local tns = {}
-        local fn = loadfile(opts.addon .. "/Data/ClassTrainers.lua")
-        if fn and pcall(fn, "x", tns) then trainers = tns.ClassTrainers end
-        placesLive = PL.LiveData(L, opts.addon)
-    end
     for _, f in ipairs(opts.files) do
         local t, err = L.LoadData(f)
         if not t then
@@ -1265,14 +1240,9 @@ function PC.Main(argv)
         elseif L.IsPack(t) then
             packs = packs + 1
             local prev = opts.previous and PC.PreviousIds(opts.previous .. "/" .. L.OutName(t)) or nil
-            local errs, rep, routes = PC.Check(t, { ns = ns, exploits = exploits, words = words, name = f, previous = prev,
-                connectors = connectors })
+            local errs, rep, routes = PC.Check(t, { ns = ns, exploits = exploits, words = words, name = f, previous = prev })
             -- v0.3.1 baked walks (packs-src\walks\): an entry whose step moved or whose leg changed is a warning
             -- (the step just gets no walk until tools\import\walkbake.lua runs again)
-            -- (2026-12-07) the bake saw the legs after the build's place fill and rooms: do the same first, else every
-            -- step whose spot comes from places.lua looks stale (was a false "651x" warning)
-            if routes and places then PL.Fill(routes, places, t.faction, trainers, placesLive) end
-            if routes and connectors then PC.CC().SetRooms(routes, connectors) end
             local walksStale = select(2, L.FillWalks(t, routes, travelTable))
             for _, id in ipairs(walksStale) do
                 rep.walks = rep.walks or {}

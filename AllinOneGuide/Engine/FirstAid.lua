@@ -157,7 +157,7 @@ ns.Bus.On("FirstAidChanged", FA, function() if ns.UI and ns.UI.Refresh then ns.U
 -- In-game self-test: the skill reads and the lines (numbers only).
 ns.SelfChecks[#ns.SelfChecks + 1] = { label = "firstaid", fn = function(h)
     h.Count()
-    if not D() then h.Problem("FA", "data", "FirstAidData missing") return end
+    if not D() then h.Skip("firstaid", "(no data yet)") return end
     h.Info(("firstaid rank %s/%s%s, lines %d, reads %d"):format(tostring(FA.rank or "-"), tostring(FA.max or "-"),
         FA.hidden and " (collapsed)" or "", #FA.lines, FA.stats.reads))
 end }

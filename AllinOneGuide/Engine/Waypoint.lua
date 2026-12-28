@@ -1,18 +1,19 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 gettic
--- The waypoint arbiter (v0.2 M3): one target for the arrow, from four sources, highest first:
+-- The waypoint arbiter (v0.2 M3): one target for the arrow, from five sources, highest first:
 --   corpse   (dead and released: C_DeathInfo.GetCorpseMapPosition on the player's map, else its parents
 --             up to the continent)
 --   external (another addon through AllinOneGuide.API.PointTo, e.g. Gear Set)
 --   show     (the player: "point here" on a step, /way, /aog way)
 --   step     (the current step's spot)
+--   quest    (no guide open: a quest you have, Engine\QuestLead.lua)
 -- (2026-12-11) a "show" set as a ghost beats the corpse until cleared / alive (asGhost).
 -- "Clear" drops external and show. Targets are copies: { map, x, y (0-1), r, title, source }.
 --   ns.Waypoint.Set(source, target) / Clear(source) / Current() / ClearManual()
 --   ns.Waypoint.ParseWay(text) -> map, x, y, title | nil, why       bus: WaypointChanged(source)
 local _, ns = ...
 local Co = ns.Compat
-local WP = { PRIO = { "corpse", "external", "show", "step" }, targets = {}, current = nil, source = nil,
+local WP = { PRIO = { "corpse", "external", "show", "step", "quest" }, targets = {}, current = nil, source = nil,
     wayOwned = false }
 ns.Waypoint = WP
 
@@ -45,11 +46,15 @@ end
 -- A step table is used as it is (the arrow reads map / x / y / r); others are copied and checked.
 function WP.Set(source, t)
     if source == "step" then
+        -- a step to fly: to the nearest flight master first (Engine\Flights.lua)
+        if t and ns.Flights then t = ns.Flights.Stand(t) end
         -- (2026-12-06) a train step without a trainer of its own: the arrow points at your class trainer, picked
         -- live for your class, faction and place (Engine\Trainers.lua)
         if t and ns.Trainers and ns.Trainers.Stand then t = ns.Trainers.Stand(t) end
         -- a kill step with no place of its own: a stand-in at its mobs' spawn spots (Engine\Spots.lua)
-        if t and not (t.map and t.x and t.y) and ns.Spots and ns.Spots.Stand then t = ns.Spots.Stand(t) end
+        if t and not (t.map and t.x and t.y) and ns.Spots and ns.Spots.Stand then t = ns.Spots.Stand(t) or t end
+        -- any step still without a place: the game's place for its quest, or where to look (Engine\QuestPlace.lua)
+        if t and ns.QuestPlace then t = ns.QuestPlace.Stand(t) end
         WP.targets.step = (t and t.map and t.x and t.y) and t or nil
     elseif t == nil then
         WP.targets[source] = nil

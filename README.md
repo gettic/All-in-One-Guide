@@ -2,26 +2,21 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.11.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.27.
 
-## What you get
+## What you get now
 
-Normal leveling routes from level 1 to 60, for both factions.
+**One route: the Undead start.** "Undead 1-20: Tirisfal, Silverpine and the Barrens" goes from the first second in the game to level 20, for every class an Undead can be. The other zones and races come later. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
-| Part | What it has |
-|---|---|
-| Start routes | One for each starting area (for example Elwynn Forest, Dun Morogh, Teldrassil, Durotar, Mulgore, Tirisfal), up to about level 11-18 |
-| Normal routes | Alliance and Horde 1-20, 20-30, 30-40, 40-50 and 50-60, one after the other |
-| Demo routes | Elwynn Forest (Alliance) and Durotar (Horde), about 1-6 |
+- **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
+- **Doors and stairs:** in Deathknell and Brill the arrow leads through the door and up or down the stairs.
+- **Path line:** a line from you to the goal on the world map and the minimap.
+- **Route recorder:** `/aog route on` writes down the way you level, so it can become a route (see [Your data](#your-data)).
+- Not tested in the real game before release. If something looks wrong, please [report it](#report-a-mistake).
 
-- Alliance 20-30 reaches about level 30 for night elves too (a Darkshore and Wetlands prospector chain, Redridge quests). New Duskwood quests for everyone.
-- First pass: in places your level may run a bit behind the route. Version 0.3.0 goes over every route.
-- Routes avoid grinding. A short, optional "keep killing until it drops" step appears only when the item starts a quest chain.
-- When a route ends, an end card shows the level you reached and a **Play next** button. It opens the route that goes on from there, at the right step. The Guides page has the same card. When you finish a route while playing, the next one opens by itself after 2 seconds (after the fight, if you are in one), and Undo goes back. A routes addon that is turned off still needs your click. Switch: Steps > "Open the next guide by itself" (on by default).
-- Timed quests show the quest's time left, and escorts and events show "wait up to N min". It is only a countdown; it never does anything for you.
-- The guide follows the game itself (quest log, finished quests, level, bags, position). It only remembers which step you are on, and your skips.
+The rest of this page describes everything the guide can do. Parts of it (flights, boats, the 3D view, First Aid) still wait for data.
+
 - The guide window shows only the step to do now, with its optional box under it. The arrow points to the spot.
-- Quest facts come from the Warcraft Wiki, Questie, CMaNGOS and ForeverDB (see [Credits](#credits)). They are not yet all confirmed on WoW Forever. If a step looks wrong, please [report it](#report-a-mistake).
 - Texts are in English only for now (see [Language](#language)).
 
 ## What it can do
@@ -33,7 +28,7 @@ Normal leveling routes from level 1 to 60, for both factions.
 | Skips | Skip a step, or say you're not doing a quest (its follow-ups drop out too). The Undo line stays 30 seconds and names what it takes back ("Skipped: Kill Hogger"); `/aog undo` works later too. The "Skipped steps" page (`/aog skipped`) lists your skips with **Bring back** for each. |
 | Item button | Above the window, to the right of the target buttons (on the left when it is the only one). It holds the quest item the step needs, or your hearthstone. It also shows an item that starts a quest (like the Nibbled-On Book) as soon as it is in your bags, with a yellow "!". It is offered on the steps before the step that uses it and shortly after, not only on that step. Click it to open the quest (you still press Accept); a plain mouse click works, also with the game's "cast on key down" option on. While you farm for such an item, it shows "Farming for: {item}". Its "use it now" ring is gold; red only means the item is missing. You click it; the addon never uses anything by itself. In combat it stays as it is and catches up right after. Setting: Guide window > "Item button" (on by default). `/aog selftest` says why the button is hidden. |
 | Step notes | A short dim note right under the current step's text says why the guide does it. It fills the room beside the 3D view, then goes on under the view for at most two more lines; a longer note ends in "..." and the whole text is in the step's tooltip. When the window can't grow (in combat, at the top of the screen), the note waits. Setting: Steps > "Step notes" (on by default). |
-| Item pictures | The guide window shows an item's own game icon on the current step only, never in step tooltips. The icon is a small tile at the left of the note line under the step (like the kill sword on goal lines), and at the left of the step text only when that line has no step icon (next to the 3D view). Goal lines show the item icon instead of the small square. The item's name in the step text and the note is a coloured name: hover it to see the game's item tooltip (clicking does nothing). Items a step only names in its text (like the Nibbled-On Book) get their picture too, and so do items new in WoW Forever. Setting: Steps > "Item pictures" (on by default). Item names come from the game, or from CMaNGOS (GPL) data before the game has loaded the item. |
+| Item pictures | The guide window shows an item's own game icon on the current step only, never in step tooltips. The icon is a small tile at the left of the note line under the step (like the kill sword on goal lines), and at the left of the step text only when that line has no step icon (next to the 3D view). Goal lines show the item icon instead of the small square. The item's name in the step text and the note is a coloured name: hover it to see the game's item tooltip (clicking does nothing). Items a step only names in its text (like the Nibbled-On Book) get their picture too, and so do items new in WoW Forever. Setting: Steps > "Item pictures" (on by default). Item names come from the game. |
 | "Use it now" reminders | The step button glows (and gently pulses) when the target is in range, when you are at the spot, or right after you loot the item. In the menu: off, glow, glow and text, or glow, text and sound (sound is off unless you pick it). |
 | Hints | Hearthstone (ready now or in N minutes; a warning if it is set to another inn than the route expects) and flight paths (new one here, one you lack, which place to pick on the flight map). Known flight paths are remembered per character. A flight path counts as known only when the game clearly says so or you open a flight master. When the game hides a cooldown (in combat and similar), the hearthstone or a quest item is never called ready. |
 | Arrow | One arrow for everything: your corpse after you release, then a spot another addon asks for, then a spot you picked, then the step. It points straight at the spot and shows the distance. See [Arrow and steps](#arrow-and-steps). |
@@ -101,7 +96,6 @@ How it behaves:
 - It also puts a raid marker on the mob it targets (the moon by default); the marker icon is not drawn on the button itself. It never covers another marker, and pressing again moves the marker to the next mob. Settings > Guide window: "Marker on the target" picks any of the 8 markers or off, and "Mark in groups" (on by default) allows it in a group.
 - If your target is already tagged by someone else (no XP or loot), the window says so under the step.
 - It never targets by itself. The buttons only change outside fights.
-- Mob names come from CMaNGOS data (GPL).
 
 ### Quest giver check
 
@@ -109,7 +103,7 @@ How it behaves:
 - Quests your race or class can't take, or that another quest you did closed, are left out of the route up front.
 - When you talk to a quest NPC and a quest the guide wants isn't in their list, the guide skips that quest and its follow-ups for now. A short "Undo" line shows for 10 seconds (right-click it: Report this). Hover it to see why (level, a quest first, or the data). A one-quest window that opens straight away is checked too. It brings the quest back when it may be ready.
 - Notice lines in the guide window wrap onto a second or third line, so the whole quest name and reason show. The key fact comes first, for example "Quest not available yet: <quest>".
-- The guide knows the levels of most route quests (CMaNGOS data), so grey quests of an overlevelled character are never marked "not offered yet".
+- The guide knows the levels of most route quests, so grey quests of an overlevelled character are never marked "not offered yet".
 - The notice's menu has "Show it again", and "Report" fills in a report draft that you send yourself.
 - The quest comes back by itself when the NPC offers it later, after a level up (only if you are near), or after a hand-in that may unlock it.
 
@@ -161,7 +155,7 @@ Open it with `/aog`, the first row of the minimap button's right-click menu, lef
 | Settings | Find a setting, General, Guide window, Arrow, Map pins, Steps and Advanced, with sliders and drop-downs. |
 | Quest items | Advice for each quest item in your bags. |
 | Report a mistake | See [Report a mistake](#report-a-mistake). |
-| About | Version, licence, links and credits. |
+| About | Version, licence and links. |
 
 **Start over** asks first and clears your skips, ticks and place in that guide (quests the game says are done stay done). Undo, or "Bring back my old progress" on the guide's card, takes it back, also after a `/reload`. `/aog restart` does the same for the open guide.
 
@@ -171,7 +165,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 ### Arrow and steps
 
-- Every step that has a place in the world gets an arrow: quest pick-ups, hand-ins, trainers, flight paths, inns and objectives (places from QuestieDB spawn data, the one nearest the route). Left without one: quests started by an item, learn steps with no NPC, objectives inside dungeons, and a few quests with no known place.
+- Every step that has a place in the world gets an arrow: quest pick-ups, hand-ins, trainers, flight paths, inns and objectives. Left without one: quests started by an item, learn steps with no NPC, objectives inside dungeons, and a few quests with no known place.
 - A go-to step ticks and the guide moves on when you are close enough: 15 yd on foot, 25 yd mounted, 40 yd when you are faster still. A step that sets a wider spot keeps it. Inside buildings and caves, on steps led through a door, and on "leave the area" steps the step's own spot counts.
 - When you can't get any closer (a wall or a cliff is in the way), the step counts as reached too: within 30 yd (40 mounted, 8 yd when the goal is indoors), after about 10 seconds of running without getting nearer, out of combat.
 - A go-to step you already left behind on the way to the next place ticks by itself.
@@ -180,7 +174,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 **The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
-- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs, or up stairs.
+- Where you haven't walked before, the arrow doesn't lead round walls, water or cliffs. Doors and stairs are known only in the Undead start zones.
 - The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
@@ -221,9 +215,6 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 - The arrow keeps its spot in combat, when you stop to loot, after a corpse run and after a `/reload`. It lets go once you walk about 150 yd farther away from it.
 - Settings > Arrow: "Lead me round mob areas" (on by default) and "Spawn spot order": Mixed (default: the guide's loop, with its "spot 1 of 6" counter, wherever a step has one; spawn spots where it has none), Spawn spots (round the spawn spots, nearest first, cleared ones skipped), or Loop. In the arrow's right-click menu: "Lead me round the mob area" on or off, "Spawn spot order: {mode}" (changes the order), and "Point at the middle instead".
 - When every spot is cleared, the arrow says "All cleared: they respawn here in ~N min".
-- Loops so far (only in the demo routes): the Northshire kobolds (the camp and Echo Ridge), and the Valley of Trials boars and vile familiars.
-- Spawn spots are in every shipped route (start zones and Normal 1-60, both factions): about 686 kill and collect steps have them. Kill steps that name no mob use all the mobs of their quest, and "as you go" kill steps with no place of their own get an arrow to the spawn spots of the mobs you need. The rest are lone named mobs or zones without spawn data yet.
-- Spawn spots and respawn times come from CMaNGOS classic-db (GPL), and from Questie (GPL) for NPC positions, quest objectives and item drops, so WoW Forever's spawns may differ a little.
 
 ### Quest items
 
@@ -243,15 +234,7 @@ The skill caps and costs are not yet checked on WoW Forever. The guide never cra
 
 ## Install
 
-Use the Addon Manager (v0.24.0 or newer). Install these:
-
-| Addon | What it is |
-|---|---|
-| All-in-One Guide | The guide window and menu |
-| All-in-One Guide: Alliance | The Alliance routes |
-| All-in-One Guide: Horde | The Horde routes |
-
-Install the guide and the routes for your faction (or both). Only the routes a character needs are loaded. If a routes addon is missing or turned off, the Guides page and the guide window say so (your progress is kept). To try a beta, switch the Addon Manager to its beta channel for All-in-One Guide; to go back, switch it to stable.
+Put the `AllinOneGuide` folder in your AddOns folder, or use the Addon Manager. Our own routes are inside it. The old route addons (`AllinOneGuide_Alliance` and `AllinOneGuide_Horde`) are not updated anymore: if you have them, their routes keep working, and you can delete them if you don't use them.
 
 The addon records game data by default and sends nothing itself (see [Your data](#your-data)).
 
@@ -409,37 +392,18 @@ Reports you press **Send** on are different: they become public issues (see [Rep
 |---|---|
 | `AllinOneGuide\` | The addon. Load order is in `AllinOneGuide_Forever.toc` |
 | `AllinOneGuide\GGA\` | The arrow. It uses nothing from the guide, so it can become its own addon again |
-| `AllinOneGuide_Alliance\`, `AllinOneGuide_Horde\` | The route addons (load on demand). Their `Routes\` folders hold the compiled guide packs. Generated: never edit by hand |
-| `AllinOneGuide\Routes\` | Spawn spots (`Spots.lua`) and the travel table (`Travel.lua`). Generated: never edit by hand |
 | `packs-src\` | Readable guide pack sources. The format is in `packs-src\FORMAT.md` |
-| `packs-src\connectors\` | Doors, caves, gates and lifts per area, used by the build tools (FORMAT.md section 8) |
-| `packs-src\walks\` | Baked walks round obstacles, one file per pack (FORMAT.md section 8, "Baked walks"). Generated by `tools\import\walkbake.lua` |
-| `tools\` | The pack checker, the build script, the connector tool (`connectors.lua`), the text checker (`textlint.lua`), `packdiff.lua`, `recmerge.lua`, `routebuild.lua` (makes a pack source from what `/aog route` wrote down) and the data importer (`import\`) |
+| `tools\` | The pack checker, the build script, the text checker, `packdiff.lua`, `recmerge.lua` and `routebuild.lua` (makes a pack source from what `/aog route` wrote down) |
 | `art-src\` | Scripts that draw the addon's own art (`MANIFEST.md` lists it) |
 | `.github\ISSUE_TEMPLATE\` | The bug report and mistake report forms |
 
-- **Build a pack:** edit a file in `packs-src\`, then run `powershell -NoProfile -File tools\build.ps1`. It needs LuaJIT (`luajit` on the PATH, or `-LuaJit <path>`). The checker runs first, then the compiled files are written to the `Routes\` folder of the route addon that lists the pack. That list is `tools\data\pack-folders.lua`; a pack not listed there doesn't ship. The build also writes the route addons' `.toc` files and `AllinOneGuide\Data\KnownPacks.lua`. `-Check` writes nothing and fails if a generated file is out of date.
+- **Build a pack:** edit a file in `packs-src\`, then run `powershell -NoProfile -File tools\build.ps1`. It needs LuaJIT (`luajit` on the PATH, or `-LuaJit <path>`). The checker runs first, then the compiled files are written to the guide's own `Routes\` folder, or to a route addon of its own. That list is `tools\data\pack-folders.lua`; a pack not listed there doesn't ship. The build also writes the `.toc` files of such route addons and `AllinOneGuide\Data\KnownPacks.lua`. `-Check` writes nothing and fails if a generated file is out of date.
 - **Checks:** the Lua is checked with luacheck, and the addon is run against a fake game world in offline test scenarios. Both are kept by the maintainer and are not in this repo.
 - **Pack format:** guide pack format 2 is in `packs-src\FORMAT.md`. Conditions can test bag items (`item=<id>`, only on optional steps) and First Aid skill (`skill=firstaid>=50`). `tools\packcheck.lua` also warns about route mistakes (turn-in before accept, full log, hearth before setting it, the same dungeon too often). `tools\textlint.lua` checks our own texts (length, banned words, signs of copied text); a pack can set `strict = true` to make its findings errors.
 - **Trial build:** `tools\build.lua --out <folder>` builds to another folder and puts every folder under it and skips packs not listed in `pack-folders.lua`. `--all` builds them too.
-- **Importer:** `tools\import` reads other projects' data as data only and keeps a record only when its licence and origin allow it (`--provenance <file>`).
-- **Facts in packs:** every fact has a source. Ones from the Warcraft Wiki are marked `wiki`.
+- **Facts in packs:** every step says where its facts come from (`src`, see `packs-src\FORMAT.md`). `tools\questfacts.lua` and `tools\mobplaces.lua` write the quest and mob tables in `AllinOneGuide\Data`.
 
-## Credits
-
-Quest facts (ids, coordinates, levels) in the routes come in part from the [Warcraft Wiki](https://warcraft.wiki.gg), by its contributors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The facts are restated in our own words; no wiki text or images are copied. The full list of pages is in `AllinOneGuide\CREDITS.txt`.
-
-[Questie](https://github.com/Questie/Questie) and QuestieDB, GPL-3.0, by the Questie contributors: quest givers, turn-ins, levels, chains, objectives and NPC spots, used as facts for the routes.
-
-[CMaNGOS classic-db](https://github.com/cmangos/classic-db), GPL-3.0: some NPC positions, quest giver and turn-in ids, creature spawn areas (grid-snapped), city gate object positions (build tools), quest item ids and loot / vendor sources, and model display ids were checked against or derived from this database. Game facts in it come from World of Warcraft, (c) Blizzard Entertainment; they are not covered by our GPL licence and are used only as reference facts in a free, non-commercial addon. Not affiliated with or endorsed by CMaNGOS or Blizzard.
-
-[ForeverDB](https://foreverdb.net/): some quest ids, levels, XP, prerequisites, NPC ids and quest item ids for quests only on WoW Forever, used as reference facts. ForeverDB states no licence for its data; no texts were copied. Not affiliated with ForeverDB or Blizzard.
-
-[Shortest Path Forever](https://github.com/cjber/shortest-path-forever) (Cillian Berragan), GPL-3.0-or-later: the travel data (flight masters, inns, boats, zeppelins, tram and lifts), the teleport landing spots, and the walks round obstacles and across floors (worked out from its walking map; only the points ship). [InFlight](https://github.com/LudiusMaximus/InFlight), MIT: flight times. Flight masters and innkeepers also come from QuestieDB.
-
-[wago.tools](https://wago.tools): the game object model file ids of the 3D view were read from its export of the game's data. Game data is (c) Blizzard Entertainment. Not affiliated with wago.tools or Blizzard.
-
-Fonts: [Open Sans](https://github.com/googlefonts/opensans) (Copyright 2020 The Open Sans Project Authors) and a renamed copy of [OpenDyslexic](https://github.com/antijingoist/opendyslexic) by Abbie Gonzalez (shown as "Easy-read"; the original name is reserved, so our copy has its own). Both are under the SIL Open Font License 1.1; the notices are in `AllinOneGuide\media\fonts\OFL.txt`.
+## Trademarks
 
 World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment. This addon is not made or endorsed by Blizzard Entertainment.
 
