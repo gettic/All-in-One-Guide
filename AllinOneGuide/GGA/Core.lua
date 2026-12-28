@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.4" }
+GGA = { version = "0.5.5" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 

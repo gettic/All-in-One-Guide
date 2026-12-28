@@ -20,6 +20,10 @@ All files: TGA, 32-bit BGRA, straight alpha, uncompressed (type 2), bottom-left 
 
 Note for the `.toc`: the build plan says `IconTexture: ...\media\logo`, but the file is `logo_64` (no `logo.tga` exists). Point `IconTexture` at `Interface\AddOns\AllinOneGuide\media\logo_64`.
 
+## GGA/Arrow.tga (the arrow on screen)
+
+`AllinOneGuide/GGA/Arrow.tga`, 1024x1024, 4 MB raw, built by `build_arrow.py` (this one needs Pillow). 100x84 cells, ten in a row from the top left: cells 0-59 are the arrow in greys, turned clockwise from straight ahead to straight back (tinted green, yellow or red in `GGA/Display.lua`); cells 60-119 are the light on top of the same pictures, not tinted. Left turns are the same cells mirrored. It is not part of the total above.
+
 ## Fonts (`AllinOneGuide/media/fonts/`, not our art)
 
 The text fonts are not drawn by us: they are subsets of two SIL Open Font License 1.1 fonts (they stay under the OFL; licence and copyright notices in `media/fonts/OFL.txt`), built by `tools/build_fonts.py` (`python -B tools/build_fonts.py --opensans <ttf> --opensans-ofl <OFL.txt> --dyslexic <otf> --dyslexic-ofl <OFL.txt> --out AllinOneGuide/media/fonts`; same bytes every run; `--check <dir>` is run by the release zip check). Used through `Theme/Media.lua` `Md.FONTS` (text font setting).
