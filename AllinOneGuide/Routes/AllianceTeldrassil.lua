@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=NightElf", faction = "Alliance", formatVersion = 3, id = "alliance-teldrassil", kind = "route", knownNodes = { 26, 27 }, levels = { 1, 19 }, license = "GPL-3.0-or-later", minFormat = 1, renamedSteps = { ["te-end"] = "te-ti-6342", ["te-end.dru"] = "te-ti-6001" }, source = "packs-src/alliance-teldrassil.lua at the matching GitHub tag", title = "Night Elf 1-19: Teldrassil and Darkshore", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|Shadowglen|", "58|Dolanaar|", "93|Lake Al'Ameth|", "116|The Ban'ethil Barrow Den|", "136|The Oracle Glade|", "150|Level 10|", "178|Darnassus|", "206|Rut'theran Village and Auberdine|", "219|Auberdine|", "244|Bashal'Aran|", "264|Ameth'Aran|", "296|The northern coast|", "326|The Grove of the Ancients|", "337|The southern coast|", "364|Darnassus again|", "374|The far north of Darkshore|", "389|The way to Ashenvale|", "404|Astranaar and the Zoram Strand|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|Shadowglen|", "58|Dolanaar|", "93|Lake Al'Ameth|", "116|The Ban'ethil Barrow Den|", "136|The Oracle Glade|", "150|Level 10|", "178|Darnassus|", "206|Rut'theran Village and Auberdine|", "219|Auberdine|", "244|Bashal'Aran|", "264|Ameth'Aran|", "296|The northern coast|", "326|The Grove of the Ancients|", "337|The southern coast|", "364|Darnassus again|", "374|The far north of Darkshore|", "388|The way to Ashenvale|", "403|Astranaar and the Zoram Strand|" }, rows = {
         "te-acc-456|accept|456|2079|1438|58.6|44.2||Accept {quest} from Conservator Ilthalaine||||att|confirmed=0;seen=2026-12",
         "te-acc-458|accept|458|2077|1438|59.8|42.4||Accept {quest} from Melithar Staghelm||||att|confirmed=0;seen=2026-12",
         "te-obj-456a|objective|456||1438|62.3|43.3|80|Kill Young Nightsabers east of the great tree||||att|confirmed=0;obj=1;seen=2026-12",
@@ -84,7 +84,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "te-lvl6|grind|||1438|61.5|58.5|60|Kill the animals here until you are level 6. The village ahead is harder||||own|level=6;why=Only if you are not level 6 yet: the next quests need it",
         "te-ti-475|turnin|475|2107|1438|66.2|58.6||Hand in {quest} to Gaerolas Talvethren, upstairs in the first house of the village||||cmg|confirmed=0;seen=2026-12",
         "te-acc-476|accept|476|2107|1438|66.2|58.6||Accept {quest} from Gaerolas Talvethren||||att|confirmed=0;minLevel=4;seen=2026-12",
-        "te-obj-2438|objective|2438||1438|68|59.6|6|Take the Emerald Dreamcatcher from Tallonkai's Dresser, in the eastern house||||att|confirmed=0;seen=2026-12",
+        "te-obj-2438|objective|2438||1438|68|59.6|3|Take the Emerald Dreamcatcher from Tallonkai's Dresser, in the eastern house||||att|confirmed=0;seen=2026-12",
         "te-ti-488|turnin|488|2150|1438|60.4|56.2||Hand in {quest} to Zenn Foulhoof||||cmg|confirmed=0;seen=2026-12",
         "te-learn6.war|learn||3598|1438|56.23|59.2||Learn your level 6 abilities from Kyra Windblade|||class=WARRIOR|cmg|confirmed=0;minLevel=6;seen=2026-12",
         "te-learn6.hun|learn||3601|1438|56.6|59.6||Learn your level 6 spells from Dazalar|||class=HUNTER|cmg|confirmed=0;minLevel=6;seen=2026-12",
@@ -390,11 +390,10 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "te-acc-2078|accept|2078|6667|1439|56.7|13.5||Accept {quest} from Gelkak Gyromast||optional||att|confirmed=0;minLevel=14;seen=2026-12",
         "te-obj-2078|objective|2078|6669|1439|55.8|18.2|10|Start the Threshwackonator and lead it to Gelkak. It is level 20, so bring help||optional||att|confirmed=0;seen=2026-12",
         "te-ti-2078|turnin|2078|6667|1439|56.7|13.5||Hand in {quest} to Gelkak Gyromast||optional||cmg|confirmed=0;seen=2026-12",
-        "te-obj-951|objective|951||1439|59|22.5|120|Pick up Mathystra Relics in the ruins. The naga here are level 18 to 21||||att|confirmed=0;seen=2026-12",
+        "te-obj-951|objective|951||1439|58.5|25|40|Pick up Mathystra Relics, here and in the ruins to the north. The naga are level 18 to 21||||att|confirmed=0;seen=2026-12",
         "te-home5|hearth|||1439|37|44.1||Use your hearthstone to go back to Auberdine, or walk if it is not ready||||own|",
         "te-ti-4763|turnin|4763|3649|1439|37.4|40.1||Hand in {quest} to Thundris Windweaver||||cmg|confirmed=0;seen=2026-12",
         "te-ti-2139|turnin|2139|3701|1439|38.8|43.4||Hand in {quest} to Tharnariun Treetender||||cmg|confirmed=0;seen=2026-12",
-        "te-acc-990|accept|990|3694|1439|39.2|43.5||Accept {quest} from Sentinel Selarin||||att|confirmed=0;minLevel=15;seen=2026-12",
         "te-ti-993|turnin|993|3692|1439|45|85.4||Hand in {quest} to Volcor, in the furbolg cave||||cmg|confirmed=0;seen=2026-12;why=From here the route goes on to Ashenvale",
         "te-acc-5713|accept|5713|11711|1439|45.9|90.3||Accept {quest} from Sentinel Aynasha||||att|confirmed=0;minLevel=10;seen=2026-12",
         "te-obj-5713|objective|5713||1439|45.9|90.3|15|Stay with Aynasha and kill the furbolgs that attack her||||cmg|confirmed=0;seen=2026-12;waitMin=6;waits=escort",
@@ -410,7 +409,6 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "te-ti-970|turnin|970|3663|1440|26.2|38.6||Hand in {quest} to Delgren the Purifier||||cmg|confirmed=0;seen=2026-12",
         "te-lvl18|grind|||1440|23.5|33.5|60|Kill the animals west of the road until you are level 18||||own|level=18;why=Only if you are not level 18 yet: the next quests need it",
         "te-ti-945|turnin|945|3585|1440|22.6|51.9||Hand in {quest} to Therysil at the Shrine of Aessina, over the hills in the south||||cmg|confirmed=0;seen=2026-12",
-        "te-ti-990|turnin|990|3691|1440|36.6|49.6||Hand in {quest} to Raene Wolfrunner in Astranaar||||cmg|confirmed=0;seen=2026-12",
         "te-acc-991|accept|991|3691|1440|36.6|49.6||Accept {quest} from Raene Wolfrunner||||att|confirmed=0;minLevel=18;seen=2026-12",
         "te-bind-ast|sethearth||6738|1440|37|49.2||Set your hearthstone to Astranaar with Innkeeper Kimlya||||cmg|confirmed=0;inn=Astranaar;seen=2026-12",
         "te-acc-1008|accept|1008|3845|1440|34.7|48.9||Accept {quest} from Shindrell Swiftfire||||att|confirmed=0;minLevel=14;seen=2026-12",
