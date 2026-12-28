@@ -1254,7 +1254,8 @@ function Guide:Skip(id)
     return true
 end
 
-function Guide:SetCurrent(id)
+-- keep (E.Auto: the guide itself goes back for a lost quest): what was done or skipped by hand since then stays so.
+function Guide:SetCurrent(id, keep)
     local i = self:IndexOf(self:Resolve(id))
     if not i then return false end
     local s = self:Step(i)
@@ -1262,7 +1263,7 @@ function Guide:SetCurrent(id)
     if self.save.done then self.save.done[s.id] = nil end
     local from = self.pos
     self.pos, self.pinned, self.pinDone = i, true, self:Done(s)
-    self:Rewind(from, true)   -- picked (or Back to) an earlier step: the guide as it is there (beta.11 fix)
+    self:Rewind(from, not keep)   -- picked (or Back to) an earlier step: the guide as it is there (beta.11 fix)
     if i > from then self:ScanLevel(from, i - 1) end   -- level fix: a jump ahead, as a /reload would see it
     self:Store()
     return true

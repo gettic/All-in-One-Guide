@@ -945,7 +945,7 @@ function E.Auto(top, method, arg, text, opts)
     if not (top and E.AUTO[method]) then return false end
     local before = top:Snapshot()
     local cur = top:Current()
-    local ok = top[method](top, arg)
+    local ok = top[method](top, arg, method == "SetCurrent" or nil)
     if not ok then return false end
     ns.Brain.Note(top, cur and cur.id, top.save.current, "auto:" .. method)   -- (decision log)
     opts = opts or {}
