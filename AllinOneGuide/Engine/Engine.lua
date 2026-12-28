@@ -247,7 +247,11 @@ function E.FirstPick()
     if ns.safeMode or E.Focused() then return end
     if not ns.Settings.Get("useOnChar") then return end   -- v0.2 M4: "Use the guide on this character" off
     local flags = ns.DB.char.flags
-    if type(flags) ~= "table" or flags.guidePicked then return end
+    if type(flags) ~= "table" then return end
+    -- (a character that had no route yet was marked as picked before beta 32; it never opened one, so pick again)
+    if flags.guidePicked and not (type(ns.DB.char.guides) == "table" and next(ns.DB.char.guides) == nil and E.Suggest()) then
+        return
+    end
     -- v0.2 picks by start (entry), so FixWrongStart has nothing to undo for this character
     if not ns.DB.readOnly.char then flags.guidePicked, flags.startChecked = true, true end
     local id = E.Suggest()
@@ -255,23 +259,37 @@ function E.FirstPick()
     if g then
         ns.Bus.Fire("StepChanged", g)
         ns.Print(ns.U.Fill(ns.L.GUIDE_OPENED, { guide = GuideTitle(id) }))
-    elseif not E.HaveRoutes() then
-        -- v0.2.5 fix: no route pack is installed for this character yet (the pack addon is a separate download).
-        -- Don't mark the character as picked, so the pick runs once the pack is there; say so once per character.
+    else
+        -- No route for this character yet. Don't mark it as picked, so the pick runs once a new version (or the pack
+        -- addon) brings one; say so once per character.
         if not ns.DB.readOnly.char then flags.guidePicked = nil end
         local PL = ns.PackLoader
-        local folder = PL and PL.FolderForFaction(ns.Compat.Player().faction)
-        if folder and not flags.packHint then
-            if not ns.DB.readOnly.char then flags.packHint = true end
-            ns.Print(ns.U.Fill(ns.L.PACKS_NONE, { title = PL.Title(folder) }))
-        end
-    else
+        local folder = not E.HaveRoutes() and PL and PL.FolderForFaction(ns.Compat.Player().faction)
         -- v0.3 B1: a character past its start area gets the "Start at my level" offer instead (Engine\StartAt.lua)
-        local SA = ns.StartAt
-        local ok, offered = true, false
-        if SA then ok, offered = ns.Errors.Call("startat", SA.Check, "firstpick") end
-        if not (ok and offered) then ns.Print(ns.U.Fill(ns.L.GUIDE_NONE, { list = (E.GuideList()) })) end
+        if not folder and ns.StartAt and E.HaveRoutes() then
+            local ok, offered = ns.Errors.Call("startat", ns.StartAt.Check, "firstpick")
+            if ok and offered then return end
+        end
+        if flags.packHint then return end
+        if not ns.DB.readOnly.char then flags.packHint = true end
+        ns.Print(folder and ns.U.Fill(ns.L.PACKS_NONE, { title = PL.Title(folder) })
+            or E.HasRouteForMe() and ns.U.Fill(ns.L.GUIDE_LIST, { list = (E.GuideList()) }) or ns.L.GUIDE_NONE)
     end
+end
+
+-- Is there a route for where this character starts, or is? (The empty window says so when there isn't.)
+function E.HasRouteForMe()
+    local PL = ns.PackLoader
+    local folder = PL and PL.FolderForFaction(ns.Compat.Player().faction)
+    if folder and PL.State(folder) ~= "loaded" then return true end   -- an old route addon that isn't on yet
+    if E.Suggest() or (ns.StartAt and ns.StartAt.Get()) then return true end
+    -- a later part of a route ("Horde 20-30") has no start of its own: it fits by level
+    for _, id in ipairs(E.Fitting(false)) do
+        local h = P.Header(id)
+        local low = type(h.levels) == "table" and tonumber(h.levels[1])
+        if not h.entry and low and type(ctx.level) == "number" and ctx.level >= low then return true end
+    end
+    return false
 end
 
 -- Is any route pack installed for this character's faction (or a neutral one)?
@@ -330,7 +348,7 @@ function E.FixWrongStart()
         ns.Print(ns.U.Fill(ns.L.GUIDE_OPENED, { guide = GuideTitle(id) }))
     else
         if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end   -- the "none" state
-        ns.Print(ns.U.Fill(ns.L.GUIDE_NONE, { list = (E.GuideList()) }))
+        ns.Print(ns.L.GUIDE_NONE)
     end
     return true
 end

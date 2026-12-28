@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
-## Version: 0.3.1-beta.31
+## Version: 0.3.1-beta.32
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64
@@ -127,5 +127,7 @@ Core\Conflicts.lua
 Dev\Recorder.lua
 Dev\RouteRec.lua
 Routes\HordeUndead.lua
+Routes\HordeDurotar.lua
+Routes\AllianceElwynn.lua
 SelfTest\SelfTest.lua
 Core\Boot.lua

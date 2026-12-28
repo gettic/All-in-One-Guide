@@ -12,18 +12,24 @@ local Lib = assert(loadfile(here .. "/packlib.lua"))()
 local QF = { ZONES = ".contrib/.db/forever/zones/",
     FILES = { "eastern kingdoms/tirisfal glades.lua", "eastern kingdoms/1 - undercity.lua",
         "eastern kingdoms/silverpine forest.lua", "kalimdor/the barrens.lua", "kalimdor/1 - orgrimmar.lua",
-        "kalimdor/durotar.lua" },
+        "kalimdor/durotar.lua", "kalimdor/mulgore.lua", "kalimdor/1 - thunder bluff.lua",
+        "eastern kingdoms/elwynn forest.lua", "eastern kingdoms/1 - stormwind city.lua",
+        "eastern kingdoms/dun morogh.lua", "eastern kingdoms/1 - ironforge.lua", "kalimdor/teldrassil.lua",
+        "kalimdor/1 - darnassus.lua", "zephras isle.lua" },
     MAPS = { TIRISFAL_GLADES = 1420, SILVERPINE_FOREST = 1421, UNDERCITY = 1458, EASTERN_KINGDOMS = 1415,
-        THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411 },
+        THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411, MULGORE = 1412,
+        ELWYNN_FOREST = 1429, STORMWIND_CITY = 1453, DUN_MOROGH = 1426, IRONFORGE = 1455, TELDRASSIL = 1438,
+        DARNASSUS = 1457, ZEPHRAS_ISLE = 2521 },
     -- bits as Engine\QuestGiver.lua reads them
-    RACES = { ORC = 2, UNDEAD = 16, TAUREN = 32, TROLL = 128 },
+    RACES = { HUMAN = 1, ORC = 2, DWARF = 4, NIGHTELF = 8, UNDEAD = 16, TAUREN = 32, GNOME = 64, TROLL = 128 },
     CLASSES = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
         DRUID = 1024 },
     -- "comes first" entries that can't be right: the two halves of A Rogue's Deal are both offered at once, and
     -- Rediscovering the Light is a level 2 quest after a level 8 one
     NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true },
+    GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough
-    ANY = { [1882] = true },
+    ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true },
 }
 
 local function Named(k) return "=" .. k end
@@ -213,6 +219,11 @@ local function Main(argv)
         for _, q in ipairs(QF.Read(root .. "/" .. QF.ZONES .. f, names)) do
             if not all[q.id] then all[q.id], order[#order + 1] = QF.Quest(q), q.id end
         end
+    end
+    -- a quest before it that isn't in the game anymore can't hold it back
+    for _, q in pairs(all) do
+        for i = #(q.pre or {}), 1, -1 do if not all[q.pre[i]] and QF.GONE[q.pre[i]] then table.remove(q.pre, i) end end
+        if q.pre and #q.pre == 0 then q.pre = nil end
     end
     if show then
         for _, id in ipairs(order) do QF.Show(all[id], names) end
