@@ -7,10 +7,12 @@ ns.KnownPacks = {
     folders = {
     },
     packs = {
-        ["alliance-dunmorogh"] = { conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", kind = "route", levels = { 1, 11 }, title = "Dwarf and Gnome 1-11: Dun Morogh" },
-        ["alliance-elwynn"] = { conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", kind = "route", levels = { 1, 11 }, title = "Human 1-11: Elwynn Forest" },
-        ["alliance-teldrassil"] = { conditions = "faction=Alliance", entry = "race=NightElf", faction = "Alliance", kind = "route", levels = { 1, 11 }, title = "Night Elf 1-11: Teldrassil and Darnassus" },
+        ["alliance-dunmorogh"] = { conditions = "faction=Alliance", entry = "race=Dwarf,Gnome", faction = "Alliance", joins = { pack = "alliance-westfall", step = "wf-fp-2" }, kind = "route", levels = { 1, 15 }, title = "Dwarf and Gnome 1-15: Dun Morogh and Loch Modan" },
+        ["alliance-elwynn"] = { conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", joins = { pack = "alliance-westfall", step = "wf-acc-36" }, kind = "route", levels = { 1, 11 }, title = "Human 1-11: Elwynn Forest" },
+        ["alliance-teldrassil"] = { conditions = "faction=Alliance", entry = "race=NightElf", faction = "Alliance", kind = "route", levels = { 1, 19 }, title = "Night Elf 1-19: Teldrassil and Darkshore" },
+        ["alliance-westfall"] = { conditions = "faction=Alliance", faction = "Alliance", kind = "route", levels = { 11, 20 }, title = "Alliance 11-20: Westfall, Redridge and Duskwood" },
         ["horde-durotar"] = { conditions = "faction=Horde", entry = "race=Orc,Troll", faction = "Horde", kind = "route", levels = { 1, 17 }, title = "Orc and Troll 1-17: Durotar and the Barrens" },
+        ["horde-mulgore"] = { conditions = "faction=Horde", entry = "race=Tauren", faction = "Horde", kind = "route", levels = { 1, 18 }, title = "Tauren 1-18: Mulgore and the Barrens" },
         ["horde-undead"] = { conditions = "faction=Horde", entry = "race=Scourge", faction = "Horde", kind = "route", levels = { 1, 20 }, title = "Undead 1-20: Tirisfal, Silverpine and the Barrens" },
     },
 }

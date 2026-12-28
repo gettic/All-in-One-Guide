@@ -5,7 +5,7 @@
 -- Row fields: id|type|quest|npc|map|x|y|r|text|da|flags|cond|src|extra
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
-AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", formatVersion = 3, id = "alliance-elwynn", kind = "route", levels = { 1, 11 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-elwynn.lua at the matching GitHub tag", title = "Human 1-11: Elwynn Forest", version = "0.1.0" }, {
+AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Alliance", entry = "race=Human", faction = "Alliance", formatVersion = 3, id = "alliance-elwynn", joins = { pack = "alliance-westfall", step = "wf-acc-36" }, kind = "route", levels = { 1, 11 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/alliance-elwynn.lua at the matching GitHub tag", title = "Human 1-11: Elwynn Forest", version = "0.1.0" }, {
     { id = "normal", title = "Normal", sections = { "1|Northshire Valley|", "56|Goldshire|", "67|The farms and the Fargodeep Mine|", "87|Goldshire, second visit|", "104|East to the bridge|", "122|Goldshire, third visit|", "135|West to the garrison|", "146|Level 10|", "160|Stormwind|", "180|Back to the east|" }, rows = {
         "ew-acc-783|accept|783|823|1429|48.17|42.94||Accept {quest} from Deputy Willem, in front of the abbey||||att|confirmed=0;seen=2026-12",
         "ew-ti-783|turnin|783|197|1429|48.9|41.6||Hand in {quest} to Marshal McBride, just inside the abbey||||cmg|confirmed=0;seen=2026-12",
@@ -127,7 +127,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ew-ti-71|turnin|71|261|1429|74|72.3||Hand in {quest} to Guard Thomas||||cmg|confirmed=0;seen=2026-12",
         "ew-ti-52|turnin|52|261|1429|74|72.3||Hand in {quest} to Guard Thomas||||cmg|confirmed=0;seen=2026-12",
         "ew-acc-39|accept|39|261|1429|74|72.3||Accept {quest} from Guard Thomas||||att|confirmed=0;minLevel=7;seen=2026-12",
-        "ew-hearth1|hearth|||1429|43.8|65.8||Use your hearthstone to go back to Goldshire, or walk if it is not ready||||own|",
+        "ew-hearth1|hearth|||1429|43.77|65.8||Use your hearthstone to go back to Goldshire, or walk if it is not ready||||own|",
         "ew-ti-39|turnin|39|240|1429|42.1|65.9||Hand in {quest} to Marshal Dughan||||cmg|confirmed=0;seen=2026-12",
         "ew-ti-76|turnin|76|240|1429|42.1|65.9||Hand in {quest} to Marshal Dughan||||cmg|confirmed=0;seen=2026-12",
         "ew-acc-59|accept|59|240|1429|42.1|65.9||Accept {quest} from Marshal Dughan||||att|confirmed=0;minLevel=7;seen=2026-12",
@@ -180,12 +180,12 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ew-acc-1665|accept|1665|6090|1453|76.8|52.5||Accept {quest} from Bartleby|||class=WARRIOR|att|confirmed=0;minLevel=10;seen=2026-12",
         "ew-ti-1665|turnin|1665|6089|1453|77.1|53.3||Hand in {quest} to Harry Burlguard|||class=WARRIOR|cmg|confirmed=0;seen=2026-12",
         "ew-acc-1666|accept|1666|6089|1453|77.1|53.3||Accept {quest} from Harry Burlguard|||class=WARRIOR|att|confirmed=0;minLevel=10;seen=2026-12",
-        "ew-ti-1860|turnin|1860|5497|1453|49.5|85.8||Hand in {quest} to Jennea Cannon|||class=MAGE|cmg|confirmed=0;seen=2026-12",
-        "ew-acc-1861|accept|1861|5497|1453|49.5|85.8||Accept {quest} from Jennea Cannon|||class=MAGE|att|confirmed=0;minLevel=10;seen=2026-12",
+        "ew-ti-1860|turnin|1860|5497|1453|49.5|85.8||Hand in {quest} to Jennea Cannon. Up the ramp of the mage tower, then through the portal|||class=MAGE|cmg|confirmed=0;seen=2026-12",
+        "ew-acc-1861|accept|1861|5497|1453|49.5|85.8||Accept {quest} from Jennea Cannon, behind the portal in the mage tower|||class=MAGE|att|confirmed=0;minLevel=10;seen=2026-12",
         "ew-ti-1685|turnin|1685|6122|1453|39.2|85.2||Hand in {quest} to Gakin the Darkbinder, in the cellar of the Slaughtered Lamb|||class=WARLOCK|cmg|confirmed=0;seen=2026-12",
         "ew-acc-1688|accept|1688|6122|1453|39.2|85.2||Accept {quest} from Gakin the Darkbinder|||class=WARLOCK|att|confirmed=0;minLevel=10;seen=2026-12",
         "ew-ti-1097|turnin|1097|1416|1453|59.7|33.8||Hand in {quest} to Grimand Elmore||||cmg|confirmed=0;seen=2026-12",
-        "ew-hearth2|hearth|||1429|43.8|65.8||Use your hearthstone to go back to Goldshire, or walk if it is not ready||||own|why=The last quests are in the east of Elwynn",
+        "ew-hearth2|hearth|||1429|43.77|65.8||Use your hearthstone to go back to Goldshire, or walk if it is not ready||||own|why=The last quests are in the east of Elwynn",
         "ew-ti-59|turnin|59|278|1429|79.5|68.7||Hand in {quest} to Sara Timberlain||||cmg|confirmed=0;seen=2026-12;why=Sara and Guard Thomas have the last quests of the zone",
         "ew-ti-83|turnin|83|278|1429|79.5|68.7||Hand in {quest} to Sara Timberlain||||cmg|confirmed=0;seen=2026-12",
         "ew-ti-1666|turnin|1666|294|1429|84.6|69.4||Hand in {quest} to Marshal Haggard|||class=WARRIOR|cmg|confirmed=0;seen=2026-12",
@@ -200,7 +200,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "ew-obj-2206|objective|2206|6846|1429|48.2|87.6|15|Kill the Defias Dockmaster at the jetty and take the Shipping Schedule|||class=ROGUE|att|confirmed=0;seen=2026-12",
         "ew-ti-88|turnin|88|244|1429|34.7|84.5||Hand in {quest} to Ma Stonefield||||cmg|confirmed=0;seen=2026-12;why=Ma Stonefield is waiting for the collar",
         "ew-obj-1861|objective|1861||1429|28.5|62.3|20|Fill Jennea's Flask at Mirror Lake|||class=MAGE|att|confirmed=0;seen=2026-12;useItem=7207",
-        "ew-ti-1861|turnin|1861|5497|1453|49.5|85.8||Hand in {quest} to Jennea Cannon|||class=MAGE|cmg|confirmed=0;seen=2026-12;why=Back to Jennea with the water",
+        "ew-ti-1861|turnin|1861|5497|1453|49.5|85.8||Hand in {quest} to Jennea Cannon. Up the ramp of the mage tower, then through the portal|||class=MAGE|cmg|confirmed=0;seen=2026-12;why=Back to Jennea with the water",
         "ew-ti-2206|turnin|2206|332|1453|78.3|70.7||Hand in {quest} to Master Mathias Shaw|||class=ROGUE|cmg|confirmed=0;seen=2026-12;why=Back to Mathias Shaw with the schedule",
         "ew-ti-1688|turnin|1688|6122|1453|39.2|85.2||Hand in {quest} to Gakin the Darkbinder|||class=WARLOCK|cmg|confirmed=0;seen=2026-12;why=Back to Gakin with the choker",
         "ew-acc-1689|accept|1689|6122|1453|39.2|85.2||Accept {quest} from Gakin the Darkbinder|||class=WARLOCK|att|confirmed=0;minLevel=10;seen=2026-12",

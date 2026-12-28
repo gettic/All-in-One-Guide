@@ -15,22 +15,45 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
         "kalimdor/durotar.lua", "kalimdor/mulgore.lua", "kalimdor/1 - thunder bluff.lua",
         "eastern kingdoms/elwynn forest.lua", "eastern kingdoms/1 - stormwind city.lua",
         "eastern kingdoms/dun morogh.lua", "eastern kingdoms/1 - ironforge.lua", "kalimdor/teldrassil.lua",
-        "kalimdor/1 - darnassus.lua", "kalimdor/moonglade.lua", "zephras isle.lua" },
+        "kalimdor/1 - darnassus.lua", "kalimdor/moonglade.lua", "kalimdor/darkshore.lua",
+        "kalimdor/ashenvale.lua", "eastern kingdoms/loch modan.lua", "eastern kingdoms/westfall.lua",
+        "eastern kingdoms/redridge mountains.lua", "eastern kingdoms/duskwood.lua",
+        "eastern kingdoms/hillsbrad foothills.lua", "eastern kingdoms/alterac mountains.lua",
+        "eastern kingdoms/arathi highlands.lua", "eastern kingdoms/wetlands.lua", "eastern kingdoms/badlands.lua",
+        "eastern kingdoms/stranglethorn vale.lua", "eastern kingdoms/swamp of sorrows.lua",
+        "eastern kingdoms/the hinterlands.lua", "eastern kingdoms/searing gorge.lua", "eastern kingdoms/blasted lands.lua",
+        "eastern kingdoms/riverglades.lua", "kalimdor/stonetalon mountains.lua", "kalimdor/thousand needles.lua",
+        "kalimdor/desolace.lua", "kalimdor/dustwallow marsh.lua", "kalimdor/feralas.lua", "kalimdor/tanaris.lua",
+        "kalimdor/shendralas.lua", "eastern kingdoms/burning steppes.lua", "eastern kingdoms/western plaguelands.lua",
+        "eastern kingdoms/eastern plaguelands.lua", "eastern kingdoms/deadwind pass.lua",
+        "eastern kingdoms/blackrock mountain.lua", "kalimdor/azshara.lua", "kalimdor/felwood.lua",
+        "kalimdor/un'goro crater.lua", "kalimdor/silithus.lua", "kalimdor/winterspring.lua",
+        "kalimdor/mount hyjal.lua", "kalimdor/timbermaw hold.lua",
+        "zephras isle.lua" },
     MAPS = { TIRISFAL_GLADES = 1420, SILVERPINE_FOREST = 1421, UNDERCITY = 1458, EASTERN_KINGDOMS = 1415,
         THE_BARRENS = 1413, ORGRIMMAR = 1454, THUNDER_BLUFF = 1456, DUROTAR = 1411, MULGORE = 1412,
         ELWYNN_FOREST = 1429, STORMWIND_CITY = 1453, DUN_MOROGH = 1426, IRONFORGE = 1455, TELDRASSIL = 1438,
-        DARNASSUS = 1457, ZEPHRAS_ISLE = 2521, DARKSHORE = 1439, MOONGLADE = 1450, LOCH_MODAN = 1432 },
+        DARNASSUS = 1457, ZEPHRAS_ISLE = 2521, DARKSHORE = 1439, MOONGLADE = 1450, LOCH_MODAN = 1432, ASHENVALE = 1440,
+        WESTFALL = 1436, REDRIDGE_MOUNTAINS = 1433, DUSKWOOD = 1431, HILLSBRAD_FOOTHILLS = 1424,
+        ALTERAC_MOUNTAINS = 1416, ARATHI_HIGHLANDS = 1417, WETLANDS = 1437, BADLANDS = 1418, STRANGLETHORN_VALE = 1434,
+        SWAMP_OF_SORROWS = 1435, THE_HINTERLANDS = 1425, SEARING_GORGE = 1427, BLASTED_LANDS = 1419,
+        STONETALON_MOUNTAINS = 1442, THOUSAND_NEEDLES = 1441, DESOLACE = 1443, DUSTWALLOW_MARSH = 1445, FERALAS = 1444,
+        TANARIS = 1446, RIVERGLADES = 2548, SHENDRALAS = 2652, BURNING_STEPPES = 1428,
+        WESTERN_PLAGUELANDS = 1422, EASTERN_PLAGUELANDS = 1423, DEADWIND_PASS = 1430, AZSHARA = 1447, FELWOOD = 1448,
+        UNGORO_CRATER = 1449, SILITHUS = 1451, WINTERSPRING = 1452 },
     -- bits as Engine\QuestGiver.lua reads them
     RACES = { HUMAN = 1, ORC = 2, DWARF = 4, NIGHTELF = 8, UNDEAD = 16, TAUREN = 32, GNOME = 64, TROLL = 128 },
     CLASSES = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256,
         DRUID = 1024 },
     -- "comes first" entries that can't be right: the two halves of A Rogue's Deal are both offered at once, and
     -- Rediscovering the Light is a level 2 quest after a level 8 one
-    NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true },
+    NO_PRE = { [590] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
+        [729] = true, [982] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
     -- one of the quests before it is enough
     ANY = { [1882] = true, [794] = true, [1524] = true, [6062] = true, [1639] = true, [1688] = true, [413] = true, [1678] = true,
-        [1683] = true, [5921] = true, [5929] = true },
+        [1683] = true, [5921] = true, [5929] = true, [1641] = true, [2281] = true, [1645] = true, [6061] = true, [5922] = true,
+        [5930] = true },
 }
 
 local function Named(k) return "=" .. k end
@@ -60,12 +83,32 @@ function QF.Read(path, names)
         end
     end
     local list = {}
+    -- { allianceQuestData = q(..), hordeQuestData = q(..), lvl = .., groups = .. }: one quest per side, the rest holds for both
+    local function Sides(t)
+        for _, e in ipairs(type(t) == "table" and t or {}) do
+            for side, races in pairs(type(e) == "table" and { allianceQuestData = "=ALLIANCE_ONLY", hordeQuestData = "=HORDE_ONLY" } or {}) do
+                local own = rawget(e, side)
+                own = type(own) == "table" and rawget(own, "ownQuest")
+                if own then
+                    for k, v in pairs(e) do
+                        if k ~= "allianceQuestData" and k ~= "hordeQuestData" and own[k] == nil then own[k] = v end
+                    end
+                    if own.races == nil then own.races = races end
+                end
+            end
+        end
+    end
     local stub
     stub = setmetatable({}, { __index = function() return stub end, __newindex = function() end,
-        __call = function(_, a, b) return type(b) == "table" and b or type(a) == "table" and a or {} end })
+        __call = function(_, a, b)
+        Sides(a)
+        Sides(b)
+        return type(b) == "table" and b or type(a) == "table" and a or setmetatable({}, { __concat = function() return "" end })
+    end })
     local map = setmetatable({}, { __index = function(_, k) return Named(k) end })
-    local env = setmetatable({ MAP = map,
-        q = function(id, t) list[#list + 1] = { id = id, t = type(t) == "table" and t or {}, file = path } return {} end,
+    local env = setmetatable({ MAP = map, NEUTRAL = 0, HONORED = 9000, REVERED = 21000,   -- some files count with these
+        q = function(id, t) list[#list + 1] = { id = id, t = type(t) == "table" and t or {}, file = path }
+            return { ownQuest = list[#list].t } end,
         objective = function(n, t) t = type(t) == "table" and t or {} t.goal = n return t end,
     }, { __index = function(_, k) return k:match("^[A-Z][A-Z_%d]+$") and Named(k) or stub end,
         __newindex = function() end })
@@ -226,6 +269,14 @@ local function Main(argv)
         for i = #(q.pre or {}), 1, -1 do if not all[q.pre[i]] and QF.GONE[q.pre[i]] then table.remove(q.pre, i) end end
         if q.pre and #q.pre == 0 then q.pre = nil end
     end
+    -- AllTheThings often leaves out what comes first: there the old game's order holds (unless NO_PRE says it can't be)
+    local old = assert(loadfile(here .. "/data/oldorder.lua"))()
+    for id, first in pairs(old) do
+        local q = all[id]
+        if q and not q.pre and not q.any and not QF.NO_PRE[id] then
+            q[#first > 1 and "any" or "pre"], q.old = first, true
+        end
+    end
     if show then
         for _, id in ipairs(order) do QF.Show(all[id], names) end
         return
@@ -242,6 +293,17 @@ local function Main(argv)
                     end
                     if st.npc and not st.quest then people[#people + 1] = st.npc end
                 end
+            end
+        end
+    end
+    -- a quest no route has would hold its follow-up back for good: only say so then
+    for _, id in ipairs(Sorted(used)) do
+        local q, n = used[id], 0
+        if q.old then
+            for _, p in ipairs(q.pre or q.any) do if used[p] then n = n + 1 end end
+            if n == 0 then
+                io.stderr:write(("quest %d needs %s first in the old game, which is in no route\n"):format(id, Join(q.pre or q.any)))
+                q.pre, q.any = nil, nil
             end
         end
     end
