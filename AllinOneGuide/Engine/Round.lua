@@ -53,6 +53,7 @@ local R = {
     TILES = 30,     -- parts of the map (533 yards wide) kept ready at most, about 0.4 MB each
     BUDGET = 250,   -- work in one look (a piece of a search = 1): a long search goes on at the next one
     FIRST = 2,      -- so many times that while there is nothing to point at yet
+    STEP = 0.03,    -- seconds between two looks of a long search
     LOW = { [1455] = true, [1458] = true },   -- towns under other ground: Ironforge, Undercity
     TOWN = 1455,    -- Ironforge: nobody walks on the mountain over it
     work = 0,
@@ -941,6 +942,25 @@ local function OnMap(map, wx, wy)
     return (wy - y0) / (y1 - y0), (wx - x0) / (x1 - x0)
 end
 
+-- One look further in a search. at.done = it is over, at.way = what it found (false = no way).
+local function Go(at)
+    R.work = 0
+    local ok, way, pieces = coroutine.resume(at.go)
+    if not ok then at.done, at.wrong = true, way
+    elseif way ~= nil then at.done, at.way, at.pieces = true, way, pieces end
+end
+
+-- A long search goes on by itself between the arrow's looks: the way is there in a moment, not after ten seconds.
+local function GoOn()
+    if R.ticker then return end
+    R.ticker = ns.Compat.Ticker(R.STEP, function()
+        local at = R.last and R.last.search
+        if at and not at.done and ns.Compat.Now() - at.now < 1 then return Go(at) end
+        R.ticker:Cancel()
+        R.ticker = nil
+    end)
+end
+
 function R.Aim(map, x, y, to, goal)
     if not (to and to.map and to.x and to.y) then return nil end
     local c, wx, wy = ns.Geo.World(map, x, y)
@@ -1053,12 +1073,14 @@ function R.Aim(map, x, y, to, goal)
             end) }
             l.search = at
         end
-        local ok, way, pieces = coroutine.resume(at.go)
-        if not ok then
+        if not at.done then Go(at) end
+        local way, pieces = at.way, at.pieces
+        if at.wrong then
             l.search = nil
-            error(way, 0)
+            error(at.wrong, 0)
         end
-        if way == nil then
+        if not at.done then
+            GoOn()
             -- (not done yet: on as before for this moment)
             at.now = now
             l.wx, l.wy = wx, wy
