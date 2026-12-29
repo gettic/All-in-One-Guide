@@ -32,6 +32,7 @@ local W = {
     BESIDE = 2.5,   -- yards beside the line through the door: went through it a little to the side
     INSIDE = 9,     -- yards from the way inside: you came in by another door
     OPEN = 15,      -- yards beside a way in the open that are still on it
+    MIND = 8,       -- yards further from the way before the arrow goes back to the door
     LEFT = 2,       -- readings in a row outdoors, after being indoors on this way: you left the house
     CORNER = 8,     -- seconds the arrow leads back to the corner before, after you ran against something
     BACK = -0.3,    -- the way turns back by more than about 110 degrees
@@ -855,7 +856,13 @@ function W.OnFoot(t)
         -- over the ground goes on to it much further: a mine has more than one way through).
         local on = st.foot == line
         local d, s = Nearest(line, st.wx, st.wy, 2, line.len)
-        if not d or d > (on and not st.roof and (ns.Round.Leads(line.piece) and W.AWAY or 2 * W.LOST) or (on or sure) and W.INSIDE or W.INNER) then return nil end
+        local most = on and not st.roof and (ns.Round.Leads(line.piece) and W.AWAY or 2 * W.LOST) or (on or sure) and W.INSIDE or W.INNER
+        -- (once it leads you there a little further, so that it doesn't change its mind with every step)
+        if not d or d > most + (st.led and W.MIND or 0) then
+            st.led = false
+            return nil
+        end
+        st.led = on
         local p = At(line, s)
         if not on and not ns.Round.Free(p.wc, st.wx, st.wy, p.wx, p.wy, not sure) then return nil end
         -- (right beside the door: to the middle of the way behind it, or first before the door when a post is in between)
