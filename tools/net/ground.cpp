@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 gettic
 // The guide's walking map: the ground you can walk on as convex pieces, as few as possible, and how they are joined.
-// Usage: ground <continent> <out>. See README.md
+// Usage: ground <continent> <out>. See README.md (0 and 1 = the continents, else an own world of the _Instances file)
 #include <bits/stdc++.h>
 using namespace std;typedef array<double,3> V3;
 const double T=533.333333,O=17066.67;
@@ -18,8 +18,8 @@ struct Join{int a,b;V3 u,v;};vector<Join> J;   // joined without a common edge: 
 const vector<vector<V3>> LIFTS={{{1556,240,55.5},{1546,240,-41.5}},{{1596,281,55.5},{1596,290,-41.5}},{{1596,199,55.5},{1596,190,-41.5}}};
 int64_t cell(double x,double y){return (int64_t)floor((x+20000)/8)*100000+(int64_t)floor((y+20000)/8);}
 int main(int ac,char**av){int C=atoi(av[1]);const char*nd=getenv("NAV");string dir=string(nd?nd:"ForeverDB_Nav")+"/ForeverDB_Nav_";
- {int b64[256];const char*B="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";for(int i=0;i<64;i++)b64[(int)B[i]]=i;ifstream f(dir+(C==0?"EasternKingdoms":"Kalimdor")+".lua");string l;
-  while(getline(f,l)){int tx,ty;if(l.compare(0,2,"[\"")||sscanf(l.c_str(),"[\"%d_%d\"]",&tx,&ty)!=2)continue;size_t q=l.find("=\"");if(q==string::npos)continue;const char*s=l.c_str()+q+2;auto num=[&](int p,int n){int r=0;for(int k=0;k<n;k++)r+=b64[(int)s[p+k]]<<(6*k);return r;};
+ {int b64[256];const char*B="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";for(int i=0;i<64;i++)b64[(int)B[i]]=i;const string own=C>1?string(nd?nd:"ForeverDB_Nav")+"_Instances/ForeverDB_Nav_Instances.lua":"",head="ForeverDBNav["+to_string(C)+"] = ";bool mine=C<2;ifstream f(C>1?own:dir+(C==0?"EasternKingdoms":"Kalimdor")+".lua");string l;
+  while(getline(f,l)){int tx,ty;if(C>1&&!l.compare(0,13,"ForeverDBNav["))mine=!l.compare(0,head.size(),head);if(!mine)continue;if(l.compare(0,2,"[\"")||sscanf(l.c_str(),"[\"%d_%d\"]",&tx,&ty)!=2)continue;size_t q=l.find("=\"");if(q==string::npos)continue;const char*s=l.c_str()+q+2;auto num=[&](int p,int n){int r=0;for(int k=0;k<n;k++)r+=b64[(int)s[p+k]]<<(6*k);return r;};
    int nv=num(0,3),np=num(3,3),zb=num(6,3)-2048,w=nv>4095?3:2,p=9,t=tiles.size();tiles.push_back({tx,ty,O-ty*T,O-tx*T,{},{}});auto&U=tiles.back();map<array<int,3>,int> same;vector<int> id(nv);
    for(int k=0;k<nv;k++){int a=num(p,2),b=num(p+2,2),z=num(p+4,3);p+=7;auto r=same.emplace(array<int,3>{a,b,z},(int)U.c.size());if(r.second)U.c.push_back({a,b,zb+z/2.0});id[k]=r.first->second;}
    for(int k=0;k<np;k++){int h=b64[(int)s[p++]],m=h/4+3;Piece x{t,{},h%4==2,false};for(int i=0;i<m;i++){int c=id[num(p,w)];p+=w;if(x.v.empty()||x.v.back()!=c)x.v.push_back(c);}while(x.v.size()>1&&x.v[0]==x.v.back())x.v.pop_back();
@@ -29,7 +29,7 @@ int main(int ac,char**av){int C=atoi(av[1]);const char*nd=getenv("NAV");string d
    for(size_t k=0;k+1<v.size();k++){V3 A=v[k],B=v[k+1];double l=hypot(A[0]-B[0],A[1]-B[1]);if(l>=200||l<.3)continue;int tx=floor((O-A[1])/T),ty=floor((O-A[0])/T),ti=-1;for(size_t i=0;i<tiles.size();i++)if(tiles[i].tx==tx&&tiles[i].ty==ty)ti=i;if(ti<0)continue;
      double nx=-(B[1]-A[1])/l*.8,ny=(B[0]-A[0])/l*.8;Piece x{ti,{},false,true};bool ok=true;for(V3 c:{V3{A[0]+nx,A[1]+ny,A[2]},V3{A[0]-nx,A[1]-ny,A[2]},V3{B[0]-nx,B[1]-ny,B[2]},V3{B[0]+nx,B[1]+ny,B[2]}}){auto&U=tiles[ti];Corner n{(int)lround((U.X-c[0])*2),(int)lround((U.Y-c[1])*2),c[2]};if(n.a<0||n.b<0||n.a>1090||n.b>1090)ok=false;x.v.push_back(U.c.size());U.c.push_back(n);}
      if(!ok)continue;long s2=0;auto&U=tiles[ti];for(int i=0;i<4;i++){auto&a=U.c[x.v[i]],&b=U.c[x.v[(i+1)%4]];s2+=(long)a.a*b.b-(long)a.b*b.a;}if(s2<0)reverse(x.v.begin(),x.v.end());P.push_back(x);}};
- {string t;{ifstream g(dir+"Links.lua");t.assign((istreambuf_iterator<char>(g)),{});}size_t a=t.find("ForeverDBNav["+to_string(C)+"].links = {");if(a!=string::npos){a=t.find('{',a)+1;size_t e=t.find("\n}",a);
+ {string t;{ifstream g(C>1?string(nd?nd:"ForeverDB_Nav")+"_Instances/ForeverDB_Nav_Instances.lua":dir+"Links.lua");t.assign((istreambuf_iterator<char>(g)),{});}size_t a=t.find("ForeverDBNav["+to_string(C)+"].links = {");if(a!=string::npos){a=t.find('{',a)+1;size_t e=t.find("\n}",a);
   while(true){size_t x=t.find('{',a);if(x==string::npos||x>e)break;size_t y=t.find('}',x);string u=t.substr(x+1,y-x-1);replace(u.begin(),u.end(),',',' ');stringstream ss(u);vector<V3> v;V3 q;while(ss>>q[0]>>q[1]>>q[2])v.push_back(q);a=y;
    link(v);}}}
  if(!C)for(auto&v:LIFTS)link(v);
@@ -69,9 +69,9 @@ int main(int ac,char**av){int C=atoi(av[1]);const char*nd=getenv("NAV");string d
       double reach=.3;if(end){double b=1.4;for(int q:l)if(q!=(int)p&&q<(int)plain&&fits(q))b=min(b,away(x,y,P[q]));reach=b+.1;}
       for(int q:l){if(q==(int)p||done.count(q)||away(x,y,P[q])>reach)continue;double lo=1e9,hi=-1e9;for(size_t k=0;k<P[q].v.size();k++){double h=at(P[q],k)[2];lo=min(lo,h);hi=max(hi,h);}if(z<lo-2.5||z>hi+2.5||fabs(high(x,y,P[q])-z)>(end?2.5:1.2))continue;done.insert(q);tie(p,q);J.push_back({(int)p,q,u,v});}}}}
  fprintf(stderr,"over borders %zu, by links %zu\n",borders,J.size()-borders);
- // ---- what is kept: ground that somebody stands on and what is joined with it; water up to 20 yards from land
+ // ---- what is kept: ground that somebody stands on and what is joined with it; water up to 400 yards from land
  vector<char> keep(n,0);for(size_t p=0;p<n;p++)keep[p]=!P[p].water;
- {auto mid=[&](int p){V3 s{0,0,0};for(size_t k=0;k<P[p].v.size();k++){V3 q=at(P[p],k);for(int i=0;i<3;i++)s[i]+=q[i]/P[p].v.size();}return s;};typedef pair<double,int> Q;priority_queue<Q,vector<Q>,greater<Q>> h;vector<double> D(n,1e9);for(size_t p=0;p<n;p++)if(!P[p].water)for(int q:adj[p])if(P[q].water&&D[q]>0)D[q]=0,h.push({0,q});while(!h.empty()){auto t=h.top();h.pop();int p=t.second;if(t.first>D[p])continue;keep[p]=1;V3 a=mid(p);for(int q:adj[p])if(P[q].water){V3 b=mid(q);double d=t.first+hypot(a[0]-b[0],a[1]-b[1]);if(d<=20&&d<D[q])D[q]=d,h.push({d,q});}}}
+ {auto mid=[&](int p){V3 s{0,0,0};for(size_t k=0;k<P[p].v.size();k++){V3 q=at(P[p],k);for(int i=0;i<3;i++)s[i]+=q[i]/P[p].v.size();}return s;};typedef pair<double,int> Q;priority_queue<Q,vector<Q>,greater<Q>> h;vector<double> D(n,1e9);for(size_t p=0;p<n;p++)if(!P[p].water)for(int q:adj[p])if(P[q].water&&D[q]>0)D[q]=0,h.push({0,q});while(!h.empty()){auto t=h.top();h.pop();int p=t.second;if(t.first>D[p])continue;keep[p]=1;V3 a=mid(p);for(int q:adj[p])if(P[q].water){V3 b=mid(q);double d=t.first+hypot(a[0]-b[0],a[1]-b[1]);if(d<=400&&d<D[q])D[q]=d,h.push({d,q});}}}
  vector<int> up(n);iota(up.begin(),up.end(),0);function<int(int)> rt=[&](int a){while(up[a]!=a)a=up[a]=up[up[a]];return a;};for(size_t p=0;p<n;p++)if(keep[p])for(int q:adj[p])if(keep[q])up[rt(p)]=rt(q);
  {unordered_map<int64_t,vector<int>> near;for(size_t p=0;p<n;p++)if(keep[p]){double a=1e9,b=-1e9,c=1e9,d=-1e9;for(size_t k=0;k<P[p].v.size();k++){V3 q=at(P[p],k);a=min(a,q[0]);b=max(b,q[0]);c=min(c,q[1]);d=max(d,q[1]);}for(double x=floor((a+20000)/8)*8-20000;x<=b;x+=8)for(double y=floor((c+20000)/8)*8-20000;y<=d;y+=8)near[cell(x+1,y+1)].push_back(p);}
   unordered_map<int,int> good;for(string f:{"spawns","spots"}){ifstream s(f+to_string(C)+".txt");double x,y,z;while(s>>x>>y>>z){int b=-1;double e=1e9;for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++){auto it=near.find(cell(x+r*3,y+q*3));if(it!=near.end())for(int p:it->second){double d=away(x,y,P[p]);if(d>3)continue;d+=z<9000?1.5*fabs(high(x,y,P[p])-z):0;if(d<e)e=d,b=p;}}if(b>=0)good[rt(b)]+=f=="spots"?5:1;}}

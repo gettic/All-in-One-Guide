@@ -44,7 +44,8 @@ people, mobs and things stand (the route files and Data\MobPlaces.lua).
 Also used: door and stair positions from its walking map, ForeverDB_Nav,
 and the shapes of the ground you can walk on, picked out, joined together and
 converted for this addon in December 2026 (Data\WaysIn.lua,
-Data\WaysThunderBluff.lua, Data\Ground0.lua, Data\Ground1.lua).
+Data\WaysThunderBluff.lua, Data\Ground0.lua, Data\Ground1.lua,
+Data\Ground2991.lua).
 Uses data from ForeverDB, the open World of Warcraft: Forever database.
 
 CMaNGOS classic-db (https://github.com/cmangos/classic-db), GNU GPL version 3,

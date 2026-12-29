@@ -34,6 +34,7 @@ local R = {
     OTHER = 150,    -- yards a way from another floor than the likely one must be shorter
     MOST = 40000,   -- pieces looked at in one search
     STUCK = 2, STUCK_YARDS = 3,   -- seconds of running on the same few yards: against a wall
+    TURNS = 8, TURNS_YARDS = 8,   -- the same for running to and fro, on a small stair
     TIGHT = 12,     -- seconds the arrow leads from corner to corner, after you ran against something
     NEXT = 6,       -- yards it then points ahead
     SHUT = 40,      -- seconds a way is not tried again after that
@@ -42,6 +43,7 @@ local R = {
     CLOSE = 5,      -- yards the aim is away from you at least
     GAP = 1.5, SQUEEZE = 10,   -- a gap narrower than so many yards costs so many yards more for each yard
     FEET = 1.5,     -- the same where a wall is near
+    SWIM = 2.5,     -- a yard through water counts as so many on land
     ROOM = 1,       -- yards the way keeps from a corner, where there is room
     WIDE = 0.8,     -- yards free on both sides of the line to the spot pointed at, where there is one
     BESIDE = 0.7,   -- a line is free when one so many yards beside it is
@@ -68,7 +70,7 @@ local function Dist(ax, ay, bx, by) return sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) e
 -- yards, in turn round it); next[k] = the piece on the other side of the edge from corner k to the one after it.
 local function Empty(net)
     net.tiles, net.X, net.Y, net.first, net.tile, net.next, net.joins = {}, {}, {}, { 1 }, {}, {}, {}
-    net.shut, net.read, net.age = {}, 0, net.age + 1
+    net.wet, net.shut, net.read, net.age = {}, {}, 0, net.age + 1
 end
 
 function R.Add(c, a, b, text, low)
@@ -111,8 +113,10 @@ local function Tile(net, a, b)
         return v + 90 * Number()
     end
     while k <= len and byte(text, k) ~= 32 do
-        local n = floor(Number() / 2)
+        local n = Number()
         id = id + 1
+        if n % 2 == 1 then net.wet[id] = true end
+        n = floor(n / 2)
         of[id] = tile
         local start, one, last = at + 1, nil, nil
         local lx, hx, ly, hy = huge, -huge, huge, -huge
@@ -282,6 +286,20 @@ local function Within(net, x, y, reach)
         end
     end
     return any and set or nil
+end
+
+-- The pieces a place lies on. In a town under other ground: those of the town, also where a little of its floor is missing.
+local function Places(net, x, y, low)
+    local all = Find(net, x, y, R.GOAL)
+    if not low then return all end
+    local town = Sort(net, all, true, true)
+    if town[1] and Under(net, town[1]) then return town end
+    local best, near = huge, nil
+    for id in pairs(Within(net, x, y, R.GOAL) or {}) do
+        local d = Under(net, id) and Off(net, id, x, y) or huge
+        if d < best then best, near = d, id end
+    end
+    return near and { near } or all
 end
 
 local function Shut(net, m, n)
@@ -505,9 +523,9 @@ function R.Lift(...)
     return false
 end
 
--- True while a way over the ground to this piece is known.
+-- True while a way over the ground to this piece is known, or it is straight there.
 function R.Leads(goal)
-    return goal ~= nil and R.last ~= nil and R.last.goal == goal and R.last.way ~= nil
+    return goal ~= nil and R.last ~= nil and R.last.goal == goal and (R.last.way ~= nil or R.last.why == "free")
 end
 
 -- How many pieces lie at this place, one over the other?
@@ -569,15 +587,21 @@ function R.Shut(c, wx, wy, x, y)
     l.way, l.none = nil, nil
 end
 
--- True once when you have been running for STUCK seconds without getting anywhere.
-local run = {}
+-- True once when you have been running for STUCK seconds (or, to and fro, for TURNS) without getting anywhere.
+local run, turns = {}, {}
 function R.Stuck(wx, wy)
     local now = ns.Compat.Now()
     local _, speed = ns.Compat.RunSpeed()
     if (speed or 0) <= 0 or not run.x or Dist(run.x, run.y, wx, wy) > R.STUCK_YARDS then
         run.x, run.y, run.at = wx, wy, now
     elseif now - run.at >= R.STUCK then
-        run.at = now
+        run.at, turns.at = now, now
+        return true
+    end
+    if (speed or 0) <= 0 or not turns.x or Dist(turns.x, turns.y, wx, wy) > R.TURNS_YARDS then
+        turns.x, turns.y, turns.at = wx, wy, now
+    elseif now - turns.at >= R.TURNS then
+        turns.at = now
         return true
     end
     return false
@@ -694,8 +718,7 @@ end
 local function Search(net, all, x, y, tx, ty, low, goal, near, most)
     local goals = near
     if not goals then
-        local to = goal and { goal } or Find(net, tx, ty, R.GOAL)
-        if low then to = Sort(net, to, true, true) end
+        local to = goal and { goal } or Places(net, tx, ty, low)
         if not to[1] then return nil end
         goals = {}
         for _, id in ipairs(to) do goals[id] = true end
@@ -723,6 +746,7 @@ local function Search(net, all, x, y, tx, ty, low, goal, near, most)
                 break
             end
             local px, py, base = PX[id], PY[id], cost[id]
+            local slow = net.wet[id] and R.SWIM or 1
             Work(1)
             Ways(net, id, function(to, ux, uy, vx, vy)
                 if done[to] then return end
@@ -740,7 +764,7 @@ local function Search(net, all, x, y, tx, ty, low, goal, near, most)
                 u = max(room, min(1 - room, u))
                 local gx, gy = ux + ex * u, uy + ey * u
                 -- (a gap you hardly fit through counts as a way round: a door is better)
-                local g = base + sqrt((gx - px) ^ 2 + (gy - py) ^ 2) + max(0, R.GAP - len) * R.SQUEEZE
+                local g = base + slow * sqrt((gx - px) ^ 2 + (gy - py) ^ 2) + max(0, R.GAP - len) * R.SQUEEZE
                 if not cost[to] or g < cost[to] then
                     cost[to], from[to], PX[to], PY[to] = g, id, gx, gy
                     gate[to] = { ux, uy, vx, vy }
@@ -961,7 +985,7 @@ function R.Aim(map, x, y, to, goal)
     if l.way and not l.search then px, py, yards, all = Sight(net, l, n, wx, wy, moved) end
     if not px then
         local at = Ray(net, n, wx, wy, tx, ty)
-        if at and (not goal or at == goal) and Wide(net, n, wx, wy, tx, ty, R.WIDE / 3) then
+        if at and (not goal or at == goal) and (goal or not low or Places(net, tx, ty, low)[1] == at) and Wide(net, n, wx, wy, tx, ty, R.WIDE / 3) then
             l.none, l.way, l.search, l.point, l.why = nil, nil, nil, nil, "free"
             l.free, l.yards = { map = to.map, x = to.x, y = to.y }, Dist(wx, wy, tx, ty)
             l.wx, l.wy = wx, wy
