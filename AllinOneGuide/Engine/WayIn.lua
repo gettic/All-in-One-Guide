@@ -839,7 +839,13 @@ function W.OnFoot(t)
         return t
     end
     if not line or not line.exact or line.lift or line.look or line.unsure or line.open then return nil end
-    if not Pieces(line) then return nil end
+    if not Pieces(line) then
+        -- (a known way the ground doesn't have like that: over the ground, when there is only one floor to go to)
+        if line.goal and not line.exit and line.sureOf == nil then line.sureOf = ns.Round.Sure(t.map, t.x, t.y) end
+        if not line.goal or line.exit or not line.sureOf then return nil end
+        st.foot = line
+        return t
+    end
     local sure = ns.Compat.Indoors and ns.Compat.Indoors() == true
     st.roof = st.roof or sure
     if st.out then

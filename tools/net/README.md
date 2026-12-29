@@ -8,9 +8,9 @@ the builder changes.
 1. Get ForeverDB_Nav from https://github.com/foreverfraddons/forever-db (GPL-3.0).
 2. In a work folder, put `spawns0.txt` and `spawns1.txt`: one `x y z` per line (world yards), places where mobs or people
    stand on that continent; `spots0.txt` and `spots1.txt`: the same for places of the routes. Ground that none of them can
-   be reached from (roofs, closed-off hills) is left out. `goals0.txt` and `goals1.txt`: `x y` per line, every place the
-   routes lead to. Where several floors lie over each other there and somebody stands close by, the floor is written down
-   (the `F` lines at the end).
+   be reached from (roofs, closed-off hills) is left out. `goals0.txt` and `goals1.txt`: `x y z` per line, every place the
+   routes lead to and its height (9999 = not known). Where several floors lie over each other there, the floor is written
+   down (the `F` lines at the end): from the height, or else from somebody who stands close by.
 3. `g++ -O2 -march=native -std=c++17 -o ground ground.cpp`
 4. `NAV=<folder of ForeverDB_Nav> ./ground 0 Ground0.lua`, the same with 1 (a few seconds each).
    With `HEIGHTS=<file>` it also writes how high each corner lies (for tests; the addon doesn't need it).

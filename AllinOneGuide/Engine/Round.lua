@@ -26,6 +26,8 @@ local R = {
     MOVED = 0.7,    -- yards walked before the next look
     STILL = 1,      -- seconds until the next look when you hardly move
     OFF = 25,       -- yards from the way: worked out again
+    REJOIN = 100,   -- up to so many yards from it: first back to it, where that is short
+    LONG = 400,     -- and where so many yards of it are still to go
     AGAIN = 3,      -- seconds until the next search after one that found no way
     ISLAND = 1.5,   -- a place without a way to it: at most so many pieces of ground there for each one looked at here
     LOCAL = 200,    -- pieces looked at before that is asked (and again at 5 and 25 times as many)
@@ -36,6 +38,7 @@ local R = {
     NEXT = 6,       -- yards it then points ahead
     SHUT = 40,      -- seconds a way is not tried again after that
     SLIDE = 4,      -- yards the arrow's aim moves along the way for each yard you walk
+    SKIP = 0.1,     -- yards of the way skipped at once count so much of a yard away from it
     CLOSE = 5,      -- yards the aim is away from you at least
     GAP = 1.5, SQUEEZE = 10,   -- a gap narrower than so many yards costs so many yards more for each yard
     FEET = 1.5,     -- the same where a wall is near
@@ -688,7 +691,7 @@ end
 
 -- The way from x, y to tx, ty: its corners and its pieces, or nil when there is none. all = the pieces you may be on (floors
 -- over each other), the likely one first: another one only when the way from there is much shorter, or the only one.
-local function Search(net, all, x, y, tx, ty, low, goal, near)
+local function Search(net, all, x, y, tx, ty, low, goal, near, most)
     local goals = near
     if not goals then
         local to = goal and { goal } or Find(net, tx, ty, R.GOAL)
@@ -708,7 +711,7 @@ local function Search(net, all, x, y, tx, ty, low, goal, near)
         end
     end
     local last
-    for k = 1, R.MOST do
+    for k = 1, most or R.MOST do
         if not heap[1] or (k == R.LOCAL or k == 5 * R.LOCAL or k == 25 * R.LOCAL)
             and not at and Island(net, goals, starts, k * R.ISLAND) then break end
         local id = Pop(heap)
@@ -782,6 +785,34 @@ local function Along(way, sum, s)
     return way[#way][1], way[#way][2]
 end
 
+-- Back to a way you left a little, or that was looked for while you walked on: from x, y to a corner of it further on, and
+-- then as it goes on. nil when that isn't close by.
+local function Joined(net, way, pieces, x, y, low)
+    local sum = Sums(way)
+    local near, s = huge, 0
+    for k = 2, #way do
+        local ax, ay, bx, by = way[k - 1][1], way[k - 1][2], way[k][1], way[k][2]
+        local d2 = (bx - ax) ^ 2 + (by - ay) ^ 2
+        local u = d2 > 0 and max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d2)) or 0
+        local d = Dist(x, y, ax + (bx - ax) * u, ay + (by - ay) * u)
+        if d < near then near, s = d, sum[k - 1] + sqrt(d2) * u end
+    end
+    -- (a short way is soon found anew)
+    if near > R.REJOIN or sum[#way] - s < R.LONG then return nil end
+    local to
+    for k = 2, #way - 1 do
+        if sum[k] >= s + R.OFF then to = k break end
+    end
+    if not to then return nil end
+    local at = way[to][3]
+    local first, row = Search(net, here.all, x, y, way[to][1], way[to][2], low, pieces[at], nil, R.LOCAL * 5)
+    if not first or Sums(first)[#first] > sum[to] - s + 2 * near + R.OFF then return nil end
+    first[#first] = nil
+    for k = to, #way do first[#first + 1] = { way[k][1], way[k][2], way[k][3] - at + #row } end
+    for k = at + 1, #pieces do row[#row + 1] = pieces[k] end
+    return first, row
+end
+
 -- Free beside the line as well, so many yards on both sides?
 local function Wide(net, n, wx, wy, x, y, wide)
     local len = max(0.1, Dist(wx, wy, x, y))
@@ -816,7 +847,7 @@ local function Sight(net, l, n, wx, wy, moved, fresh)
     local len = sum[#way]
     -- where you are on it: never back
     local ahead = 40 + moved
-    local near, s = huge, l.s
+    local near, least, s = huge, huge, l.s
     local on = l.on[n]
     for k = 2, #way do
         if sum[k] >= l.s and sum[k - 1] <= l.s + ahead and (not on or way[k - 1][3] <= on + 3 and way[k][3] >= on - 3) then
@@ -826,7 +857,9 @@ local function Sight(net, l, n, wx, wy, moved, fresh)
             local at = min(sum[k - 1] + sqrt(d2) * u, max(sum[k - 1], l.s + ahead))
             u = d2 > 0 and (at - sum[k - 1]) / sqrt(d2) or 0
             local d = Dist(wx, wy, ax + (bx - ax) * u, ay + (by - ay) * u)
-            if d < near and at >= l.s then near, s = d, at end
+            -- (a way that goes to the foot of a ramp and comes back over it: you are not up there yet)
+            local cost = d + max(0, at - l.s - 1.5 * moved - 1) * R.SKIP
+            if cost < least and at >= l.s then least, near, s = cost, d, at end
         end
     end
     if near > R.OFF and not fresh then return nil end
@@ -939,9 +972,16 @@ function R.Aim(map, x, y, to, goal)
             return nil, l.why
         end
         local at = l.search
-        if not at or now - at.now > R.AGAIN or Dist(at.x, at.y, wx, wy) > R.OFF then
+        if not at or now - at.now > R.AGAIN or Dist(at.x, at.y, wx, wy) > R.REJOIN then
             at = { now = now, x = wx, y = wy, go = coroutine.create(function()
                 local way, pieces
+                -- (not again and again: something may be in the way there)
+                if l.way and not R.Tight() and not (l.joined and now - l.joined < R.TIGHT) then
+                    way, pieces = Joined(net, l.way, l.pieces, wx, wy, low)
+                    l.joined = now
+                end
+                if way then return way, pieces end
+                pieces = nil
                 -- (first to the floor the place is on, then from any floor here, then to any there)
                 for turn = goal and (here.town and 1 or 2) or 2, goal and 3 or 2 do
                     if turn == 2 and here.town then
@@ -980,6 +1020,11 @@ function R.Aim(map, x, y, to, goal)
                 end
                 -- (no way at all: perhaps you are not where we think, so the floors here are looked up anew)
                 if not way then here.c = nil end
+                -- (you walked on in the meantime)
+                if way and here.c and Dist(here.x, here.y, wx, wy) > 2 then
+                    local more, row = Joined(net, way, pieces, here.x, here.y, low)
+                    if more then return more, row end
+                end
                 return way or false, pieces
             end) }
             l.search = at
