@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.41.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.42.
 
 ## What you get now
 
