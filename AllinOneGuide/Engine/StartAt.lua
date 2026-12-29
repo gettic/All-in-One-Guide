@@ -135,7 +135,7 @@ local function Passed(g, p, i, depth)
     return Blocked(g, p, i, depth + 1)
 end
 Blocked = function(g, q, i, depth)
-    if depth > 10 then return false end
+    if depth > 30 then return false end
     for _, p in ipairs(g:PreMap()[q] or {}) do
         if Passed(g, p, i, depth) then return true end
     end

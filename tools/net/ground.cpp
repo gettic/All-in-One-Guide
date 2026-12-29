@@ -111,10 +111,10 @@ int main(int ac,char**av){int C=atoi(av[1]);const char*nd=getenv("NAV");string d
  {unordered_map<int64_t,vector<int>> near;for(int p:out){double a=1e9,b=-1e9,c=1e9,d=-1e9;for(size_t k=0;k<P[p].v.size();k++){V3 q=at(P[p],k);a=min(a,q[0]);b=max(b,q[0]);c=min(c,q[1]);d=max(d,q[1]);}for(double x=floor((a+20000)/8)*8-20000;x<=b;x+=8)for(double y=floor((c+20000)/8)*8-20000;y<=d;y+=8)near[cell(x+1,y+1)].push_back(p);}
   unordered_map<int64_t,vector<V3>> who;{ifstream s("spawns"+to_string(C)+".txt");V3 q;while(s>>q[0]>>q[1]>>q[2])who[cell(q[0],q[1])].push_back(q);}
   ifstream s("goals"+to_string(C)+".txt");double x,y;int all=0,many=0,sure=0;o<<"local F = ns.Round.Floor\n";
-  while(s>>x>>y){all++;vector<pair<double,int>> l;for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++){auto it=near.find(cell(x+r*8,y+q*8));if(it!=near.end())for(int p:it->second)if(away(x,y,P[p])<1.5&&!P[p].link){pair<double,int> e{high(x,y,P[p]),p};if(find(l.begin(),l.end(),e)==l.end())l.push_back(e);}}
+  double gz;while(s>>x>>y>>gz){all++;vector<pair<double,int>> l;for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++){auto it=near.find(cell(x+r*8,y+q*8));if(it!=near.end())for(int p:it->second)if(away(x,y,P[p])<1.5&&!P[p].link){pair<double,int> e{high(x,y,P[p]),p};if(find(l.begin(),l.end(),e)==l.end())l.push_back(e);}}
    sort(l.begin(),l.end());if(l.empty()||l.back().first-l[0].first<3)continue;many++;double d=25;vector<V3> w;for(int r=-1;r<=1;r++)for(int q=-1;q<=1;q++){auto it=who.find(cell(x+r*8,y+q*8));if(it!=who.end())for(V3&v:it->second){double e=pow(v[0]-x,2)+pow(v[1]-y,2);if(e<27){w.push_back(v);d=min(d,e);}}}
    // (people one over the other: not known which one is meant)
-   double lo=1e9,hi=-1e9;for(V3&v:w)if(pow(v[0]-x,2)+pow(v[1]-y,2)<=d+1)lo=min(lo,v[2]),hi=max(hi,v[2]);if(hi<lo||hi-lo>3)continue;double z=(lo+hi)/2;int b=-1;double e=1e9;for(auto&q:l){double f=fabs(q.first-z)+away(x,y,P[q.second])*2;if(f<e)e=f,b=q.second;}if(e>4)continue;sure++;
+   if(gz<9000)w={{x,y,gz}},d=0;double lo=1e9,hi=-1e9;for(V3&v:w)if(pow(v[0]-x,2)+pow(v[1]-y,2)<=pow(sqrt(d)+1.5,2))lo=min(lo,v[2]),hi=max(hi,v[2]);if(hi<lo||hi-lo>3)continue;double z=(lo+hi)/2;int b=-1;double e=1e9;for(auto&q:l){double f=fabs(q.first-z)+away(x,y,P[q.second])*2;if(f<e)e=f,b=q.second;}if(e>4)continue;sure++;
    char t[99];snprintf(t,99,"F(%d,%.0f,%.0f,%d,%d,%d)\n",C,x,y,tiles[P[b].tile].tx,tiles[P[b].tile].ty,number[b]+1);o<<t;}
   fprintf(stderr,"places %d, with several floors %d, floor known %d\n",all,many,sure);}
  fprintf(stderr,"joins written %ld, letters %zu, most pieces in a tile %zu\n",nj,sum,big);}

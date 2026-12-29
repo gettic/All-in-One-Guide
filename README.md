@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.39.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.40.
 
 ## What you get now
 
@@ -390,7 +390,8 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 - Solved conversations are deleted, and so are conversations with no replies for 5 days.
 - Messages are read and answered with Claude (Anthropic's AI) and are not used to train AI.
 - Error and report texts are kept until the fix is out (30 days at most). Anyone can ask for their messages to be deleted.
-- It keeps no names or message texts, only short notes in its own words on the developer's PC. It only runs while the developer has it open, so answers can wait.
+- Apart from the Data guide answers below, it keeps no names or message texts, only short notes in its own words on the developer's PC. It only runs while the developer has it open, so answers can wait.
+- The answers you paste from the Data guide (the text that starts with AOGF1) are collected to fill gaps in the guide. They are kept with the day and a scrambled code that tells two players apart, never your name. Ask to have your messages deleted and these go too.
 - Coming with this release: a `/guide` command in the Discord.
 
 ## Your data

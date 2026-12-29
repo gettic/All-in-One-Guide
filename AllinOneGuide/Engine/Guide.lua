@@ -151,6 +151,18 @@ function Guide:Skipped(step)
     return false
 end
 
+Guide.CHAIN = 30   -- the longest chain of quests that is looked back along (Duskwood has one of 15)
+
+-- Does this part take (kind = "accept") or hand in ("turnin") quest q with this character? A step for another race or
+-- class doesn't count.
+function Guide:Has(q, kind)
+    local steps = self:QuestSteps()[q]
+    for _, i in ipairs(steps and steps[kind] or {}) do
+        if self:Applicable(self:Step(i), true) then return true end
+    end
+    return false
+end
+
 -- A quest that follows one from an earlier part of the way (its pack takes it, this one doesn't) that the player
 -- gave up or passed over there: nobody offers it. Each part keeps its own skips, so Dropped doesn't know about it.
 -- It comes back by itself once the quest before it is done. (Outside: does q or a quest before it need one from
@@ -160,10 +172,9 @@ function Guide:Outside(q, depth)
     local o = self.outside[q]
     if o ~= nil then return o end
     o = false
-    if (depth or 0) <= 10 then
+    if (depth or 0) <= Guide.CHAIN then
         for _, p in ipairs(self:PreMap()[q] or {}) do
-            local acc = self:AcceptsOf()[p]
-            if not (acc and #acc > 0) or self:Outside(p, (depth or 0) + 1) then o = true break end
+            if not self:Has(p, "accept") or self:Outside(p, (depth or 0) + 1) then o = true break end
         end
     end
     self.outside[q] = o
@@ -171,13 +182,13 @@ function Guide:Outside(q, depth)
 end
 
 function Guide:MissedBefore(q, depth)
-    if type(q) ~= "number" or (depth or 0) > 10 or not self:Outside(q) then return false end
+    if type(q) ~= "number" or (depth or 0) > Guide.CHAIN or not self:Outside(q) then return false end
     if GS.InLog(q) or GS.IsDone(q) or not ns.Compat.CanQuestFlagged() then return false end
     for _, p in ipairs(self:PreMap()[q] or {}) do
-        local acc = self:AcceptsOf()[p]
-        if acc and #acc > 0 then
+        if self:Has(p, "accept") then
             if self:MissedBefore(p, (depth or 0) + 1) then return true end
-        elseif not GS.InLog(p) and not GS.IsDone(p) then
+        elseif not GS.IsDone(p) and not (GS.InLog(p) and self:Has(p, "turnin")) then
+            -- (in the log, but this part has no hand-in for it: passed over in the part before)
             return true
         end
     end
@@ -210,7 +221,7 @@ function Guide:BeforeStart(q, depth)
     -- a quest this route never takes (taken in an earlier pack of the chain) that isn't in the log: its hand-in
     -- can't be done (comes back once it is in the log)
     if depth == 0 and not (list and #list > 0) then return true end
-    if depth > 10 then return false end
+    if depth > Guide.CHAIN then return false end
     for _, p in ipairs(self:PreMap()[q] or {}) do
         if self:BeforeStart(p, depth + 1) then return true end
     end
@@ -268,7 +279,7 @@ function Guide:Held(q, depth)
     if not (QG and QG.any) then return false end
     if QG.Marked(q) then return true end
     depth = depth or 0
-    if depth > 10 then return false end
+    if depth > Guide.CHAIN then return false end
     return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Held(p, depth + 1) end)
 end
 
@@ -278,7 +289,7 @@ function Guide:Lost(q, depth)
     if not (ns.Lost and ns.Lost.any) then return false end
     if ns.Lost.Held(q) then return true end
     depth = depth or 0
-    if depth > 10 then return false end
+    if depth > Guide.CHAIN then return false end
     return self:FollowsOne(q, function(p) return not GS.IsDone(p) and self:Lost(p, depth + 1) end)
 end
 
@@ -371,7 +382,7 @@ function Guide:Dropped(q, depth)
     local open = not GS.InLog(q) and not GS.IsDone(q)
     if open and self:PassedByHand(q, "accept") then return true end
     depth = depth or 0
-    if depth > 10 then return false end
+    if depth > Guide.CHAIN then return false end
     if not open and not (nd and next(nd)) then return false end
     return self:FollowsOne(q, function(p)
         return self:Dropped(p, depth + 1) or (open and not GS.IsDone(p) and self:PassedByHand(p, "turnin"))
@@ -523,7 +534,7 @@ function Guide:WaitsForLevel(q, depth)
         if self.levelWait[i] then return true end
     end
     depth = depth or 0
-    if depth > 10 then return false end
+    if depth > Guide.CHAIN then return false end
     local req = ns.QuestReq and ns.QuestReq[q]
     for _, p in ipairs(self:PreMap()[q] or type(req) == "table" and req.pre or {}) do
         if self:WaitsForLevel(p, depth + 1) then return true end
