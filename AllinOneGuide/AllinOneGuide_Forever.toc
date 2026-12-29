@@ -3,7 +3,7 @@
 ## Title: All-in-One Guide
 ## Notes: Leveling guide with one guide window. It has its own arrow.
 ## Author: gettic
-## Version: 0.3.1-beta.41
+## Version: 0.3.1-beta.42
 ## SavedVariables: AllinOneGuideDB, AllinOneGuideRecDB, AllinOneGuideRouteDB, GGADB, GGAPaths, GGAChecks
 ## SavedVariablesPerCharacter: AllinOneGuideCharDB, GGAPlace
 ## IconTexture: Interface\AddOns\AllinOneGuide\media\logo_64

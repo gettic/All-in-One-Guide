@@ -10,7 +10,8 @@ the builder changes.
    stand on that continent; `spots0.txt` and `spots1.txt`: the same for places of the routes. Ground that none of them can
    be reached from (roofs, closed-off hills) is left out. `goals0.txt` and `goals1.txt`: `x y z` per line, every place the
    routes lead to and its height (9999 = not known). Where several floors lie over each other there, the floor is written
-   down (the `F` lines at the end): from the height, or else from somebody who stands close by.
+   down (the `F` lines at the end): from the height, or else from somebody who stands close by. Somebody at the edge of a
+   floor, where its ground doesn't quite reach, gets the floor at their height up to 7 yards away.
 3. `g++ -O2 -march=native -std=c++17 -o ground ground.cpp`
 4. `NAV=<folder of ForeverDB_Nav> ./ground 0 Ground0.lua`, the same with 1 and with 2991 (a few seconds
    each; 2991 is read from `ForeverDB_Nav_Instances`, the folder beside it, and has its own `goals2991.txt` and so on).
