@@ -6,7 +6,7 @@
 local AOG = AllinOneGuide
 if not (AOG and AOG.RegisterPack) then return end
 AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", conditions = "faction=Horde", faction = "Horde", formatVersion = 3, id = "horde-50-60", kind = "route", levels = { 49, 60 }, license = "GPL-3.0-or-later", minFormat = 1, source = "packs-src/horde-50-60.lua at the matching GitHub tag", title = "Horde 50-60: Un'Goro, Winterspring, the Plaguelands and Silithus", version = "0.1.0" }, {
-    { id = "normal", title = "Normal", sections = { "1|From Orgrimmar to Gadgetzan, level 49|", "14|Un'Goro Crater, first round|", "37|Marshal's Refuge|", "83|Thunder Bluff and Orgrimmar, level 50|", "111|Azshara, level 50|", "126|Azshara, the north|", "203|Un'Goro Crater, second round|", "264|Orgrimmar, level 52|", "277|To the Undercity, level 51|", "294|Western Plaguelands|", "444|Burning Steppes|", "474|Felwood|", "549|Winterspring|", "593|Back and forth: Felwood and Winterspring|", "667|Orgrimmar and the Undercity, level 54|", "689|Eastern Plaguelands|", "769|Western Plaguelands, last round|", "813|Back to Orgrimmar and Azshara|", "872|Everlook, level 56|", "894|The road to Mount Hyjal, level 56|", "905|Mount Hyjal, Ketharas|", "932|Mount Hyjal, the Tainted Foothills|", "964|Mount Hyjal, the cult's camp|", "1018|Moonglade and Everlook, a short trip|", "1051|Mount Hyjal, the Barkskin furbolgs|", "1073|Mount Hyjal, the Horde camp|", "1097|Mount Hyjal, the Deadwood furbolgs|", "1114|Mount Hyjal, the high valley|", "1156|Mount Hyjal, the harpies|", "1181|Mount Hyjal, the Legion's plateau|", "1224|Mount Hyjal, the Summit of Eternity|", "1286|Mount Hyjal, the staff|", "1334|Mount Hyjal, back down|", "1363|Ratchet and Orgrimmar, level 58|", "1385|Thunder Bluff|", "1399|Moonglade and Silithus|", "1521|Everlook and Felwood, the last quests|", "1591|The last level|", "1623|Level 60|" }, rows = {
+    { id = "normal", title = "Normal", sections = { "1|From Orgrimmar to Gadgetzan, level 49|", "14|Un'Goro Crater, first round|", "37|Marshal's Refuge|", "83|Thunder Bluff and Orgrimmar, level 50|", "111|Azshara, level 50|", "127|Azshara, the north|", "204|Un'Goro Crater, second round|", "265|Orgrimmar, level 52|", "278|To the Undercity, level 51|", "295|Western Plaguelands|", "445|Burning Steppes|", "475|Felwood|", "550|Winterspring|", "594|Back and forth: Felwood and Winterspring|", "668|Orgrimmar and the Undercity, level 54|", "690|Eastern Plaguelands|", "770|Western Plaguelands, last round|", "814|Back to Orgrimmar and Azshara|", "875|Everlook, level 56|", "897|The road to Mount Hyjal, level 56|", "908|Mount Hyjal, Ketharas|", "935|Mount Hyjal, the Tainted Foothills|", "967|Mount Hyjal, the cult's camp|", "1021|Moonglade and Everlook, a short trip|", "1054|Mount Hyjal, the Barkskin furbolgs|", "1076|Mount Hyjal, the Horde camp|", "1100|Mount Hyjal, the Deadwood furbolgs|", "1117|Mount Hyjal, the high valley|", "1159|Mount Hyjal, the harpies|", "1184|Mount Hyjal, the Legion's plateau|", "1227|Mount Hyjal, the Summit of Eternity|", "1289|Mount Hyjal, the staff|", "1337|Mount Hyjal, back down|", "1366|Ratchet and Orgrimmar, level 58|", "1388|Thunder Bluff|", "1402|Moonglade and Silithus|", "1524|Everlook and Felwood, the last quests|", "1594|The last level|", "1626|Level 60|" }, rows = {
         "h5-start|goto|||1454|46.6|64.6|60|Go to Warcaller Gorlach in the Valley of Strength in Orgrimmar||||own|",
         "h5-acc-936|accept|936|6929|1454|54.1|68.6||Accept {quest} from Innkeeper Gryshka in the inn||||att|confirmed=0;minLevel=47;seen=2026-12",
         "h5-acc-4300|accept|4300|8659|1454|55.5|34.2||Accept {quest} from Jes'rimon||||att|confirmed=0;minLevel=48;seen=2026-12",
@@ -123,6 +123,7 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h5-acc-3542|accept|3542|8587|1447|22.5|51.4||Accept {quest} from Jediga||||att|confirmed=0;minLevel=45;seen=2026-12",
         "h5-acc-3561|accept|3561|8587|1447|22.5|51.4||Accept {quest} from Jediga||||att|confirmed=0;minLevel=45;seen=2026-12",
         "h5-acc-3505|accept|3505|8576|1447|22.3|51.5||Accept {quest} from Ag'tor Bloodfist||||att|confirmed=0;minLevel=44;seen=2026-12",
+        "h5-sanath-ti-3561|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower||||own|",
         "h5-ti-3561|turnin|3561|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and hand in {quest} to Archmage Xylem||||fdb|confirmed=0;seen=2026-12",
         "h5-acc-3565|accept|3565|8379|1447|29.7|40.4||Accept {quest} from Archmage Xylem||||att|confirmed=0;minLevel=45;seen=2026-12",
         "h5-ti-8250|turnin|8250|8395|1447|28.1|49.9||Hand in {quest} to Sanath Lim-yo|||class=MAGE|cmg|confirmed=0;seen=2026-12",
@@ -871,9 +872,11 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h5-ti-8231|turnin|8231|8405|1447|42.4|42.7||Hand in {quest} to Ogtinc on the hill. Look for the way up|||class=HUNTER|cmg|confirmed=0;seen=2026-12",
         "h5-obj-8234-way1|goto|||1447|43|34.4|25|Go north-west first. There is no straight way to the next place|||class=ROGUE|own|",
         "h5-obj-8234|objective|8234||1447|43.5|25.4|60|Steal the Sealed Azure Bag from the Timbermaw Shaman in the furbolg camp|||class=ROGUE|att|confirmed=0;seen=2026-12",
+        "h5-sanath-ti-8234|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower|||class=ROGUE|own|",
         "h5-ti-8234|turnin|8234|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and hand in {quest} to Archmage Xylem|||class=ROGUE|cmg|confirmed=0;seen=2026-12",
         "h5-acc-8235|accept|8235|8379|1447|29.7|40.4||Accept {quest} from Archmage Xylem|||class=ROGUE|att|confirmed=0;minLevel=50;seen=2026-12",
         "h5-obj-8235|objective|8235||1447|44.5|71.1|110|Kill Forest Oozes in the south and take 10 Encoded Fragments|||class=ROGUE|cmg|confirmed=0;seen=2026-12",
+        "h5-sanath-ti-8235|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower|||class=ROGUE|own|",
         "h5-ti-8235|turnin|8235|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and hand in {quest} to Archmage Xylem|||class=ROGUE|cmg|confirmed=0;seen=2026-12",
         "h5-fly-wi2-way1|goto|||1447|36.3|49.7|25|Go west first. There is no straight way to the next place||||own|why=The way to Mount Hyjal starts there",
         "h5-fly-wi2-way2|goto|||1447|31.5|57.3|25|Go on to the south-west||||own|",
@@ -1643,11 +1646,14 @@ AOG.RegisterPack({ author = "All-in-One Guide", category = "leveling", condition
         "h5-fly-tb4|fly|||1456|46.8|49.9||Fly to Thunder Bluff. Doras is the flight master|||class=DRUID|own|node=22;why=Your trainer is there",
         "h5-learn60.dru|learn||3033|1456|76.4|27.4||Learn your level 60 spells from Turak Runetotem|||class=DRUID|cmg|confirmed=0;minLevel=60;seen=2026-12;why=Your new spells and abilities are at your trainer here",
         "h5-fly-az3|fly|||1447|21.96|49.62||Fly to Valormok in Azshara. Doras is the flight master|||class=MAGE|own|node=44;why=Archmage Xylem has the last mage quests, for a better Polymorph",
+        "h5-sanath-acc-9362|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower|||class=MAGE|own|",
         "h5-acc-9362|accept|9362|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and accept {quest} from Archmage Xylem|||class=MAGE|att|confirmed=0;minLevel=60;seen=2026-12;why=The next part of your class quest is there",
         "h5-obj-9362|objective|9362|8408|1447|41.6|52.8|25|Kill Warlord Krellian in the ruins and take the Prismatic Shell. Bring a friend if you can|||class=MAGE|att|confirmed=0;seen=2026-12",
+        "h5-sanath-ti-9362|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower|||class=MAGE|own|",
         "h5-ti-9362|turnin|9362|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and hand in {quest} to Archmage Xylem|||class=MAGE|cmg|confirmed=0;seen=2026-12",
         "h5-acc-9364|accept|9364|8379|1447|29.7|40.4||Accept {quest} from Archmage Xylem|||class=MAGE|att|confirmed=0;minLevel=60;seen=2026-12",
         "h5-obj-9364|objective|9364||1447|40.2|53.1|120|Turn 50 Spitelash naga into sheep with Polymorph and kill the copies|||class=MAGE|cmg|confirmed=0;seen=2026-12",
+        "h5-sanath-ti-9364|goto|||1447|28.1|50.1|12|Go to Sanath Lim-yo at the foot of the tower|||class=MAGE|own|",
         "h5-ti-9364|turnin|9364|8379|1447|29.7|40.4||Let Sanath Lim-yo send you up the tower and hand in {quest} to Archmage Xylem|||class=MAGE|cmg|confirmed=0;seen=2026-12",
     } },
 })
