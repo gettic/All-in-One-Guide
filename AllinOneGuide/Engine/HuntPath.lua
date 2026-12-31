@@ -10,7 +10,7 @@
 --     info = { via = true, hunt = true, point, hint, color = "arrowHunt", index, n, route }
 --   ns.Hunt.Ahead(t) -> the loop's points from the current one round to it again (for the path line) | nil
 --   ns.Hunt.Active(t), .Centre(t) (this target: point at the area's centre), .Reset(), .On(), .state, .stats
--- Setting huntPath (default on). Order in the arrow's 0.25 s poll: corpse / way / show targets never hunt (only
+-- Setting huntPath (default on). Order in the arrow's poll: corpse / way / show targets never hunt (only
 -- source "step"), then Hunt.Aim, then SmartRoute.Aim (which also leads you to the area from afar).
 local _, ns = ...
 local H = {

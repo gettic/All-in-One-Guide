@@ -26,7 +26,7 @@ local AR = {
     RUN_S = 5,         -- s of them running
     GAIN = 1,
     CONFIRM = 2,       -- reads in a row
-    MIN_GAP = 0.2,     -- two feeders (arrow 0.25 s, engine 0.25 s): one sample per 0.2 s
+    MIN_GAP = 0.2,     -- two feeders (arrow 0.1 s, engine 0.25 s): one sample per 0.2 s
     UNDO = 20,         -- the ring of a target that doesn't latch goes this far past STUCK_R
     stats = { samples = 0, arrived = 0, casts = 0 },
 }

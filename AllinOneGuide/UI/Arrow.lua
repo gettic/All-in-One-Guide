@@ -12,7 +12,7 @@
 --   .frame is an empty frame that is shown while the arrow points (Data\GatherMore.lua follows it).
 local _, ns = ...
 local Co = ns.Compat
-local A = { POLL = 0.25, WAIT = 4, CLOSE = 25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
+local A = { POLL = 0.1, WAIT = 4, CLOSE = 25, OWNER = "AllInOneGuide", HUNT_ARRIVE = 5, WAY_ARRIVE = 0.1, OWN_EVERY = 3, OWN_END = 15, FLOOR_NEAR = 40, TITLE_MAX = 60 }
 ns.Arrow = A
 
 -- Why the arrow is hidden although there may be a target, or nil.
