@@ -219,6 +219,9 @@ local function Mobs(t)
         -- game objects, as -entry (their places: a spots file "-<entry>@<map>")
         local things = #ids == 0 and type(ns.QuestObjects) == "table" and ns.QuestObjects[t.quest]
         if type(things) == "table" then for _, id in ipairs(things) do if Num(id) then Add(-id) end end end
+        -- people the goal needs (Data\PickPlaces.lua)
+        local people = #ids == 0 and type(ns.QuestPeople) == "table" and ns.QuestPeople[t.quest]
+        if type(people) == "table" then for _, id in ipairs(people) do Add(id) end end
     end
     return #ids > 0 and ids or nil
 end
@@ -329,9 +332,11 @@ function SP.For(t)
         end
     end
     local camps
-    if #list > 0 then camps = Camps(Kept(list, SP.tours[key]), t.map, key, b and 0 or nil) end
+    -- (things to pick: the arrow leads to each by itself. A flower 30 yards off is easy to miss)
+    local each = ns.SpotEach and ns.SpotEach[ids[1]]
+    if #list > 0 then camps = Camps(Kept(list, SP.tours[key]), t.map, key, (b or each) and 0 or nil) end
     if camps and camps[1] then camps.tourKey = key end
-    for _, c in ipairs(camps or {}) do c.thing = c.spots[1].mob < 0 end
+    for _, c in ipairs(camps or {}) do c.each, c.thing = each, each or c.spots[1].mob < 0 end
     if b and camps and camps[1] then
         camps.brought, camps.broughtId = b, bid
         for _, c in ipairs(camps) do c.brings = true end
@@ -349,6 +354,20 @@ function SP.For(t)
 end
 
 function SP.Has(t) return SP.For(t) ~= nil end
+
+-- The step's places are led to one by one (ns.SpotEach), and you are in its circle or at one of them.
+function SP.Near(t, map, x, y)
+    local spots = Num(t.r) and Num(t.x) and SP.For(t)
+    if not (spots and spots[1].each) then return false end
+    local me = { map = map, x = x, y = y }
+    local d = Yards(me, { map = t.map, x = t.x, y = t.y })
+    if d and d <= t.r then return true end
+    for _, c in ipairs(spots) do
+        d = Yards(me, c)
+        if d and d <= SP.ACTIVE then return true end
+    end
+    return false
+end
 
 -- 2026-12-06 (target button, a kill step with several mobs): the mob id of the step's camp nearest the player
 -- (static spot data + the player's position, same continent), or nil. Only the step's own mobs are looked at.

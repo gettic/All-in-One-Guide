@@ -137,6 +137,20 @@ local function WalkedTo(p, open)
     return walked.yes
 end
 
+-- In a cave the way in leads to the step's own spot. From there on to each place of the step, one by one: the arrow
+-- stayed at that spot, with the webbed people in the caves behind it. A.round = the step this is on for.
+local function Rounds(t, map, x, y, source)
+    if A.round ~= t.id or not ns.Spots.Near(t, map, x, y) then
+        A.round = nil
+        return nil
+    end
+    local point, info = ns.Hunt.Aim(t, map, x, y, source)
+    if not point then return nil end
+    local corner, yards = ns.Round.Aim(map, x, y, point, info and info.piece)
+    if not corner then return point, info, yards == "search" end
+    return corner, { via = true, round = true, hint = info and info.hint, yards = yards, point = corner }
+end
+
 -- Where to go for target t from here: a door, stairs, a mob spot, or nil for the target itself.
 function A.Find(t, map, x, y, source)
     -- running, but not getting anywhere: something is in the way there that we don't know of
@@ -144,6 +158,10 @@ function A.Find(t, map, x, y, source)
     if c and ns.Round.Stuck(wx, wy) and (A.onFoot or not ns.WayIn.Stuck()) and A.sent then
         local _, sx, sy = ns.Geo.World(A.sent.map, A.sent.x, A.sent.y)
         if sx then ns.Round.Shut(c, wx, wy, sx, sy) end
+    end
+    if A.round then
+        local to, about, search = Rounds(t, map, x, y, source)
+        if to then return to, about, search end
     end
     local point, info = ns.WayIn.Aim(t, map, x, y, source)
     local foot, piece = ns.WayIn.OnFoot(t)
@@ -157,7 +175,8 @@ function A.Find(t, map, x, y, source)
                 yards = info and info.hint and info.yards or yards, point = on }
         elseif yards == "free" and foot == t then
             ns.WayIn.InSight(t)
-            return nil
+            A.round = t.id
+            return Rounds(t, map, x, y, source)
         elseif yards == "free" then
             return foot, { via = true, wayIn = true, hint = info and info.hint, yards = info and info.yards, point = foot }
         elseif yards == "search" then
