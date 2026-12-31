@@ -2,14 +2,14 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.42.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.43.
 
 ## What you get now
 
 **A route from level 1 to 60 for every race and class, Horde and Alliance.** Each race starts in its own zone: "Undead 1-20", "Orc and Troll 1-17", "Tauren 1-18", "Human 1-11", "Dwarf and Gnome 1-15", "Night Elf 1-19" and "Skyborne 1-10". From there each faction has one way on to level 60, and the next part opens by itself. Version 0.3.1-beta.20 is the last published version with the old routes for both factions.
 
 - **Arrow:** it has a target at every step of the route. Where the exact spot isn't known, it says "Look around here, exact spot not known". Without a route, or when the route is finished, it leads to the quests in your quest log, to a spot you pick, and to your corpse.
-- **Long walks:** the arrow knows the ground of both continents, so it leads round walls, cliffs and houses. Where it knows no way it says "Way not known here: this is only the direction". Zephras Isle isn't covered yet.
+- **Long walks:** the arrow knows the ground of both continents and Zephras Isle, so it leads round walls, cliffs and houses. Where it knows no way it says "Way not known here: this is only the direction".
 - **Doors, stairs and caves:** the arrow leads through the door and up or down the stairs. Where the way in isn't known well enough, it leads near it and says "Look for the way in" or "Look for the stairs".
 - **Path line:** a line from you to the goal on the world map and the minimap.
 - **Route recorder:** `/aog route on` writes down the way you level, so it can become a route (see [Your data](#your-data)).
@@ -189,7 +189,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 
 **The arrow is our own and built in.** It is called GGA (Gettic's Guide Arrow). It remembers the ways you walk and leads you along them; where it knows no way it points straight.
 
-- The arrow leads round walls and cliffs, but not everywhere yet: some walks still go wrong, and Zephras Isle isn't covered. Doors and stairs are known best for the places on our routes.
+- The arrow leads round walls and cliffs, but not everywhere yet: some walks still go wrong. Doors and stairs are known best for the places on our routes.
 - The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
