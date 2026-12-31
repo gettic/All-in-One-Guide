@@ -23,7 +23,7 @@
 local _, ns = ...
 local R = {
     FAR = 60,       -- yards the arrow points ahead at most while it leads round something
-    MOVED = 0.7,    -- yards walked before the next look
+    MOVED = 0.4,    -- yards walked before the next look
     STILL = 1,      -- seconds until the next look when you hardly move
     OFF = 25,       -- yards from the way: worked out again
     REJOIN = 100,   -- up to so many yards from it: first back to it, where that is short

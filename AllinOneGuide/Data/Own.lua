@@ -8,6 +8,8 @@ local _, ns = ...
 ns.QuestGivers = {}      -- [quest] = { starter, ender }: creature id, -object id, or 0
 ns.QuestItemStart = {}   -- [quest] = the item that starts it
 ns.QuestObjects = {}     -- [quest] = { object ids }
+ns.QuestPeople = {}      -- [quest] = { creature ids }: people a goal needs who are not to be killed
+ns.SpotEach = {}         -- [creature or -object] = true: the arrow leads to each place by itself (Engine\Spots.lua)
 ns.QuestItems = {}       -- [item] = { q = quest or list, again = can be got again }
 ns.QuestLevels = {}      -- [quest] = level
 ns.QuestReq = {}         -- [quest] = { lv, r = races, c = classes, pre = all of, any = one of, ex = closed by }

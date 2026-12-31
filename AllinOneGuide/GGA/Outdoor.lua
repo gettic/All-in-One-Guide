@@ -54,8 +54,11 @@ end
 
 local LEAVE = 3 -- yards past the arrival distance before "You're here" goes away
 
-local TURN = 0.35 -- seconds in which the arrow makes about two thirds of a turn
-local NEAR = 2    -- yards: this close, the direction means nothing, so the arrow keeps the last one
+local TURN = 0.35 -- seconds in which the arrow makes about two thirds of a small turn, so it stays calm on the way
+local QUICK = 0.1 -- the same for a big turn: a corner, a door, a new place
+local SMALL, BIG = math.rad(12), math.rad(40)
+local FASTEST = math.rad(330) -- a second: you still see it turn, it never jumps
+local NEAR = 1    -- yards: this close, the direction means nothing, so the arrow keeps the last one
 
 -- The arrow turns to a new direction smoothly. Your own turning is never delayed.
 local shown, shownAt
@@ -67,7 +70,10 @@ local function calm(angle, distance)
         shown = angle
     elseif distance > NEAR then
         local turn = (angle - shown + math.pi) % (2 * math.pi) - math.pi
-        shown = shown + turn * (1 - math.exp(-passed / TURN))
+        local size = math.abs(turn)
+        local quick = math.max(0, math.min(1, (size - SMALL) / (BIG - SMALL)))
+        local step = math.min(size * (1 - math.exp(-passed / (TURN + (QUICK - TURN) * quick))), FASTEST * passed)
+        shown = shown + (turn < 0 and -step or step)
     end
     return shown
 end
