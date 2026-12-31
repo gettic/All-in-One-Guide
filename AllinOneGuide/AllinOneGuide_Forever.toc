@@ -70,6 +70,7 @@ Engine\Walkers.lua
 Engine\HuntPath.lua
 Engine\Spots.lua
 Data\MobPlaces.lua
+Data\PickPlaces.lua
 Engine\Trainers.lua
 Engine\Training.lua
 Engine\BagQuests.lua

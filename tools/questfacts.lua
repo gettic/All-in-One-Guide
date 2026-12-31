@@ -48,6 +48,9 @@ local QF = { ZONES = ".contrib/.db/forever/zones/",
         DRUID = 1024 },
     -- "comes first" entries that can't be right:
     -- Rediscovering the Light is a level 2 quest after a level 8 one
+    -- AllTheThings leaves these out; every player recorded in Forever took them only after the other one, and forever-db
+    -- says so too
+    PRE = { [98389] = { 376 }, [96656] = { 382 } },
     NO_PRE = { [1093] = true, [455] = true, [305] = true, [90902] = true, [844] = true, [870] = true, [871] = true, [6063] = true, [6064] = true,
         [729] = true, [982] = true },
     GONE = { [785] = true },   -- named as "comes first", but not in the game
@@ -156,6 +159,7 @@ function QF.Quest(q)
     if t.races == "=HORDE_PALADINS" then o.r = QF.RACES.UNDEAD end
     o.c = Bits(t.classes, QF.CLASSES)
     local pre = List(t.sourceQuest, t.sourceQuests)
+    if #pre == 0 and QF.PRE[q.id] then pre = QF.PRE[q.id] end
     if #pre > 0 and not QF.NO_PRE[q.id] then o[QF.ANY[q.id] and "any" or "pre"] = pre end
     for _, e in ipairs(type(t.groups) == "table" and t.groups or {}) do
         if type(e) == "table" and e.goal then

@@ -1232,6 +1232,7 @@ function PC.Main(argv)
     end
     local total, packs, steps, warns = 0, 0, 0, {}
     local travelTable = PC.Travel()
+    local all = {}
     for _, f in ipairs(opts.files) do
         local t, err = L.LoadData(f)
         if not t then
@@ -1239,6 +1240,7 @@ function PC.Main(argv)
             total = total + 1
         elseif L.IsPack(t) then
             packs = packs + 1
+            all[#all + 1] = t
             local prev = opts.previous and PC.PreviousIds(opts.previous .. "/" .. L.OutName(t)) or nil
             local errs, rep, routes = PC.Check(t, { ns = ns, exploits = exploits, words = words, name = f, previous = prev })
             -- v0.3.1 baked walks (packs-src\walks\): an entry whose step moved or whose leg changed is a warning
@@ -1283,8 +1285,47 @@ function PC.Main(argv)
         for _, l in ipairs(TL.WarnSummary(warns)) do print(l) end
     end
     if not PC.Spawns() then print("NOTE NPC distance check skipped: no spawn file (--spawns <file> or AOG_SPAWNS=<file>)") end
+    local bare, count = PC.NoPlaces(all)
+    for _, e in ipairs(bare) do print("ERROR " .. e) end
+    total = total + #bare
+    print(("NOTE %d goal steps with a circle have no list of places: the arrow keeps to one spot there"):format(count))
     print(string.format("packcheck: %d packs, %d steps, %d errors, %d warnings", packs, steps, total, #warns))
     return total == 0
+end
+
+-- A goal step with a circle (things to pick, mobs to kill) needs a list of places, else the arrow stands at one spot while the
+-- things lie all round (Dry Branches, beta 42). An error in the parts gone over step by step (GONE_OVER: pack = its last step),
+-- elsewhere only counted. ONE_SPOT: looked at by hand, one thing at one spot, or a crypt where the step's own spot is right.
+PC.GONE_OVER = { ["horde-undead"] = "ud-lvl10" }
+PC.ONE_SPOT = { ["ud-obj-357"] = true, ["ud-obj-408"] = true }
+function PC.NoPlaces(packs)
+    local spots = {}
+    local none = setmetatable({}, { __index = function() return function() end end })
+    local ns = setmetatable({ Spots = { Register = function(_, t) for k in pairs(t) do spots[k] = true end end } }, { __index = none })
+    for _, f in ipairs({ "Own", "Quests", "MobPlaces", "PickPlaces" }) do
+        assert(loadfile("AllinOneGuide/Data/" .. f .. ".lua"))("AllinOneGuide", ns)
+    end
+    local errs, count = {}, 0
+    for _, t in ipairs(packs) do
+        local last, over = PC.GONE_OVER[t.id], false
+        for _, r in ipairs(t.routes) do
+            for _, sec in ipairs(r.sections) do
+                for _, s in ipairs(sec.steps) do
+                    if s.type == "objective" and s.r and s.quest and not (s.npc or s.targetNpc or s.path) then
+                        local found = false
+                        for _, id in ipairs(ns.QuestMobs[s.quest] or ns.QuestPeople[s.quest] or {}) do found = found or spots[id .. "@" .. s.map] end
+                        for _, id in ipairs(ns.QuestObjects[s.quest] or {}) do found = found or spots[-id .. "@" .. s.map] end
+                        if not found and not PC.ONE_SPOT[s.id] then
+                            if last and not over then errs[#errs + 1] = t.id .. " " .. s.id .. ": no places known for what this step collects" end
+                            count = count + 1
+                        end
+                    end
+                    if s.id == last then over = true end
+                end
+            end
+        end
+    end
+    return errs, count
 end
 
 if args[1] == "--lib" then return PC end
