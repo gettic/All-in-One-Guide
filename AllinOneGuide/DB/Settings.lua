@@ -138,6 +138,7 @@ S.schema = {
     { key = "arrowOpacity", scope = "char", kind = "number", default = 1, min = 0.2, max = 1, step = 0.1, export = false,
         page = "arrow", look = "alpha" },
     { key = "arrowLock", scope = "char", kind = "bool", default = false, export = false, page = "arrow", look = "locked" },
+    { key = "arrowTime", scope = "char", kind = "bool", default = false, export = false, page = "arrow", look = "time" },
     -- basics batch P9: keep the arrow when the player hides the guide window (UI.ArrowAllowed, parts A + C)
     { key = "keepArrow", scope = "char", kind = "bool", default = false, export = true, page = "arrow" },
     -- v0.2.9: every shown distance in meters or yards; maths stays in yards. Basics batch Q11 ("Yards for everyone"):

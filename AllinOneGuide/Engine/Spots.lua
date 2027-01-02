@@ -1996,6 +1996,41 @@ function SP.Aim(t, map, x, y)
     return a, info
 end
 
+-- Yards to the nearest of the step's places and that place's own key, or nil (no places known, or not read now).
+function SP.Nearest(t)
+    local camps = t and SP.For(t)
+    local map, x, y = ns.Geo.Player()
+    if not (camps and map) then return nil end
+    local player = { map = map, x = x, y = y }
+    local best, key
+    for _, c in ipairs(camps) do
+        for _, s in ipairs(c.spots) do
+            local d = Yards(player, s)
+            if d and (not best or d < best) then best, key = d, s.map .. ":" .. s.x .. ":" .. s.y end
+        end
+    end
+    return best, key
+end
+
+-- "Next spot" (Engine\Stuck.lua, the player's click): is there another place to go to now?
+function SP.CanNext(t)
+    local st = SP.state
+    if not (SP.Active(t) and st.cur and not st.waiting and not SP.inCombat) then return false end
+    local done = DoneMobs(st.target)
+    for i, c in ipairs(st.spots) do if i ~= st.cur and Open(c, done) then return true end end
+    return false
+end
+
+-- ... on to it: the one led to now stays out for SKIP_KEEP s.
+function SP.Next(t)
+    if not SP.CanNext(t) then return false end
+    local map, x, y = ns.Geo.Player()
+    if not map then return false end
+    Skip(SP.state, SP.state.cur, { map = map, x = x, y = y }, "player")
+    ns.Arrow.Update()
+    return true
+end
+
 -- The smart arrow's way to the target camp (its route state), when it leads by points first; else nil.
 local function Way(st)
     local SR, p = ns.SmartRoute, st.spots[st.cur]

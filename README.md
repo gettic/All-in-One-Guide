@@ -2,7 +2,7 @@
 
 One leveling guide addon with one guide window. The arrow is built in. It can hold many guides as guide packs, so you only need one guide addon in game.
 
-Made for WoW Forever (interface 16001). Version: 0.3.1-beta.43.
+Made for WoW Forever (interface 16001). Version: 0.3.1-beta.44.
 
 ## What you get now
 
@@ -108,6 +108,13 @@ How it behaves:
 - The notice's menu has "Show it again", and "Report" fills in a report draft that you send yourself.
 - The quest comes back by itself when the NPC offers it later, after a level up (only if you are near), or after a hand-in that may unlock it.
 
+### When nothing happens
+
+- After about 75 seconds at a place without progress or a fight with what you need, the guide window asks "Nothing here?". Next to someone you should talk to it asks "Can't find <name>?" after about 25 seconds, later when they walk around or the exact place isn't known.
+- **Next spot** leads to another place. It is there only when the guide knows one.
+- **Report wrong place** opens the report page with the step filled in. Nothing is sent until you press Send.
+- It stays quiet while you fight, talk, drink or stand still, and asks at most 3 times a step. Right-click it: "Hide hints like this" turns it off.
+
 ### Lost quests
 
 - Setting: Settings > Steps > "Handle lost quests" (on by default).
@@ -193,6 +200,7 @@ Settings that move the guide window (width, scale, follow UI scale, "Reset this 
 - The game doesn't tell addons how high you are. Where two of your ways only cross on the map, such as a bridge over a road, the arrow never turns from one to the other. When a spot may be on more than one floor, it leads you as far as the ways to those floors are the same, then points straight.
 - It hides on a flight, on a boat, zeppelin or tram, while the world map is open, and while the guide window is hidden.
 - Settings > Arrow > "Keep the arrow when hidden" (off by default) keeps the arrow while the guide window is hidden.
+- Settings > Arrow > "Show the time to get there" (off by default) adds about how long the way takes at your speed, for example "120 yd, ~20 s".
 - Settings > Arrow > "Distance" sets yards (default) or meters in the guide window and on the arrow.
 - Move, lock and resize the arrow with its own commands. Type `/gga` to see them.
 
@@ -401,7 +409,7 @@ The addon's Discord has a help channel, #gettics-guide-support-desk, where an AI
 - **Walking:** which coarse squares of the map you cross on foot, riding or swimming, indoors and water spots, doors, falls (how long you fall), rides on boats, zeppelins and trams, teleports, flight costs and mount speed. Walking is kept as squares of half a map percent, without times and without the order you walked. It never stores a height.
 - **Arrow:** where you really reach an NPC (its square, and indoors or not), whether the arrow was shown while you walked (counts only, no times or step order).
 - **Creatures:** how close they come before they attack, packs, how far they chase, rares seen on the minimap, and how they react to you (hostile, unfriendly, neutral or friendly, and whether one attacked you first; read from your target, the creature under your mouse and new nameplates; never other players, pets or your reputation standing).
-- **Quests:** what a quest giver offers, quest tags and goals, and quests the guide misses.
+- **Quests:** what a quest giver offers, quest tags and goals, quests the guide misses, and whether the game's own quest area covers the guide's places.
 - **Loot:** drops from mobs, fishing and opened boxes.
 - **Shops and trainers:** vendor and trainer lists, recipes, and services such as banks and stable masters (the spot only, never what is in your mail, bank or auction house).
 - **Character:** the talent trees and your own picks, currency gains (never your totals), resurrection sickness, reputation caps, tamed pets' abilities, the dungeon entry limit, your own battleground result, holidays and the daily and weekly reset hours.

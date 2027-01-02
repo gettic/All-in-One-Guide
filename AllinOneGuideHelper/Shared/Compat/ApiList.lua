@@ -230,6 +230,7 @@ ns.ApiList = {
     { id = "QuestGroupSize", path = "C_QuestLog.GetSuggestedGroupSize", kind = "function", secret = "args", src = "doc QuestLogDocumentation:620" },
     { id = "QuestRepeatable", path = "C_QuestLog.IsRepeatableQuest", kind = "function", secret = "args", src = "doc QuestLogDocumentation:1036" },
     { id = "QuestsOnMap", path = "C_QuestLog.GetQuestsOnMap", kind = "function", secret = "args", src = "doc QuestLogDocumentation:579 (QuestPOIMapInfo)" },
+    { id = "InQuestBlob", path = "C_Minimap.IsInsideQuestBlob", kind = "function", secret = "args", src = "warcraft.wiki.gg API_C_Minimap.IsInsideQuestBlob (Forever 1.60.1); not known if it ever says yes" },
     { id = "NextWaypoint", path = "C_QuestLog.GetNextWaypoint", kind = "function", secret = "args", src = "doc QuestLogDocumentation:251 (MayReturnNothing)" },
     { id = "TaxiCost", path = "TaxiNodeCost", kind = "function", src = "xml Blizzard_FlightMap\\FM_FlightPathDataProvider.lua:250 (open flight map only)" },
     { id = "TaxiRoutes", path = "GetNumRoutes", kind = "function", src = "xml Blizzard_FlightMap\\FM_FlightPathDataProvider.lua:74 (hops)" },

@@ -1182,6 +1182,15 @@ function Co.ItemSpell(itemID)
     return id
 end
 
+-- Do you stand inside the area the game marks for quest q? true / false, nil when it gives no answer.
+function Co.InQuestArea(q)
+    local f = F.InQuestBlob
+    if not f then return nil end
+    local ok, v = pcall(f, q)
+    if not ok or Secret(v) or type(v) ~= "boolean" then return nil end
+    return v
+end
+
 -- v0.3.1 P3: the player's run speed and current speed in yards / second (GetUnitSpeed "player");
 -- nil when unknown (SecretWhenUnitStatsRestricted, odd or no API). Never estimated around a secret.
 function Co.RunSpeed()

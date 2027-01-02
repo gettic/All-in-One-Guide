@@ -137,7 +137,9 @@ local function update()
     end
 
     point(result.rotation)
-    detail:SetText(ns.DistanceText(result.walk or entry.left or result.distance) .. (result.walk and ", known path" or ""))
+    local yards = result.walk or entry.left or result.distance
+    local time = ns.db.time and ns.TimeText(yards)
+    detail:SetText(ns.DistanceText(yards) .. (time and ", " .. time or "") .. (result.walk and ", known path" or ""))
 end
 
 local elapsedTotal = 0

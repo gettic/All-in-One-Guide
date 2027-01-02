@@ -306,6 +306,21 @@ function H.Active(t)
     return st ~= nil and st.active and (t == nil or st.target == t)
 end
 
+-- "Next spot" on a loop or a walker's track (Engine\Stuck.lua, the player's click).
+function H.CanNext(t)
+    local st = H.state
+    return st ~= nil and st.active and st.target == t and not H.inCombat
+end
+
+function H.Next(t)
+    if not H.CanNext(t) then return false end
+    local map, x, y = ns.Geo.Player()
+    if not map then return false end
+    Advance(H.state, { map = map, x = x, y = y })
+    ns.Arrow.Update()
+    return true
+end
+
 -- What the path line is made of now (a change re-lays its dots): the loop and its point, or the spot list and spot.
 function H.RouteKey()
     local sp = ns.Spots and ns.Spots.state
