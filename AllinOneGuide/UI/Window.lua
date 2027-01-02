@@ -352,6 +352,23 @@ local function NoticeLine(f)
     end)
     n.btn:SetScript("OnEnter", function() local h = n:GetScript("OnEnter") if h then h(n) end end)
     n.btn:SetScript("OnLeave", K.HideTooltip)
+    -- a second button, for a notice whose buttons have a line of their own
+    n.btn2 = CreateFrame("Button", nil, n)
+    n.btn2:SetHeight(LH() - 2)
+    n.btn2:SetPoint("LEFT", n.btn, "RIGHT", UI.NOTICE_GAP, 0)
+    K.Fill(n.btn2, "BACKGROUND", "barTrack"):SetAllPoints()
+    n.btn2.text = K.Text(n.btn2, "small", "accentText", "CENTER")
+    n.btn2.text:SetPoint("CENTER")
+    n.btn2:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    n.btn2:SetScript("OnClick", function(_, button)
+        local cur = UI.notice
+        if not cur then return end
+        if button == "RightButton" then ns.Menu.Open(n, ns.Notice.MenuItems(cur))
+        elseif cur.button2 and cur.button2.fn then ns.Errors.Click("ui", cur.button2.fn) end
+    end)
+    n.btn2:SetScript("OnEnter", n.btn:GetScript("OnEnter"))
+    n.btn2:SetScript("OnLeave", K.HideTooltip)
+    n.btn2:Hide()
     n.text:SetPoint("RIGHT", n.btn, "LEFT", -UI.NOTICE_GAP, 0)   -- (a fixed gap: long names never touch the button)
     n:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     n:SetScript("OnClick", function(self, button)
@@ -1860,6 +1877,26 @@ local function DrawNotice(forceOne)
     local wrap = not forceOne and not UI.Small() and not n.oneLine
     local tx = line.text
     local lines = 1
+    -- the buttons on a line of their own: the text keeps the whole width
+    local own = wrap and n.row and n.button ~= nil
+    line.btn2:SetShown(own and n.button2 ~= nil)
+    if own and n.button2 then
+        line.btn2.text:SetText(n.button2.text)
+        line.btn2:SetWidth(math.max(40, (line.btn2.text:GetStringWidth() or 30) + 12))
+    end
+    line.btn:ClearAllPoints()
+    line.icon:ClearAllPoints()
+    tx:ClearAllPoints()
+    tx:SetPoint("LEFT", line.icon, "RIGHT", 5, 0)
+    if own then
+        line.btn:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", Th.Size("badge") + 5, 1)
+        line.icon:SetPoint("LEFT", line, "LEFT", 0, LH() / 2)
+        tx:SetPoint("RIGHT", line, "RIGHT", 0, LH() / 2)
+    else
+        line.btn:SetPoint("RIGHT", line, "RIGHT", 0, 0)
+        line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
+        tx:SetPoint("RIGHT", line.btn, "LEFT", -UI.NOTICE_GAP, 0)
+    end
     if wrap then
         local max = ns.Notice.WRAP_MAX
         tx:SetText(n.text or "")
@@ -1881,6 +1918,7 @@ local function DrawNotice(forceOne)
         tx:SetText(ns.Notice.Cut(n.text))
     end
     tx:SetHeight(LH() * lines)
+    if own then lines = lines + 1 end
     line:SetHeight(LH() * lines)
     UI.noticeLines = lines
     return lines

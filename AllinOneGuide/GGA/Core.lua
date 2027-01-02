@@ -10,7 +10,7 @@ local ns = {}
 addon.GGA = ns
 ns.FOLDER = "Interface\\AddOns\\" .. ADDON_NAME .. "\\GGA\\" -- where Arrow.tga is
 
-GGA = { version = "0.5.5" }
+GGA = { version = "0.5.6" }
 
 local DEFAULT_ARRIVE = 10 -- yards
 
@@ -169,10 +169,11 @@ function GGA:SetUnits(units)
     return true
 end
 
--- The arrow's look: "scale" (0.5 to 2), "alpha" (0.2 to 1) or "locked" (true / false). nil while the settings are not
+-- The arrow's look: "scale" (0.5 to 2), "alpha" (0.2 to 1), "locked" or "time" (true / false; time = how long the
+-- way takes, beside the distance). nil while the settings are not
 -- loaded yet.
 function GGA:GetLook(key)
-    if ns.db and (key == "scale" or key == "alpha" or key == "locked") then return ns.db[key] end
+    if ns.db and (key == "scale" or key == "alpha" or key == "locked" or key == "time") then return ns.db[key] end
 end
 
 local function limits(key) return key == "scale" and 0.5 or 0.2, key == "scale" and 2 or 1 end
@@ -180,8 +181,8 @@ local function limits(key) return key == "scale" and 0.5 or 0.2, key == "scale" 
 -- Changes it. Returns true, or nil and a reason.
 function GGA:SetLook(key, value)
     if not ns.db then return nil, "the settings are not loaded yet" end
-    if key == "locked" then
-        ns.db.locked = value == true
+    if key == "locked" or key == "time" then
+        ns.db[key] = value == true
     elseif key == "scale" or key == "alpha" then
         local low, high = limits(key)
         if type(value) ~= "number" or not (value >= low and value <= high) then
@@ -194,7 +195,7 @@ function GGA:SetLook(key, value)
         end
         ns.db[key] = value
     else
-        return nil, 'the look is "scale", "alpha" or "locked"'
+        return nil, 'the look is "scale", "alpha", "locked" or "time"'
     end
     ns.ApplySettings()
     return true
@@ -271,6 +272,16 @@ end
 function ns.DistanceText(yards)
     if ns.db.meters then return string.format("%d m", yards * 0.9144) end
     return string.format("%d yd", yards)
+end
+
+-- About how long the way takes at the player's run speed ("~25 s", "~3 min"), or nil.
+function ns.TimeText(yards)
+    if not GetUnitSpeed then return end
+    local _, run = GetUnitSpeed("player")
+    if not ns.Readable(run) or type(run) ~= "number" or run <= 0 then return end
+    local seconds = math.ceil(yards / run / 5) * 5
+    if seconds < 60 then return string.format("~%d s", seconds) end
+    return string.format("~%d min", math.floor(seconds / 60 + 0.5))
 end
 
 local function spot(map, x, y)
@@ -412,7 +423,7 @@ SlashCmdList.GGA = function(input)
     end
 end
 
-local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false, meters = false, paths = true }
+local defaults = { point = "CENTER", x = 0, y = 200, scale = 1, alpha = 1, locked = false, time = false, meters = false, paths = true }
 
 function ns.FillDefaults()
     for key, value in pairs(defaults) do

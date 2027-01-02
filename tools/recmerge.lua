@@ -389,7 +389,7 @@ local KEYS = {
     stuck = { "m", "pa" }, ride = { "ma", "mb", "pa", "pb" }, tele = { "sp", "mb" }, fcost = { "fn", "tn" }, hcd = { "sec" },
     gwp = { "q", "m", "mb" }, aggro = { "npc" }, chase = { "npc" }, pack = { "npc", "m" }, mspd = { "rd" },
     vig = { "vi", "m" }, apoi = { "ap", "m" }, hday = { "ev" }, ofl = { "npc", "av", "ac" }, qtag = { "q" }, qobj = { "q" },
-    qpoi = { "q", "m" }, qgone = { "npc", "q" }, qwait = { "q" }, ldrop = { "npc", "obj" }, bkill = { "ins", "en" },
+    qpoi = { "q", "m", "why", "on", "oi" }, qgone = { "npc", "q" }, qwait = { "q" }, ldrop = { "npc", "obj" }, bkill = { "ins", "en" },
     yield = { "obj", "npc", "sk", "m", "c" }, open = { "from", "sp" }, learn = { "ty", "lid" }, vlist = { "npc" },
     svc = { "ty", "npc", "obj", "m" }, tsp = { "npc" }, rcp = { "sp" }, ttree = { "tr", "pt" }, tpick = { "tr", "nn", "rk" },
     cur = { "cy", "pl" }, rsick = { "pl" }, rcap = { "npc", "fa" }, ptame = { "npc" }, icap = { "ni" }, bg = { "ins" },

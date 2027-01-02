@@ -4,7 +4,8 @@
 -- text cut to 30 characters in English / 42 in Danish, full text on hover, at most one button).
 -- Right-click: Later (this session) / Hide on this character / Hide hints like this.
 -- Quiet mode shows only danger notices; in combat only danger notices show, the rest wait.
---   ns.Notice.Push{ id, kind, text, icon = slot key, priority, button = { text, fn } }
+--   ns.Notice.Push{ id, kind, text, icon = slot key, priority, button = { text, fn }, button2 = { text, fn }, row }
+--     row = true: the buttons take a line of their own under the text (not in the small window: there only `button`)
 --   ns.Notice.Remove(id), .Top(), .Later(id), .HideChar(id), .HideKind(kind), .Cut(text)
 --   bus: NoticeChanged
 local _, ns = ...
@@ -108,7 +109,7 @@ end
 
 -- "Why am I seeing this?": which part sent it and its off switch (lines for the hover tooltip).
 local SOURCE = { reminders = "STEPS", logfull = "QUESTS", undo = "STEPS", lang = "OTHER", selftest = "SELFTEST", conflicts = "LINK",
-    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS", startat = "STEPS", dataguide = "DATAGUIDE" }
+    questitems = "QUESTS", questgiver = "NPC", lostquest = "QUESTS", startat = "STEPS", dataguide = "DATAGUIDE", stuck = "STUCK" }
 function N.Why(n)
     local L = ns.L
     local part = SOURCE[n.source or ""] or SOURCE[n.id] or SOURCE[n.kind] or "OTHER"
